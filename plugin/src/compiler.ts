@@ -6,6 +6,7 @@ import {
   stripLeadingHeading,
   isMarkdownFilename,
   computeContentHash,
+  encodeAssetPath,
 } from './utils.ts';
 
 export interface CompilerOptions {
@@ -183,7 +184,7 @@ export class InMemoryVaultCompiler {
     if (this.sourceToAsset.has(sourcePath)) {
       const existing = this.sourceToAsset.get(sourcePath)!;
       this.stats.assetsDeduplicated += 1;
-      return this.formatAsset(existing, alt, sourcePath);
+      return this.formatAsset(encodeAssetPath(existing), alt, sourcePath);
     }
 
     const base = this.basename(sourcePath);
@@ -200,7 +201,7 @@ export class InMemoryVaultCompiler {
     const assetRef = `${this.options.assetFolder}/${unique}`;
     this.sourceToAsset.set(sourcePath, assetRef);
     this.stats.assetsCopied += 1;
-    return this.formatAsset(assetRef, alt, sourcePath);
+    return this.formatAsset(encodeAssetPath(assetRef), alt, sourcePath);
   }
 
   private formatAsset(assetRef: string, alt: string, sourcePath: string): string {
@@ -439,8 +440,8 @@ export class InMemoryVaultCompiler {
       }
       const asset = this.sourceToAsset.get(resolved.path) || this.assetTag(resolved.path, text);
       // assetTag may include tag; for running text return link.
-      const assetPath = asset.match(/\(([^)]+)\)/)?.[1] || resolved.path;
-      return `[${text || this.basename(resolved.path)}](${assetPath})`;
+      const rawAssetPath = asset.match(/\(([^)]+)\)/)?.[1] || resolved.path;
+      return `[${text || this.basename(resolved.path)}](${encodeAssetPath(rawAssetPath)})`;
     });
 
     return content;

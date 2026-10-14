@@ -37,6 +37,12 @@ story IDs where possible.
 - **Description:** Implement tests for removing control directives, SerializedQuery
   expansion, missing/unreadable inputs, and vault mutation checks.
 
+### TT-0.9 — Asset path encoding tests
+- **Source:** US-2.4
+- **Description:** Test spaces and special characters in asset filenames,
+  ensuring compiled references use `%20` and stable encodings.
+- **Must be done before:** release.
+
 ### TT-0.8 — Output sanity checks
 - **Source:** `tests/sanity-checks.md`, `docs/technical/tests.md` section 10
 - **Description:** Implement size, asset-count, asset-reference, heading,
@@ -108,6 +114,13 @@ story IDs where possible.
   heading slugs.
 - **Deliverables:** link converter, slugifier.
 - **Tests:** US-2.3, US-6.1, edge-case fuzz tests.
+
+## T-2.3 — Asset path encoding
+- **Source:** US-2.4
+- **Description:** Implement `encodeAssetPath` and apply it to embedded media tags
+  and asset download links, while preserving original filenames on disk.
+- **Deliverables:** utility and compiler changes.
+- **Tests:** TT-0.9.
 
 ## T-3.1 — Absolute, relative, and magic link challenge cases
 - **Source:** US-3.1

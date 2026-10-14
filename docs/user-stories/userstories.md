@@ -160,6 +160,18 @@ folder next to the compiled output
 - Different files that share a basename receive `_1`, `_2`, ... suffixes.
 - A log entry records when an existing copy is reused.
 
+### US-2.4 Handle spaces and special characters in asset paths
+**As a** vault owner  
+**I want** asset references with spaces or non-standard characters to be
+written safely in the compiled markdown  
+**So that** links remain valid in the exported document.
+
+**Acceptance criteria**
+- Filenames containing spaces are referenced with `%20` substitutions in the
+  compiled markdown.
+- Other non-standard characters are safely encoded in output references.
+- The copied asset filenames on disk retain their original names.
+
 ### US-2.3 Link conversion to anchors
 **As a** reader of the compiled document  
 **I want** in-text links to other markdown files to become anchor links in the

@@ -46,6 +46,13 @@ export function isAssetFilename(name: string): boolean {
   return !isMarkdownFilename(name);
 }
 
+export function encodeAssetPath(path: string): string {
+  return path
+    .split('/')
+    .map(part => encodeURIComponent(part))
+    .join('/');
+}
+
 export function computeContentHash(content: string): string {
   // Lightweight deterministic hash for environments without Node crypto.
   let hash = 0;
