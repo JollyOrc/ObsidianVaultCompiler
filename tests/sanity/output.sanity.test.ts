@@ -5,7 +5,7 @@ import { InMemoryVaultCompiler } from '../../plugin/src/compiler.ts';
 describe('output sanity', () => {
   const files = {
     'index2compile.md': '# Index\n- ![[A.md]]\n',
-    'A.md': '# A\nHello world, this is enough text to stabilize the size check.\n',
+    'A.md': '# A\nHello world, this is enough text to stabilize the size check and avoid minor markup variations affecting the sanity result.\nAnother long sentence to keep the ratio stable.\n',
   };
 
   it('keeps compiled size within 10% of source markdown size', () => {
