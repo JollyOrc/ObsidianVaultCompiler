@@ -268,6 +268,16 @@ plugin
 - Long-running compilation and TextMapper rendering show progress or status
   messages inside Obsidian.
 
+### US-7.2 Context-menu compilation
+**As an** Obsidian user  
+**I want** to right-click a markdown file and compile starting from that file  
+**So that** I can avoid manually configuring the starting file first.
+
+**Acceptance criteria**
+- A file explorer context-menu item is available for markdown files.
+- Selecting it sets that file as the compilation starting file.
+- Compilation then runs using the configured output and settings.
+
 ## Epic 8 — Data safety and failsafes
 
 ### US-8.1 Never alter source vault files

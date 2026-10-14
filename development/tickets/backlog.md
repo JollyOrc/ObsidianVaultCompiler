@@ -152,6 +152,13 @@ story IDs where possible.
 - **Deliverables:** build configuration and release documentation.
 - **Tests:** quality gates in `docs/technical/tests.md`.
 
+## T-7.2 — Context-menu compilation
+- **Source:** US-7.2
+- **Description:** Register an Obsidian file-menu item for markdown files that
+  starts compilation from the selected file.
+- **Deliverables:** file-menu handler and settings update.
+- **Tests:** manual smoke test.
+
 ## T-8.1 — Read-only safety and failsafes
 - **Source:** US-8.1, US-8.2
 - **Description:** Implement hash guards, preflight validation, graceful missing

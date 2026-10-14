@@ -32,6 +32,23 @@ export default class VaultCompilerPlugin extends Plugin {
       callback: () => void this.compileVault(),
     });
 
+    this.registerEvent(
+      this.app.workspace.on('file-menu', (menu, file) => {
+        if (file instanceof TFile && file.extension.toLowerCase() === 'md') {
+          menu.addItem(item => {
+            item
+              .setTitle('Compile vault from this file')
+              .setIcon('document')
+              .onClick(() => {
+                this.settings.startingFile = file.path;
+                void this.saveSettings();
+                void this.compileVault();
+              });
+          });
+        }
+      })
+    );
+
     this.addSettingTab(new VaultCompilerSettingTab(this.app, this));
   }
 
