@@ -1,4 +1,5 @@
-import { App, Notice, Plugin, PluginSettingTab, Setting, TFile } from 'obsidian';
+/* eslint-disable @typescript-eslint/no-explicit-any */
+import { App, Modal, Notice, Plugin, PluginSettingTab, Setting, TFile } from 'obsidian';
 import { InMemoryVaultCompiler } from './compiler.ts';
 import { ObsidianLinkResolver } from './resolver.ts';
 import { ObsidianAssetManager } from './assets.ts';
@@ -10,12 +11,14 @@ import {
 
 interface VaultCompilerSettings {
   startingFile: string;
+  outputFolder: string;
   outputFile: string;
   enableTextMapper: boolean;
 }
 
 const DEFAULT_SETTINGS: VaultCompilerSettings = {
   startingFile: 'index2compile.md',
+  outputFolder: '',
   outputFile: 'compiledtext.md',
   enableTextMapper: true,
 };
@@ -42,7 +45,7 @@ export default class VaultCompilerPlugin extends Plugin {
               .onClick(() => {
                 this.settings.startingFile = file.path;
                 void this.saveSettings();
-                void this.compileVault();
+                new ExportPathModal(this.app, this).open();
               });
           });
         }
@@ -56,10 +59,21 @@ export default class VaultCompilerPlugin extends Plugin {
 
   async loadSettings() {
     this.settings = Object.assign({}, DEFAULT_SETTINGS, await this.loadData());
+    if (this.settings.outputFile.includes('/') && !this.settings.outputFolder) {
+      const parts = this.settings.outputFile.split('/').filter(Boolean);
+      this.settings.outputFile = parts.pop() || DEFAULT_SETTINGS.outputFile;
+      this.settings.outputFolder = parts.join('/');
+    }
   }
 
   async saveSettings() {
     await this.saveData(this.settings);
+  }
+
+  getOutputPath(): string {
+    return this.settings.outputFolder
+      ? `${this.settings.outputFolder}/${this.settings.outputFile}`
+      : this.settings.outputFile;
   }
 
   async compileVault() {
@@ -69,7 +83,7 @@ export default class VaultCompilerPlugin extends Plugin {
       return;
     }
 
-    const outputFile = this.settings.outputFile;
+    const outputFile = this.getOutputPath();
     const existingOutput = this.app.vault.getAbstractFileByPath(outputFile);
     if (existingOutput && !window.confirm(`Overwrite existing file ${outputFile}?`)) {
       new Notice('Compilation cancelled.');
@@ -135,7 +149,7 @@ export default class VaultCompilerPlugin extends Plugin {
           if (!isDesktopRuntime() || !code) {
             const message = !isDesktopRuntime() ? 'desktop runtime required' : 'source block not found';
             result.content = result.content.replace(
-              new RegExp('!\\\\[[^\\]]*\\\\]\\\\(' + this.escapeRegExp(ref) + '\\\\)', 'g'),
+              new RegExp('!\\[[^\\]]*\\]\\(' + this.escapeRegExp(ref) + '\\)', 'g'),
               `<!-- TextMapper Render Failure: ${message} -->`
             );
             continue;
@@ -145,7 +159,7 @@ export default class VaultCompilerPlugin extends Plugin {
           } catch (error) {
             const message = (error as Error).message;
             result.content = result.content.replace(
-              new RegExp('!\\\\[[^\\]]*\\\\]\\\\(' + this.escapeRegExp(ref) + '\\\\)', 'g'),
+              new RegExp('!\\[[^\\]]*\\]\\(' + this.escapeRegExp(ref) + '\\)', 'g'),
               `<!-- TextMapper Render Failure: ${message} -->`
             );
           }
@@ -158,29 +172,13 @@ export default class VaultCompilerPlugin extends Plugin {
       new Notice(
         `Compilation complete: ${result.stats.filesProcessed} files, ${result.stats.assetsCopied} assets, ${result.stats.assetsDeduplicated} deduplicated.`
       );
-
-      new Notice(
-        `Compilation complete: ${result.stats.filesProcessed} files, ${result.stats.assetsCopied} assets, ${result.stats.assetsDeduplicated} deduplicated.`
-      );
     } catch (error) {
       new Notice(`Compilation failed: ${(error as Error).message}`);
     }
   }
 
-  private async ensureFolder(path: string): Promise<void> {
-    const parts = path.split('/').filter(Boolean);
-    let current = '';
-    for (const part of parts) {
-      current = current ? `${current}/${part}` : part;
-      const existing = this.app.vault.getAbstractFileByPath(current);
-      if (!existing) {
-        await this.app.vault.createFolder(current);
-      }
-    }
-  }
-
   private escapeRegExp(value: string): string {
-    return value.replace(/[.*+?^${}()|[\]\\]/g, '\\\\$&');
+    return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   }
 
   private async verifySourceVaultUnchanged(snapshot: Map<string, number>, outputDir: string): Promise<void> {
@@ -199,6 +197,18 @@ export default class VaultCompilerPlugin extends Plugin {
     }
   }
 
+  private async ensureFolder(path: string): Promise<void> {
+    const parts = path.split('/').filter(Boolean);
+    let current = '';
+    for (const part of parts) {
+      current = current ? `${current}/${part}` : part;
+      const existing = this.app.vault.getAbstractFileByPath(current);
+      if (!existing) {
+        await this.app.vault.createFolder(current);
+      }
+    }
+  }
+
   private async writeText(path: string, content: string): Promise<void> {
     const existing = this.app.vault.getAbstractFileByPath(path);
     if (existing) {
@@ -206,6 +216,81 @@ export default class VaultCompilerPlugin extends Plugin {
     } else {
       await this.app.vault.create(path, content);
     }
+  }
+
+  async chooseOutputFolder(): Promise<void> {
+    let remoteDialog: any;
+    try {
+      remoteDialog = (window as any).require?.('@electron/remote')?.dialog;
+    } catch {
+      remoteDialog = undefined;
+    }
+
+    if (remoteDialog) {
+      const result = await remoteDialog.showOpenDialog({ properties: ['openDirectory'], title: 'Choose output folder' });
+      if (!result.canceled && result.filePaths?.length) {
+        const absolute = result.filePaths[0];
+        const vaultRoot = (this.app.vault.adapter as any).basePath;
+        if (typeof vaultRoot === 'string' && absolute.startsWith(vaultRoot)) {
+          this.settings.outputFolder = absolute.slice(vaultRoot.length).replace(/^[/\\]/, '');
+        } else {
+          this.settings.outputFolder = absolute;
+        }
+        await this.saveSettings();
+      }
+    } else {
+      const entered = window.prompt('Output folder', this.settings.outputFolder);
+      if (entered !== null) {
+        this.settings.outputFolder = entered;
+        await this.saveSettings();
+      }
+    }
+  }
+}
+
+class ExportPathModal extends Modal {
+  private plugin: VaultCompilerPlugin;
+  private folderInput: any;
+  private fileInput: any;
+
+  constructor(app: App, plugin: VaultCompilerPlugin) {
+    super(app);
+    this.plugin = plugin;
+  }
+
+  onOpen() {
+    const { contentEl } = this;
+    contentEl.empty();
+    contentEl.createEl('h2', { text: 'Export compiled markdown' });
+
+    new Setting(contentEl)
+      .setName('Output folder')
+      .addText(text => {
+        this.folderInput = text;
+        text.setValue(this.plugin.settings.outputFolder);
+      })
+      .addButton(button => button.setButtonText('Browse').onClick(() => void this.plugin.chooseOutputFolder()));
+
+    new Setting(contentEl)
+      .setName('Output filename')
+      .addText(text => {
+        this.fileInput = text;
+        text.setValue(this.plugin.settings.outputFile);
+      });
+
+    new Setting(contentEl)
+      .addButton(button => button.setButtonText('Compile').setCta().onClick(async () => {
+        this.plugin.settings.outputFolder = this.folderInput.getValue();
+        this.plugin.settings.outputFile = this.fileInput.getValue();
+        await this.plugin.saveSettings();
+        this.close();
+        await this.plugin.compileVault();
+      }))
+      .addButton(button => button.setButtonText('Cancel').onClick(() => this.close()));
+  }
+
+  onClose() {
+    this.contentEl.empty();
   }
 }
 
@@ -235,8 +320,22 @@ class VaultCompilerSettingTab extends PluginSettingTab {
       );
 
     new Setting(containerEl)
-      .setName('Output file')
-      .setDesc('Vault-relative path of the compiled master file.')
+      .setName('Output folder')
+      .setDesc('Vault-relative folder for the compiled master file. Use Browse for a folder picker when available.')
+      .addText(text =>
+        text
+          .setPlaceholder('')
+          .setValue(this.plugin.settings.outputFolder)
+          .onChange(async value => {
+            this.plugin.settings.outputFolder = value;
+            await this.plugin.saveSettings();
+          })
+      )
+      .addButton(button => button.setButtonText('Browse').onClick(() => void this.plugin.chooseOutputFolder()));
+
+    new Setting(containerEl)
+      .setName('Output filename')
+      .setDesc('Filename of the compiled master file.')
       .addText(text =>
         text
           .setPlaceholder('compiledtext.md')
@@ -246,6 +345,8 @@ class VaultCompilerSettingTab extends PluginSettingTab {
             await this.plugin.saveSettings();
           })
       );
+
+    new Setting(containerEl).setName('Resolved output path').setDesc(this.plugin.getOutputPath());
 
     new Setting(containerEl)
       .setName('Enable TextMapper rendering')

@@ -66,12 +66,12 @@ entry point
 
 ### US-0.3 Select output location and name
 **As an** Obsidian user  
-**I want** to choose where the compiled master file and `assets/` folder are
-written inside the current vault  
+**I want** to choose the output folder and output filename separately  
 **So that** outputs from different runs do not overwrite each other.
 
 **Acceptance criteria**
-- A plugin setting or save dialog chooses the master file path.
+- Plugin settings provide separate output folder and filename fields.
+- A system or Obsidian folder picker can choose the output folder.
 - The `assets/` directory is created next to the chosen output file.
 - The plugin uses Obsidian vault and file APIs for all read/write operations.
 - Before overwriting an existing configured output file or assets, the plugin
@@ -301,6 +301,20 @@ plugin
 - A file explorer context-menu item is available for markdown files.
 - Selecting it sets that file as the compilation starting file.
 - Compilation then runs using the configured output and settings.
+
+### US-7.3 Prompt for export path on context-menu compilation
+**As an** Obsidian user  
+**I want** context-menu compilation to ask for the export folder and filename
+before running  
+**So that** each compile can choose its destination without changing global
+settings first.
+
+**Acceptance criteria**
+- Starting from the context menu opens a prompt with output folder and
+  filename fields.
+- Fields default to the preset output folder and filename.
+- Confirming the prompt saves those values and starts compilation.
+- Cancelling the prompt does not start compilation.
 
 ## Epic 8 — Data safety and failsafes
 
