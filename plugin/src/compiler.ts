@@ -147,8 +147,8 @@ export class InMemoryVaultCompiler {
       if (exactInsensitive) {
         return { path: exactInsensitive, anchor, missing: false };
       }
-      // Append markdown extension for extension-less targets.
-      if (!normalized.includes('.')) {
+      // Append markdown extension for targets without a recognized extension.
+      if (!/\.[A-Za-z0-9]+$/.test(normalized)) {
         const withMd = normalized + '.md';
         if (this.files.has(withMd)) {
           return { path: withMd, anchor, missing: false };
@@ -157,7 +157,10 @@ export class InMemoryVaultCompiler {
     }
 
     // Magic search by basename.
-    const targetBase = this.basename(link) || link;
+    let targetBase = this.basename(link) || link;
+    if (!/\.[A-Za-z0-9]+$/.test(targetBase)) {
+      targetBase += '.md';
+    }
     const matches = [...this.files.keys()].filter(key => this.basename(key).toLowerCase() === targetBase.toLowerCase());
     if (matches.length > 0) {
       const chosen = [...matches].sort()[0];
