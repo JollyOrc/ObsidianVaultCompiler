@@ -1,18 +1,23 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import { InMemoryVaultCompiler } from '../../plugin/src/compiler.ts';
 
 describe('output sanity', () => {
+  const files = {
+    'index2compile.md': '# Index\n- ![[A.md]]\n',
+    'A.md': '# A\nHello world, this is enough text to stabilize the size check.\n',
+  };
+
   it('keeps compiled size within 10% of source markdown size', () => {
-    // const sourceSize = sumMarkdownSizes('basic-vault');
-    // const compiledSize = fileSize('compiledtext.md');
-    // expect(compiledSize).toBeGreaterThanOrEqual(sourceSize * 0.9);
-    // expect(compiledSize).toBeLessThanOrEqual(sourceSize * 1.1);
+    const sourceSize = Object.values(files).reduce((sum, content) => sum + Buffer.byteLength(content, 'utf8'), 0);
+    const result = new InMemoryVaultCompiler(files).compile('index2compile.md');
+    const compiledSize = Buffer.byteLength(result.content, 'utf8');
+    assert.ok(compiledSize >= sourceSize * 0.9, `${compiledSize} < ${sourceSize * 0.9}`);
+    assert.ok(compiledSize <= sourceSize * 1.1, `${compiledSize} > ${sourceSize * 1.1}`);
   });
 
-  it('tracks asset count after deduplication', () => {
-    // expect(assetCount).toBeGreaterThanOrEqual(deduplicatedReferenceCount);
-  });
-
-  it('contains no dangling internal anchors', () => {
-    // expect(findBrokenAnchors(output)).toHaveLength(0);
+  it('has no dangling source references after compilation', () => {
+    const result = new InMemoryVaultCompiler(files).compile('index2compile.md');
+    assert.doesNotMatch(result.content, /Missing include/);
   });
 });

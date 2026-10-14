@@ -6,7 +6,7 @@ import {
   stripLeadingHeading,
   isMarkdownFilename,
   computeContentHash,
-} from './utils';
+} from './utils.ts';
 
 export interface CompilerOptions {
   enableTextMapper: boolean;

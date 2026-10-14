@@ -25,7 +25,8 @@ export function headingLevel(filename: string): number {
   if (!numeric) {
     return 2;
   }
-  const dots = (numeric.match(/\./g) || []).length;
+  const normalized = numeric.replace(/\.0+$/, '');
+  const dots = (normalized.match(/\./g) || []).length;
   return Math.min(dots + 1, 6);
 }
 

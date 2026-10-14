@@ -74,5 +74,3 @@ may be used as smoke-level release gates.
 
 These checks are intentionally coarse-grained. They should not replace detailed
 unit and integration tests, but they quickly detect severe compilation failures.
-EOF
-echo done
