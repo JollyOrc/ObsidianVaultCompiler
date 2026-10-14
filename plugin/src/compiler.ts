@@ -16,9 +16,17 @@ export interface CompilerOptions {
   resolve?: (raw: string, currentFile: string) => string | null;
 }
 
+export interface WarningDetail {
+  message: string;
+  link: string;
+  file: string;
+  line: number;
+}
+
 export interface CompileResult {
   content: string;
   warnings: string[];
+  warningDetails: WarningDetail[];
   stats: {
     filesProcessed: number;
     assetsCopied: number;
@@ -49,6 +57,7 @@ export class InMemoryVaultCompiler {
   private usedAssetNames = new Set<string>();
   private headingMap = new Map<string, string>();
   private warnings: string[] = [];
+  private warningDetails: WarningDetail[] = [];
   private stats = {
     filesProcessed: 0,
     assetsCopied: 0,
@@ -75,6 +84,7 @@ export class InMemoryVaultCompiler {
     return {
       content: converted,
       warnings: this.warnings,
+      warningDetails: [...this.warningDetails],
       stats: { ...this.stats },
     };
   }
@@ -370,11 +380,15 @@ export class InMemoryVaultCompiler {
   }
 
   private processWikiEmbeds(content: string, currentFile: string): string {
-    return content.replace(/!\[\[([^\]|]+)(?:\|([^\]]*))?\]\]/g, (_m, rawLink, display) => {
+    return content.replace(/!\[\[([^\]|]+)(?:\|([^\]]*))?\]\]/g, (_m, rawLink, display, offset, source) => {
       const link = rawLink.trim();
       const resolved = this.resolve(link, currentFile);
       if (resolved.missing) {
-        return `\n<!-- Warning: Missing include: ${link} -->\n`;
+        const line = source.slice(0, offset).split('\n').length;
+        const message = `Missing include: ${link}`;
+        this.warnings.push(`Warning: ${message}`);
+        this.warningDetails.push({ message, link, file: currentFile, line });
+        return `\n<!-- Warning: ${message} -->\n`;
       }
       if (this.isMarkdownPath(resolved.path)) {
         return this.processMarkdown(resolved.path, true);
@@ -385,13 +399,17 @@ export class InMemoryVaultCompiler {
   }
 
   private processMarkdownEmbeds(content: string, currentFile: string): string {
-    return content.replace(/!\[([^\]]*)\]\(([^)]+)\)/g, (_m, alt, rawPath) => {
+    return content.replace(/!\[([^\]]*)\]\(([^)]+)\)/g, (_m, alt, rawPath, offset, source) => {
       const resolved = this.resolve(rawPath, currentFile);
       if (resolved.missing) {
         if (/^(?:\.\.\/|\.\/)?assets\//.test(rawPath) || this.usedAssetNames.has(this.basename(rawPath))) {
           return _m;
         }
-        return `<!-- Warning: Missing asset: ${rawPath} -->`;
+        const line = source.slice(0, offset).split('\n').length;
+        const message = `Missing asset: ${rawPath}`;
+        this.warnings.push(`Warning: ${message}`);
+        this.warningDetails.push({ message, link: rawPath, file: currentFile, line });
+        return `<!-- Warning: ${message} -->`;
       }
       if (this.isMarkdownPath(resolved.path)) {
         return this.processMarkdown(resolved.path, true);
@@ -414,8 +432,14 @@ export class InMemoryVaultCompiler {
 
   private convertLinks(content: string): string {
     // Convert wiki-style non-embed links.
-    content = content.replace(/(?<!!)\[\[([^\]|]+)(?:\|([^\]]*))?\]\]/g, (_m, rawLink, display) => {
+    content = content.replace(/(?<!!)\[\[([^\]|]+)(?:\|([^\]]*))?\]\]/g, (_m, rawLink, display, offset, source) => {
       const resolved = this.resolve(rawLink.trim(), '');
+      if (resolved.missing) {
+        const line = source.slice(0, offset).split('\n').length;
+        const message = `Missing include: ${rawLink.trim()}`;
+        this.warnings.push(`Warning: ${message}`);
+        this.warningDetails.push({ message, link: rawLink.trim(), file: 'compiled-output', line });
+      }
       if (resolved.missing || !this.isMarkdownPath(resolved.path)) {
         return `[[${rawLink.trim()}]]`;
       }
@@ -425,10 +449,14 @@ export class InMemoryVaultCompiler {
     });
 
     // Convert markdown-style non-image links.
-    content = content.replace(/(?<!!)\[([^\]]*)\]\(([^)]+)\)/g, (_m, text, rawPath) => {
+    content = content.replace(/(?<!!)\[([^\]]*)\]\(([^)]+)\)/g, (_m, text, rawPath, offset, source) => {
       const resolved = this.resolve(rawPath, '');
       if (resolved.missing) {
         if (this.isMarkdownPath(rawPath)) {
+          const line = source.slice(0, offset).split('\n').length;
+          const message = `Missing: ${rawPath}`;
+          this.warnings.push(`Warning: ${message}`);
+          this.warningDetails.push({ message, link: rawPath, file: 'compiled-output', line });
           return `<!-- Missing: ${rawPath} -->`;
         }
         // Generated or existing asset references should not be reported as

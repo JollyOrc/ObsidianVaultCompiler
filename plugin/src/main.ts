@@ -167,6 +167,22 @@ export default class VaultCompilerPlugin extends Plugin {
       }
 
       await this.writeText(outputFile, result.content);
+
+      if (result.warningDetails?.length) {
+        const now = new Date();
+        const pad = (value: number) => String(value).padStart(2, '0');
+        const stamp = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}_${pad(now.getHours())}${pad(now.getMinutes())}`;
+        const warningPath = outputDir ? `${outputDir}/warnings_${stamp}.md` : `warnings_${stamp}.md`;
+        const lines = [
+          '# Compilation warnings',
+          '',
+          ...result.warningDetails.map(detail =>
+            `- ${detail.message} | original link: ${detail.link} | location: ${detail.file}:${detail.line}`
+          ),
+        ];
+        await this.writeText(warningPath, lines.join('\n'));
+      }
+
       await this.verifySourceVaultUnchanged(sourceSnapshot, outputDir);
 
       new Notice(

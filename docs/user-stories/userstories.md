@@ -332,7 +332,7 @@ settings first.
 - No temporary or generated file is written into the source vault unless it is
   the explicitly configured output or assets path.
 
-### US-8.2 Handle missing or unreadable inputs safely
+### US-8.3 Output contains only portable links\n**As an** Obsidian user  \n**I want** every link in the compiled file to point only to copied assets,\nexternal websites, or anchor targets in the compiled output  \n**So that** the compiled document remains portable after moved or shared.\n\n**Acceptance criteria**\n- Links that point at other vault files are rewritten to anchors pointing at\n  the first embedded instance of the target file.\n- Missing links are reported as warnings rather than left as vault links.\n- A sanity test asserts every remaining markdown link uses `#`, `assets/`,\n  `http://`, `https://`, or `mailto:` destinations.\n\n### US-8.4 Write warnings to a timestamped logfile\n**As an** Obsidian user  \n**I want** compiler warnings collected in a separate timestamped file\n**So that** I can review unresolved references after compilation.\n\n**Acceptance criteria**\n- The logfile is named `warnings_YYYYMMDD_HHMM.md`.\n- Each entry contains the warning, original link, and source location.\n- The source location includes the input filename and line number.\n\n### US-8.2 Handle missing or unreadable inputs safely
 **As a** vault owner  
 **I want** missing or unreadable files to be reported without aborting the whole
 compilation  
