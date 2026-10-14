@@ -127,10 +127,11 @@ story IDs where possible.
 - **Deliverables:** link converter, slugifier.
 - **Tests:** US-2.3, US-6.1, edge-case fuzz tests.
 
-## T-2.3 — Asset path encoding
-- **Source:** US-2.4
-- **Description:** Implement `encodeAssetPath` and apply it to embedded media tags
-  and asset download links, while preserving original filenames on disk.
+## T-2.3 — Asset path normalization and encoding
+- **Source:** US-2.4, US-2.5
+- **Description:** Implement `normalizeAssetFilename` and `encodeAssetPath`; normalize
+  copied asset names to lowercase with `_` separators and lowercase extensions,
+  then encode references safely.
 - **Deliverables:** utility and compiler changes.
 - **Tests:** TT-0.9.
 

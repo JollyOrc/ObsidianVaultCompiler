@@ -7,6 +7,7 @@ import {
   isMarkdownFilename,
   computeContentHash,
   encodeAssetPath,
+  normalizeAssetFilename,
 } from './utils.ts';
 
 export interface CompilerOptions {
@@ -188,9 +189,10 @@ export class InMemoryVaultCompiler {
     }
 
     const base = this.basename(sourcePath);
-    let unique = base;
+    const normalizedBase = normalizeAssetFilename(base);
+    let unique = normalizedBase;
     if (this.usedAssetNames.has(unique)) {
-      const { stem, ext } = splitExtensionForUnique(base);
+      const { stem, ext } = splitExtensionForUnique(normalizedBase);
       let i = 1;
       while (this.usedAssetNames.has(`${stem}_${i}${ext}`)) {
         i += 1;

@@ -160,6 +160,18 @@ folder next to the compiled output
 - Different files that share a basename receive `_1`, `_2`, ... suffixes.
 - A log entry records when an existing copy is reused.
 
+### US-2.5 Normalize copied asset filenames
+**As a** vault owner  
+**I want** copied asset filenames to be normalized and predictable  
+**So that** links and filesystem assets remain consistent across platforms.
+
+**Acceptance criteria**
+- Copied asset basenames are lowercased.
+- Spaces and other non-standard characters are replaced with `_`.
+- File extensions are lowercased.
+- Compiled markdown links use the normalized filename.
+- Original source filenames are preserved by deduplication tracking.
+
 ### US-2.4 Handle spaces and special characters in asset paths
 **As a** vault owner  
 **I want** asset references with spaces or non-standard characters to be

@@ -53,6 +53,15 @@ export function encodeAssetPath(path: string): string {
     .join('/');
 }
 
+export function normalizeAssetFilename(name: string): string {
+  const lower = name.toLowerCase();
+  const dotIndex = lower.lastIndexOf('.');
+  const stem = dotIndex > 0 ? lower.slice(0, dotIndex) : lower;
+  const ext = dotIndex > 0 ? lower.slice(dotIndex) : '';
+  const safeStem = stem.replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
+  return `${safeStem || 'asset'}${ext}`;
+}
+
 export function computeContentHash(content: string): string {
   // Lightweight deterministic hash for environments without Node crypto.
   let hash = 0;
