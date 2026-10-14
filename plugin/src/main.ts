@@ -174,11 +174,15 @@ export default class VaultCompilerPlugin extends Plugin {
         const pad = (value: number) => String(value).padStart(2, '0');
         const stamp = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}_${pad(now.getHours())}${pad(now.getMinutes())}`;
         const warningPath = outputDir ? `${outputDir}/warnings_${stamp}.md` : `warnings_${stamp}.md`;
+        const escapeCell = (value: unknown) =>
+          String(value).replace(/\|/g, '\\|').replace(/\n/g, ' ');
         const lines = [
           '# Compilation warnings',
           '',
+          '| warning | original link | filename of imported file where the original link was | line number within that filename |',
+          '|---|---|---|---|',
           ...result.warningDetails.map(detail =>
-            `- ${detail.message} | original link: ${detail.link} | location: ${detail.file}:${detail.line}`
+            `| ${escapeCell(detail.message)} | ${escapeCell(detail.link)} | ${escapeCell(detail.file)} | ${detail.line} |`
           ),
         ];
         await this.writeText(warningPath, lines.join('\n'));
