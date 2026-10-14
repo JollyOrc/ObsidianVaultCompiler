@@ -278,15 +278,23 @@ export class InMemoryVaultCompiler {
 
     // Remove SerializedQuery comment delimiters while preserving their listed
     // embeds for expansion.
-    let inSerializedQuery = false;
     // Remove Dataview Serializer command markers.
     content = content.replace(/<!--\s*QueryToSerialize:[\s\S]*?-->/g, '');
 
+    // Remove SerializedQuery and Dataview Serializer markers while keeping
+    // their nested list entries available for ToC expansion.
+    content = content.replace(/<!--\s*QueryToSerialize:[\s\S]*?-->/g, '');
+    content = content.replace(/<!--\s*SerializedQuery:[\s\S]*?-->/g, '');
+
+    let inSerializedQuery = false;
     content = content
       .split('\n')
       .map(line => {
-        if (/<!--\s*SerializedQuery/i.test(line)) {
+        if (/SerializedQuery|QueryToSerialize/i.test(line)) {
           inSerializedQuery = true;
+          if (line.includes('-->')) {
+            inSerializedQuery = false;
+          }
           return '';
         }
         if (inSerializedQuery && line.trim() === '-->') {
@@ -305,6 +313,15 @@ export class InMemoryVaultCompiler {
         if (!listMatch) return line;
         const prefix = listMatch[1];
         const rest = listMatch[2].trim();
+        const indentation = (prefix.match(/^\s*/) || [''])[0];
+        const embedWiki = rest.match(/^!\[\[([^\]|]+)(?:\|([^\]]*))?\]\]$/);
+        if (embedWiki) {
+          return `${indentation}![[${embedWiki[1]}]]`;
+        }
+        const embedMd = rest.match(/^!\[([^\]]*)\]\(([^)]+)\)$/);
+        if (embedMd) {
+          return `${indentation}![${embedMd[1]}](${embedMd[2]})`;
+        }
         const wiki = rest.match(/^\[\[([^\]]+)\]\]$/);
         if (wiki) {
           const resolved = this.resolve(wiki[1], path);
