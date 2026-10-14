@@ -54,6 +54,8 @@ or Python script.
 
 ## Architecture expectations
 
+- Plugin source lives under `plugin/`; its main entry point is `plugin/src/main.ts`
+  and builds to `plugin/main.js`.
 - Main plugin entry point should be `main.ts` or `main.js`.
 - Compilation should be isolated in a compiler service/class.
 - Link resolution should be isolated in a resolver module.

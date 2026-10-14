@@ -176,3 +176,25 @@ npm run test:integration
 ```
 
 Release is blocked if any command exits non-zero or any manual smoke test fails.
+
+## 10. Sanity checks
+
+After full compilation of a fixture or real vault, run these coarse-grained
+checks as fast release gates:
+
+- **Size sanity:** compiled file size is within +/-10% of the sum of reachable
+  markdown file sizes.
+- **Asset count sanity:** copied asset count is close to the deduplicated
+  reference count, allowing `_1`, `_2`, ... collision suffixes.
+- **Asset reference sanity:** every `assets/...` reference exists; no dangling
+  asset paths remain.
+- **Heading sanity:** heading count is within 20% of the expected count after
+  auto-heading generation.
+- **Media no-loss sanity:** every source media reference is represented by an
+  asset or warning comment.
+- **Control-command sanity:** no known Obsidian control fence markers remain.
+- **Internal link sanity:** every converted source markdown link has a matching
+  anchor target in the compiled output; no broken internal anchor remains.
+- **Vault mutation sanity:** source file hashes are unchanged.
+
+Detailed sanity scenarios are documented in `tests/sanity-checks.md`.

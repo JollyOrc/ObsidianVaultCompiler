@@ -37,6 +37,13 @@ story IDs where possible.
 - **Description:** Implement tests for removing control directives, SerializedQuery
   expansion, missing/unreadable inputs, and vault mutation checks.
 
+### TT-0.8 — Output sanity checks
+- **Source:** `tests/sanity-checks.md`, `docs/technical/tests.md` section 10
+- **Description:** Implement size, asset-count, asset-reference, heading,
+  internal-link, media no-loss, control-command, and vault mutation sanity
+  checks.
+- **Must be done with:** integration tests.
+
 ### TT-0.7 — Quality gates and performance tests
 - **Source:** `docs/technical/tests.md` sections 1, 9
 - **Description:** Configure typecheck, build, lint, coverage, integration and
