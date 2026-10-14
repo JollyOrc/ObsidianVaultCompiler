@@ -214,3 +214,10 @@ When behavior changes, update:
 - `docs/technical/tests.md`
 
 Keep all three documents coherent with the implementation.
+
+## Versioning
+
+- Recompiling based on new tickets or requirements must always bump the version
+  number by at least `0.0.1`.
+- Changes that add new features must bump the version number by `0.1`.
+- Update `manifest.json`, `package.json`, and `versions.json` together.
