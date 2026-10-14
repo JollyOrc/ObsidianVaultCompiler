@@ -260,11 +260,36 @@ export class InMemoryVaultCompiler {
     }
 
     // Remove Obsidian control command fences.
-    const controlLanguages = ['meta-bind-embed', 'leaflet', 'calendarium', 'compressed-json'];
+    const controlLanguages = [
+      'meta-bind-embed',
+      'leaflet',
+      'calendarium',
+      'compressed-json',
+      'dataview',
+      'dataviewjs',
+    ];
     for (const lang of controlLanguages) {
       const fence = new RegExp('```' + lang.replace(/-/g, '\\-') + '[\\s\\S]*?```', 'g');
       content = content.replace(fence, '');
     }
+
+    // Remove SerializedQuery comment delimiters while preserving their listed
+    // embeds for expansion.
+    let inSerializedQuery = false;
+    content = content
+      .split('\\n')
+      .map(line => {
+        if (/<!--\\s*SerializedQuery/i.test(line)) {
+          inSerializedQuery = true;
+          return '';
+        }
+        if (inSerializedQuery && line.trim() === '-->') {
+          inSerializedQuery = false;
+          return '';
+        }
+        return line;
+      })
+      .join('\\n');
 
     // Expand simple ToC lists into embeds.
     content = content
@@ -278,14 +303,16 @@ export class InMemoryVaultCompiler {
         if (wiki) {
           const resolved = this.resolve(wiki[1], path);
           if (!resolved.missing && this.isMarkdownPath(resolved.path)) {
-            return `${prefix}![[${wiki[1]}]]`;
+            const indentation = prefix.match(/^\\s*/)?.[0] ?? '';
+            return `${indentation}![[${wiki[1]}]]`;
           }
         }
         const md = rest.match(/^\[([^\]]*)\]\(([^)]+)\)$/);
         if (md) {
           const resolved = this.resolve(md[2], path);
           if (!resolved.missing && this.isMarkdownPath(resolved.path)) {
-            return `${prefix}![${md[1]}](${md[2]})`;
+            const indentation = prefix.match(/^\\s*/)?.[0] ?? '';
+            return `${indentation}![${md[1]}](${md[2]})`;
           }
         }
         return line;

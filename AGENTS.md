@@ -74,6 +74,9 @@ or Python script.
 - Absolute, relative and bare "magic" links are all supported.
 - In-text markdown links become anchor links.
 - Any bullet or numbered list of markdown links is a ToC to expand.
+- The original ToC list is removed from compiled output after its entries are
+  embedded.
+- Dataview Serializer plugin commands and markers are removed from output.
 - Files beginning with a heading have that heading replaced by a
   filename-derived heading.
 - Plugin control fences are removed only.

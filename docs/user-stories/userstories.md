@@ -105,6 +105,8 @@ linked file into one master markdown file, in ToC order
 **Acceptance criteria**
 - The input defaults to `index2compile.md` but can be overridden.
 - Markdown includes are inserted inline, in source order.
+- The original Table of Contents list itself is removed from the compiled
+  output; only the embedded contents of its listed files remain.
 - The master file is written to the configured output path.
 - Original vault files are never modified.
 
@@ -218,6 +220,8 @@ compiled output
   `compressed-json` and similar tool directives are removed.
 - Dataview/SerializedQuery sections are expanded into their embedded content
   rather than left as directives.
+- Dataview Serializer plugin commands and generated markers are removed from
+  the compiled output rather than emitted as content.
 - No plugin-specific markup remains in visible output.
 
 ## Epic 6 — Output quality
