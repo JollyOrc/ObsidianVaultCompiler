@@ -386,6 +386,9 @@ export class InMemoryVaultCompiler {
     return content.replace(/!\[([^\]]*)\]\(([^)]+)\)/g, (_m, alt, rawPath) => {
       const resolved = this.resolve(rawPath, currentFile);
       if (resolved.missing) {
+        if (/^(?:\.\.\/|\.\/)?assets\//.test(rawPath) || this.usedAssetNames.has(this.basename(rawPath))) {
+          return _m;
+        }
         return `<!-- Warning: Missing asset: ${rawPath} -->`;
       }
       if (this.isMarkdownPath(resolved.path)) {
@@ -425,6 +428,11 @@ export class InMemoryVaultCompiler {
       if (resolved.missing) {
         if (this.isMarkdownPath(rawPath)) {
           return `<!-- Missing: ${rawPath} -->`;
+        }
+        // Generated or existing asset references should not be reported as
+        // missing source files.
+        if (/^(?:\.\.\/|\.\/)?assets\//.test(rawPath) || this.usedAssetNames.has(this.basename(rawPath))) {
+          return _m;
         }
         // Asset download link.
         const asset = this.sourceToAsset.get(resolved.path);

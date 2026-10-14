@@ -37,6 +37,18 @@ story IDs where possible.
 - **Description:** Implement tests for removing control directives, SerializedQuery
   expansion, missing/unreadable inputs, and vault mutation checks.
 
+### T-2.4 — Prevent false "Missing asset" warnings for generated asset paths
+- **Issue:** Compiled output contains warnings such as
+  `<!-- Warning: Missing asset: assets/Planning_1.png -->` even though the
+  asset exists in `assets/`.
+- **Root cause:** Running-text link conversion attempts to resolve generated
+  asset destination paths as source vault files. Generated asset names are not
+  source paths, so they are incorrectly reported as missing.
+- **Proposed fix:** Detect asset-folder paths and generated asset basenames in
+  `convertLinks`; leave valid asset references unchanged instead of emitting a
+  missing-asset warning.
+- **Tests:** Add cases covering asset-like running-text links.
+
 ### TT-0.9 — Asset path encoding tests
 - **Source:** US-2.4
 - **Description:** Test spaces and special characters in asset filenames,
