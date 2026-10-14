@@ -1,4 +1,7 @@
-import { App, Notice, Plugin, PluginSettingTab, Setting } from 'obsidian';
+import { App, Notice, Plugin, PluginSettingTab, Setting, TFile } from 'obsidian';
+import { InMemoryVaultCompiler } from './compiler.ts';
+import { ObsidianLinkResolver } from './resolver.ts';
+import { ObsidianAssetManager } from './assets.ts';
 
 interface VaultCompilerSettings {
   startingFile: string;
@@ -38,9 +41,87 @@ export default class VaultCompilerPlugin extends Plugin {
   }
 
   async compileVault() {
+    const startingFile = this.app.vault.getAbstractFileByPath(this.settings.startingFile);
+    if (!(startingFile instanceof TFile)) {
+      new Notice('Starting file not found.');
+      return;
+    }
+
+    const outputFile = this.settings.outputFile;
+    const existingOutput = this.app.vault.getAbstractFileByPath(outputFile);
+    if (existingOutput && !window.confirm(`Overwrite existing file ${outputFile}?`)) {
+      new Notice('Compilation cancelled.');
+      return;
+    }
+
     new Notice('Vault compilation started.');
-    // Implementation will be added by the compiler service.
-    new Notice('Vault compilation is not yet implemented.');
+
+    try {
+      const files: Record<string, string> = {};
+      const vaultFiles = this.app.vault.getFiles();
+      for (const file of vaultFiles) {
+        if (file.extension.toLowerCase() === 'md') {
+          files[file.path] = await this.app.vault.read(file);
+        } else {
+          files[file.path] = '';
+        }
+      }
+
+      const resolver = new ObsidianLinkResolver(this.app);
+      const compiler = new InMemoryVaultCompiler(files, {
+        enableTextMapper: this.settings.enableTextMapper,
+        assetFolder: 'assets',
+        resolve: (raw: string, currentFile: string) => resolver.resolve(raw, currentFile),
+      });
+
+      const result = compiler.compile(this.settings.startingFile);
+
+      const outputDir = outputFile.includes('/') ? outputFile.slice(0, outputFile.lastIndexOf('/')) : '';
+      if (outputDir) {
+        await this.ensureFolder(outputDir);
+      }
+      await this.ensureFolder(outputDir ? `${outputDir}/assets` : 'assets');
+
+      const assetManager = new ObsidianAssetManager(this.app);
+      const usedAssetNames = new Set(compiler.assetNames);
+      for (const [sourcePath, destination] of compiler.sourceToAssetMap) {
+        if (!destination.startsWith(outputDir ? `${outputDir}/` : '')) {
+          // Destination paths are already relative to the configured output directory.
+        }
+        const destPath = outputDir ? `${outputDir}/${destination}` : destination;
+        assetManager.getDestination(sourcePath, outputDir, usedAssetNames);
+        await assetManager.copy(sourcePath, destPath);
+      }
+
+      await this.writeText(outputFile, result.content);
+
+      new Notice(
+        `Compilation complete: ${result.stats.filesProcessed} files, ${result.stats.assetsCopied} assets, ${result.stats.assetsDeduplicated} deduplicated.`
+      );
+    } catch (error) {
+      new Notice(`Compilation failed: ${(error as Error).message}`);
+    }
+  }
+
+  private async ensureFolder(path: string): Promise<void> {
+    const parts = path.split('/').filter(Boolean);
+    let current = '';
+    for (const part of parts) {
+      current = current ? `${current}/${part}` : part;
+      const existing = this.app.vault.getAbstractFileByPath(current);
+      if (!existing) {
+        await this.app.vault.createFolder(current);
+      }
+    }
+  }
+
+  private async writeText(path: string, content: string): Promise<void> {
+    const existing = this.app.vault.getAbstractFileByPath(path);
+    if (existing) {
+      await this.app.vault.modify(existing as unknown as TFile, content);
+    } else {
+      await this.app.vault.create(path, content);
+    }
   }
 }
 
@@ -84,7 +165,7 @@ class VaultCompilerSettingTab extends PluginSettingTab {
 
     new Setting(containerEl)
       .setName('Enable TextMapper rendering')
-      .setDesc('Render text-mapper code blocks to PNG when obsidian-text-mapper is available.')
+      .setDesc('Render text-mapper code blocks to PNG path references when supported.')
       .addToggle(toggle =>
         toggle
           .setValue(this.plugin.settings.enableTextMapper)

@@ -11,6 +11,7 @@ import {
 export interface CompilerOptions {
   enableTextMapper: boolean;
   assetFolder: string;
+  resolve?: (raw: string, currentFile: string) => string | null;
 }
 
 export interface CompileResult {
@@ -32,6 +33,14 @@ interface ResolvedTarget {
 
 export class InMemoryVaultCompiler {
   private files = new Map<string, string>();
+
+  get sourceToAssetMap(): ReadonlyMap<string, string> {
+    return this.sourceToAsset;
+  }
+
+  get assetNames(): ReadonlySet<string> {
+    return this.usedAssetNames;
+  }
   private options: CompilerOptions;
   private processedStack: string[] = [];
   private sourceToAsset = new Map<string, string>();
@@ -102,6 +111,20 @@ export class InMemoryVaultCompiler {
   }
 
   private resolve(raw: string, currentFile: string): ResolvedTarget {
+    if (this.options.resolve) {
+      const resolvedPath = this.options.resolve(raw.trim(), currentFile);
+      if (resolvedPath) {
+        let anchor: string | null = null;
+        let link = raw.trim();
+        if (link.includes('#')) {
+          const split = link.split('#');
+          link = split[0];
+          anchor = split.slice(1).join('#');
+        }
+        return { path: this.norm(resolvedPath), anchor, missing: false };
+      }
+    }
+
     let link = decodeURIComponent(raw.trim());
     let anchor: string | null = null;
     if (link.includes('#')) {
