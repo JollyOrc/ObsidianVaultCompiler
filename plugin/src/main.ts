@@ -2,6 +2,11 @@ import { App, Notice, Plugin, PluginSettingTab, Setting, TFile } from 'obsidian'
 import { InMemoryVaultCompiler } from './compiler.ts';
 import { ObsidianLinkResolver } from './resolver.ts';
 import { ObsidianAssetManager } from './assets.ts';
+import { computeContentHash } from './utils.ts';
+import {
+  isDesktopRuntime,
+  renderTextMapperBlock,
+} from './textmapper.ts';
 
 interface VaultCompilerSettings {
   startingFile: string;
@@ -57,6 +62,7 @@ export default class VaultCompilerPlugin extends Plugin {
     new Notice('Vault compilation started.');
 
     try {
+      const sourceSnapshot = new Map(this.app.vault.getFiles().map(file => [file.path, file.stat.mtime]));
       const files: Record<string, string> = {};
       const vaultFiles = this.app.vault.getFiles();
       for (const file of vaultFiles) {
@@ -85,15 +91,56 @@ export default class VaultCompilerPlugin extends Plugin {
       const assetManager = new ObsidianAssetManager(this.app);
       const usedAssetNames = new Set(compiler.assetNames);
       for (const [sourcePath, destination] of compiler.sourceToAssetMap) {
-        if (!destination.startsWith(outputDir ? `${outputDir}/` : '')) {
-          // Destination paths are already relative to the configured output directory.
-        }
         const destPath = outputDir ? `${outputDir}/${destination}` : destination;
         assetManager.getDestination(sourcePath, outputDir, usedAssetNames);
         await assetManager.copy(sourcePath, destPath);
       }
 
+      if (this.settings.enableTextMapper) {
+        const resultContent = result.content;
+        const refs = new Set([...resultContent.matchAll(/assets\/textmapper\/([0-9a-fA-F]+)_0001\.png/g)].map(match => match[0]));
+        const blockMap = new Map<string, string>();
+        for (const file of vaultFiles) {
+          if (!file.path.toLowerCase().endsWith('.md')) continue;
+          const content = files[file.path];
+          for (const match of content.matchAll(/```text-mapper\n([\s\S]*?)\n```/g)) {
+            const hash = computeContentHash(match[1]);
+            if (!blockMap.has(hash)) {
+              blockMap.set(hash, match[1]);
+            }
+          }
+        }
+
+        for (const ref of refs) {
+          const hash = ref.match(/assets\/textmapper\/([0-9a-fA-F]+)_0001\.png/)?.[1]?.toLowerCase();
+          const code = hash ? blockMap.get(hash) : undefined;
+          const destinationPath = outputDir ? `${outputDir}/${ref}` : ref;
+          if (!isDesktopRuntime() || !code) {
+            const message = !isDesktopRuntime() ? 'desktop runtime required' : 'source block not found';
+            result.content = result.content.replace(
+              new RegExp('!\\\\[[^\\]]*\\\\]\\\\(' + this.escapeRegExp(ref) + '\\\\)', 'g'),
+              `<!-- TextMapper Render Failure: ${message} -->`
+            );
+            continue;
+          }
+          try {
+            await renderTextMapperBlock(this.app, code, destinationPath);
+          } catch (error) {
+            const message = (error as Error).message;
+            result.content = result.content.replace(
+              new RegExp('!\\\\[[^\\]]*\\\\]\\\\(' + this.escapeRegExp(ref) + '\\\\)', 'g'),
+              `<!-- TextMapper Render Failure: ${message} -->`
+            );
+          }
+        }
+      }
+
       await this.writeText(outputFile, result.content);
+      await this.verifySourceVaultUnchanged(sourceSnapshot, outputDir);
+
+      new Notice(
+        `Compilation complete: ${result.stats.filesProcessed} files, ${result.stats.assetsCopied} assets, ${result.stats.assetsDeduplicated} deduplicated.`
+      );
 
       new Notice(
         `Compilation complete: ${result.stats.filesProcessed} files, ${result.stats.assetsCopied} assets, ${result.stats.assetsDeduplicated} deduplicated.`
@@ -111,6 +158,26 @@ export default class VaultCompilerPlugin extends Plugin {
       const existing = this.app.vault.getAbstractFileByPath(current);
       if (!existing) {
         await this.app.vault.createFolder(current);
+      }
+    }
+  }
+
+  private escapeRegExp(value: string): string {
+    return value.replace(/[.*+?^${}()|[\]\\]/g, '\\\\$&');
+  }
+
+  private async verifySourceVaultUnchanged(snapshot: Map<string, number>, outputDir: string): Promise<void> {
+    const outputPrefix = outputDir ? `${outputDir}/` : '';
+    for (const file of this.app.vault.getFiles()) {
+      if (file.path === this.settings.outputFile || file.path.startsWith(`${outputPrefix}assets/`)) {
+        continue;
+      }
+      const before = snapshot.get(file.path);
+      if (before === undefined) {
+        throw new Error(`Unexpected new vault file created during compilation: ${file.path}`);
+      }
+      if (before !== file.stat.mtime) {
+        throw new Error(`Source vault file was modified during compilation: ${file.path}`);
       }
     }
   }
