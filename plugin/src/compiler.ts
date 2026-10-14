@@ -276,10 +276,13 @@ export class InMemoryVaultCompiler {
     // Remove SerializedQuery comment delimiters while preserving their listed
     // embeds for expansion.
     let inSerializedQuery = false;
+    // Remove Dataview Serializer command markers.
+    content = content.replace(/<!--\s*QueryToSerialize:[\s\S]*?-->/g, '');
+
     content = content
-      .split('\\n')
+      .split('\n')
       .map(line => {
-        if (/<!--\\s*SerializedQuery/i.test(line)) {
+        if (/<!--\s*SerializedQuery/i.test(line)) {
           inSerializedQuery = true;
           return '';
         }
@@ -289,7 +292,7 @@ export class InMemoryVaultCompiler {
         }
         return line;
       })
-      .join('\\n');
+      .join('\n');
 
     // Expand simple ToC lists into embeds.
     content = content
