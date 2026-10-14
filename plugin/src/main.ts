@@ -265,6 +265,7 @@ class ExportPathModal extends Modal {
 
     new Setting(contentEl)
       .setName('Output folder')
+      .setDesc(`Resolved output path: ${this.plugin.getOutputPath()}`)
       .addText(text => {
         this.folderInput = text;
         text.setValue(this.plugin.settings.outputFolder);
@@ -321,7 +322,7 @@ class VaultCompilerSettingTab extends PluginSettingTab {
 
     new Setting(containerEl)
       .setName('Output folder')
-      .setDesc('Vault-relative folder for the compiled master file. Use Browse for a folder picker when available.')
+      .setDesc(`Vault-relative folder for the compiled master file. Resolved output path: ${this.plugin.getOutputPath()}`)
       .addText(text =>
         text
           .setPlaceholder('')
