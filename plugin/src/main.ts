@@ -168,6 +168,7 @@ export default class VaultCompilerPlugin extends Plugin {
 
       await this.writeText(outputFile, result.content);
 
+      const ignoredPaths = new Set([outputFile]);
       if (result.warningDetails?.length) {
         const now = new Date();
         const pad = (value: number) => String(value).padStart(2, '0');
@@ -181,9 +182,10 @@ export default class VaultCompilerPlugin extends Plugin {
           ),
         ];
         await this.writeText(warningPath, lines.join('\n'));
+        ignoredPaths.add(warningPath);
       }
 
-      await this.verifySourceVaultUnchanged(sourceSnapshot, outputDir);
+      await this.verifySourceVaultUnchanged(sourceSnapshot, outputDir, ignoredPaths);
 
       new Notice(
         `Compilation complete: ${result.stats.filesProcessed} files, ${result.stats.assetsCopied} assets, ${result.stats.assetsDeduplicated} deduplicated.`
@@ -197,10 +199,10 @@ export default class VaultCompilerPlugin extends Plugin {
     return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   }
 
-  private async verifySourceVaultUnchanged(snapshot: Map<string, number>, outputDir: string): Promise<void> {
+  private async verifySourceVaultUnchanged(snapshot: Map<string, number>, outputDir: string, ignoredPaths: Set<string> = new Set()): Promise<void> {
     const outputPrefix = outputDir ? `${outputDir}/` : '';
     for (const file of this.app.vault.getFiles()) {
-      if (file.path === this.settings.outputFile || file.path.startsWith(`${outputPrefix}assets/`)) {
+      if (ignoredPaths.has(file.path) || file.path === this.getOutputPath() || file.path.startsWith(`${outputPrefix}assets/`)) {
         continue;
       }
       const before = snapshot.get(file.path);
