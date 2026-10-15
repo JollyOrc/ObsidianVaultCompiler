@@ -537,3 +537,42 @@ compilation
 - Unreadable files produce `<!-- Warning: Unreadable file: filename.md -->`.
 - Compilation continues after these warnings.
 - The final report lists all missing and unreadable references.
+
+---
+
+### US-7.1 Heading normalisation
+**As a** vault owner  
+**I want** an optional "Normalise headings" toggle in the plugin settings  
+**So that** the compiled document has a properly nested heading hierarchy derived
+from the filename-based numbering of each embedded file, not from the arbitrary
+heading levels authors used inside individual files.
+
+**Acceptance criteria**
+- The feature is off by default. When off, all existing behaviour is unchanged.
+- When enabled, the numeric prefix of each embedded file's filename determines
+  what heading level that file's content occupies in the compiled output.
+  - The number of segments in the prefix equals the file's heading level.
+    `1 Title.md` → level 1. `1.3 Title.md` → level 2. `1.3.2 Title.md` → level 3.
+  - All headings found inside the file are offset so that the shallowest heading
+    in the file maps to (prefix_depth + 1), preserving relative depth between
+    headings within the file.
+  - **[OPEN]** What heading level does a file with no numeric prefix receive?
+  - **[OPEN]** Does the filename-derived heading replace the file's own top-level
+    heading, or is the file's content heading shifted independently?
+- The normalisation is applied recursively: files embedded from within a file
+  are also normalised, using their own filename prefix.
+  - **[OPEN]** If a file with prefix `1.3.2` embeds a file with no numeric prefix,
+    what heading level does the inner file receive?
+  - **[OPEN]** If a file with prefix `1.3.2` embeds a file with prefix `1.3.2.1`,
+    does the inner file use its own prefix depth or the parent's depth + 1?
+- Headings that would exceed level 6 after normalisation are clamped to h6.
+  - **[OPEN]** Should clamping produce a warning?
+- **[OPEN]** Heading-anchored section embeds (`![[file.md#Heading]]`): are the
+  headings within the extracted section normalised using the target file's prefix?
+- **[OPEN]** Interaction with auto-heading (US-6.1): when both features are on,
+  does the filename-derived auto-heading appear at the prefix-determined level?
+- **[OPEN]** What is the heading level of the root/entry-point file itself?
+
+**Out of scope (for now)**
+- Renumbering or rewriting the numeric prefix text in headings.
+- Changing the filename-based numbering convention itself.
