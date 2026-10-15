@@ -135,6 +135,10 @@ into the master file at the correct location
   including) the next heading of equal or higher level. The rest of the file is
   not included. This mirrors Obsidian's native section-embed behaviour, and
   applies equally regardless of which embed syntax is used.
+  - Heading anchors are matched after URL-decoding. Obsidian writes
+    percent-encoded anchors (e.g. `#Body%20Magic` for a heading named
+    `Body Magic`); the compiler decodes these before comparing against heading
+    text, so encoded and unencoded anchors resolve to the same section.
   - If the named heading exists, the auto-heading injection (US-6.1) for that
     file is **suppressed**, because the embed already begins with the target
     heading rather than the file's top-level heading.
