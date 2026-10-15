@@ -576,9 +576,6 @@ heading levels authors used inside individual files.
   depth relationship to one another.
 - If the file contains no headings, the text is included as-is with no
   injected heading.
-- **[OPEN]** Heading inversion: if a deep file embeds a shallow-prefix file
-  (e.g. depth-3 file embeds `1 Overview.md` which would sit at depth 1),
-  should the compiler warn? Silently allow? Or clamp upward?
 
 **Recursive embedding**
 - Normalisation is applied at every level of embedding. Each file uses its
@@ -590,13 +587,18 @@ heading levels authors used inside individual files.
   there may be no file-level heading to replace.
 
 **Depth clamping**
-- Headings that would exceed level 6 after normalisation are clamped to h6.
-  A `WarningDetail` is recorded and a comment is emitted in the output.
+- Any heading that would fall below depth 1 or above depth 6 after
+  normalisation is clamped to the nearest valid level (1 or 6).
+- Clamping in either direction records a `WarningDetail` and emits a
+  comment in the compiled output at the point of the affected heading.
+- Upward clamping (floor) applies when a prefixed file's absolute depth is
+  shallower than `parent_depth + 1` (a "heading inversion"). The file is
+  placed at `parent_depth + 1` instead, preventing structure violations.
 
 **Interaction with auto-heading (US-6.1)**
 - When both features are active, the auto-heading and the normalisation
   heading are the same operation: a single filename-derived heading at
-  `prefix_depth`. No double heading is inserted.
+  `prefix_depth` (or the clamped depth). No double heading is inserted.
 
 **Out of scope (for now)**
 - Renumbering or rewriting the numeric prefix text in headings.
