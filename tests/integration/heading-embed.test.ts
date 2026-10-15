@@ -294,3 +294,38 @@ describe('heading-anchored embed: integration with surrounding content', () => {
     assert.ok(missingWarn, 'plain missing-embed warning should still appear');
   });
 });
+
+describe('URL-encoded heading anchors', () => {
+  it('wiki embed with %20-encoded anchor resolves to correct section', () => {
+    const files = {
+      'notes.md': '# Main\n\n## Body Magic\n\nSpell content here.\n\n## Other\n\nOther content.',
+      'index.md': '![[notes.md#Body%20Magic]]',
+    };
+    const result = new InMemoryVaultCompiler(files).compile('index.md');
+    assert.ok(result.content.includes('Body Magic'), 'heading preserved');
+    assert.ok(result.content.includes('Spell content here'), 'section body included');
+    assert.ok(!result.content.includes('Other content'), 'other section excluded');
+    assert.strictEqual(result.warnings.length, 0, 'no warnings');
+  });
+
+  it('wiki embed with %20-encoded anchor does not produce missing-anchor warning', () => {
+    const files = {
+      'notes.md': '# Main\n\n## Body Magic\n\nContent.',
+      'index.md': '![[notes.md#Body%20Magic]]',
+    };
+    const result = new InMemoryVaultCompiler(files).compile('index.md');
+    assert.strictEqual(result.warnings.length, 0);
+  });
+
+  it('markdown embed with %20-encoded anchor resolves to correct section', () => {
+    const files = {
+      'notes.md': '# Main\n\n## Body Magic\n\nSpell content here.\n\n## Other\n\nOther content.',
+      'index.md': '![](notes.md#Body%20Magic)',
+    };
+    const result = new InMemoryVaultCompiler(files).compile('index.md');
+    assert.ok(result.content.includes('Body Magic'), 'heading preserved');
+    assert.ok(result.content.includes('Spell content here'), 'section body included');
+    assert.ok(!result.content.includes('Other content'), 'other section excluded');
+    assert.strictEqual(result.warnings.length, 0, 'no warnings');
+  });
+});
