@@ -778,6 +778,20 @@ export class InMemoryVaultCompiler {
         return `<!-- Warning: Missing asset -->`;
       }
       if (this.isMarkdownPath(resolved.path)) {
+        if (resolved.anchor !== null) {
+          // Heading-anchored embed: extract only the matching section.
+          const processed = this.processMarkdown(resolved.path, false);
+          const section = this.extractSection(processed, resolved.anchor);
+          if (section === null) {
+            const lineNum = (source as string).slice(0, offset as number).split('\n').length;
+            const anchorRef = `${resolved.path}#${resolved.anchor}`;
+            const message = `Missing heading anchor: ${anchorRef}`;
+            this.warnings.push(`Warning: ${message}`);
+            this.warningDetails.push({ message, link: anchorRef, file: currentFile, line: lineNum });
+            return `\n<!-- Warning: ${message} -->\n`;
+          }
+          return `\n${section}\n`;
+        }
         return this.processMarkdown(resolved.path, true);
       }
       return this.assetTag(resolved.path, alt);
