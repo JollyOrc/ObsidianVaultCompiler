@@ -31,6 +31,8 @@ export interface CompilerOptions {
   resolve?: (raw: string, currentFile: string) => string | null;
   /** Optional renderer used by compileAsync to produce PNG assets for text-mapper blocks. */
   renderer?: TextMapperRenderer;
+  /** When true, heading levels in embedded files are normalised according to their filename prefixes. */
+  normaliseHeadings?: boolean;
 }
 
 export interface WarningDetail {
@@ -366,7 +368,7 @@ export class InMemoryVaultCompiler {
     return `<a href="${assetRef}">Download ${this.basename(sourcePath)}</a>`;
   }
 
-  private processMarkdown(path: string, autoHeading: boolean): string {
+  private processMarkdown(path: string, autoHeading: boolean, parentDepth = 0): string {
     if (!this.files.has(path)) {
       this.stats.missingReferences += 1;
       this.warnings.push(`Warning: Missing include`);
@@ -506,12 +508,52 @@ export class InMemoryVaultCompiler {
       })
       .join('\n');
 
+    // ── Heading normalisation (applied before embed expansion) ──────────────────────
+    // When normaliseHeadings is on, compute targetDepth for this file and
+    // shift its own headings before expanding embeds (so we only touch this
+    // file's headings, not the already-normalised embedded content).
+    let effectiveDepth = 0;
+    if (this.options.normaliseHeadings === true && autoHeading) {
+      const base = this.basename(path);
+      const prefixDepth = this.parsePrefixDepth(base);
+      let targetDepth: number;
+      if (prefixDepth !== null) {
+        targetDepth = prefixDepth;
+        if (targetDepth < parentDepth + 1) {
+          // Floor clamping: absolute prefix depth would invert the hierarchy.
+          const clampedTo = parentDepth + 1;
+          const message = `Heading depth clamped: ${base} prefix depth ${prefixDepth} < parent depth ${parentDepth + 1}, clamped to ${clampedTo}`;
+          this.warnings.push(`Warning: ${message}`);
+          this.warningDetails.push({ message, link: base, file: path, line: 0 });
+          targetDepth = clampedTo;
+        }
+      } else {
+        targetDepth = parentDepth + 1;
+      }
+      effectiveDepth = targetDepth;
+
+      const { content: normContent, clamped } = this.applyHeadingNormalisation(content, targetDepth, path);
+      content = normContent;
+      if (clamped) {
+        const message = `Heading depth clamped to h6 in ${base}`;
+        this.warnings.push(`Warning: ${message}`);
+        this.warningDetails.push({ message, link: base, file: path, line: 0 });
+      }
+    }
+
     // Process embedded assets and markdown.
-    content = this.processWikiEmbeds(content, path);
-    content = this.processMarkdownEmbeds(content, path);
+    content = this.processWikiEmbeds(content, path, effectiveDepth);
+    content = this.processMarkdownEmbeds(content, path, effectiveDepth);
 
     // Auto heading.
-    if (autoHeading) {
+    if (autoHeading && this.options.normaliseHeadings === true) {
+      // Heading was already injected by applyHeadingNormalisation above.
+      // Just register the title for link resolution.
+      this.headingMap.set(path, titleFromFilename(this.basename(path)));
+    } else if (autoHeading && this.options.normaliseHeadings === false) {
+      // normaliseHeadings explicitly disabled: preserve source headings as-is.
+      this.headingMap.set(path, titleFromFilename(this.basename(path)));
+    } else if (autoHeading) {
       const base = this.basename(path);
       const title = titleFromFilename(base);
       const level = headingLevel(base);
@@ -555,8 +597,8 @@ export class InMemoryVaultCompiler {
    * consulting the nearest enclosing provenance sentinel pair.
    */
   private findSourceLocation(content: string, offset: number): { file: string; line: number } {
-    const beginRe = /<!-- __vs__:([^\s>]+) -->/g;
-    const endRe   = /<!-- __ve__:([^\s>]+) -->/g;
+    const beginRe = /<!-- __vs__:(.*?) -->/g;
+    const endRe   = /<!-- __ve__:(.*?) -->/g;
 
     type Ev = { pos: number; kind: 'b' | 'e'; path: string };
     const evs: Ev[] = [];
@@ -608,8 +650,8 @@ export class InMemoryVaultCompiler {
   /** Strip all provenance sentinel comments from assembled content. */
   private stripSentinels(content: string): string {
     return content
-      .replace(/<!-- __vs__:[^\s>]+ -->\n?/g, '')
-      .replace(/\n?<!-- __ve__:[^\s>]+ -->/g, '');
+      .replace(/<!-- __vs__:.*? -->\n?/g, '')
+      .replace(/\n?<!-- __ve__:.*? -->/g, '');
   }
 
 
@@ -689,7 +731,97 @@ export class InMemoryVaultCompiler {
     return result.join('\n');
   }
 
-  private processWikiEmbeds(content: string, currentFile: string): string {
+  /**
+   * Parse the numeric prefix depth from a filename.
+   * e.g. "1.3.2 Magic.md" → 3, "01.03 Rules.md" → 2, "Overview.md" → null.
+   * Leading zeros are accepted (01 counts as one segment).
+   */
+  private parsePrefixDepth(filename: string): number | null {
+    const base = this.basename(filename);
+    const noExt = base.replace(/\.[^.]+$/, '');
+    const prefixMatch = noExt.match(/^(\d+(?:\.\d+)*)(?:\s|$)/);
+    if (!prefixMatch) return null;
+    const segments = prefixMatch[1].split('.');
+    return segments.length > 0 ? segments.length : null;
+  }
+
+  /**
+   * Normalise the headings in a file's content for the given targetDepth.
+   *
+   * Algorithm (option b):
+   *   - If no headings exist, return content unchanged (no heading injected).
+   *   - Otherwise, remove the first heading and inject a filename-derived heading
+   *     at targetDepth.  All remaining headings are shifted by
+   *     (targetDepth − original_first_heading_level).
+   *   - Headings that would exceed h6 are clamped to h6; `clamped` is set true.
+   */
+  private applyHeadingNormalisation(
+    content: string,
+    targetDepth: number,
+    _filePath: string,
+  ): { content: string; clamped: boolean } {
+    const lines = content.split('\n');
+    const firstIdx = lines.findIndex(l => /^#{1,6}\s/.test(l));
+
+    if (firstIdx === -1) {
+      // No headings — spec says include text as-is, no heading injected.
+      return { content, clamped: false };
+    }
+
+    const firstLevel = lines[firstIdx].match(/^(#{1,6})\s/)![1].length;
+    const shift = targetDepth - firstLevel;
+    let clamped = false;
+
+    if (targetDepth > 6) clamped = true;
+
+    // Shift ALL headings (including the first) uniformly: first heading's level
+    // becomes targetDepth, all others offset by the same amount.
+    // Heading text is always preserved — only the level changes.
+    const newLines = lines.map(line => {
+      const m = line.match(/^(#{1,6})(\s.+)$/);
+      if (!m) return line;
+      const raw = m[1].length + shift;
+      if (raw > 6) clamped = true;
+      return '#'.repeat(Math.min(6, Math.max(1, raw))) + m[2];
+    });
+
+    return {
+      content: newLines.join('\n'),
+      clamped,
+    };
+  }
+
+  /**
+   * Shift section headings so the shallowest heading maps to embeddingDepth + 1.
+   * If the computed shift is negative (shallowest already deeper than needed),
+   * no shift is applied (silent floor clamp at 0).
+   * Used for heading-anchored section embeds when normaliseHeadings is on.
+   */
+  private shiftSectionHeadings(section: string, embeddingDepth: number): string {
+    const lines = section.split('\n');
+    const levels = lines
+      .filter(l => /^#{1,6}\s/.test(l))
+      .map(l => l.match(/^(#{1,6})/)![1].length);
+
+    if (levels.length === 0) return section;
+
+    const shallowest = Math.min(...levels);
+    const shift = Math.max(0, embeddingDepth + 1 - shallowest);
+    if (shift === 0) return section;
+
+    return lines.map(line => {
+      const m = line.match(/^(#{1,6})(\s.+)$/);
+      if (!m) return line;
+      return '#'.repeat(Math.min(6, m[1].length + shift)) + m[2];
+    }).join('\n');
+  }
+
+  /**
+   * Parse the numeric prefix depth from a filename.
+   * e.g. "1.3.2 Magic.md" → 3, "01.03 Rules.md" → 2, "Overview.md" → null.
+   * Leading zeros are accepted (01 counts as one segment).
+   */
+  private processWikiEmbeds(content: string, currentFile: string, effectiveDepth = 0): string {
     return content.replace(/!\[\[([^\]|]+)(?:\|([^\]]*))?\]\]/g, (_m, rawLink, display, offset, source) => {
       const link = rawLink.trim();
       const resolved = this.resolve(link, currentFile);
@@ -705,7 +837,7 @@ export class InMemoryVaultCompiler {
           // Heading-anchored embed: process the whole file without auto-heading so
           // original headings are preserved, then slice out only the matching section.
           const processed = this.processMarkdown(resolved.path, false);
-          const section = this.extractSection(processed, resolved.anchor);
+          let section = this.extractSection(processed, resolved.anchor);
           if (section === null) {
             const lineNum = (source as string).slice(0, offset as number).split('\n').length;
             const anchorRef = `${resolved.path}#${resolved.anchor}`;
@@ -714,9 +846,12 @@ export class InMemoryVaultCompiler {
             this.warningDetails.push({ message, link: anchorRef, file: currentFile, line: lineNum });
             return `\n<!-- Warning: ${message} -->\n`;
           }
+          if (this.options.normaliseHeadings) {
+            section = this.shiftSectionHeadings(section, effectiveDepth);
+          }
           return `\n${section}\n`;
         }
-        return this.processMarkdown(resolved.path, true);
+        return this.processMarkdown(resolved.path, true, effectiveDepth);
       }
       const alt = display ? display.trim() : '';
       return this.assetTag(resolved.path, alt);
@@ -759,7 +894,7 @@ export class InMemoryVaultCompiler {
     return lines.slice(startIdx).join('\n').trim();
   }
 
-  private processMarkdownEmbeds(content: string, currentFile: string): string {
+  private processMarkdownEmbeds(content: string, currentFile: string, effectiveDepth = 0): string {
     return content.replace(/!\[([^\]]*)\]\(([^)]+)\)/g, (_m, alt, rawPath, offset, source) => {
       // Already-processed asset references (e.g. assets/shared.png from a prior embed pass) — pass through
       // without re-resolving, so the same source is not re-registered by the magic basename search.
@@ -781,7 +916,7 @@ export class InMemoryVaultCompiler {
         if (resolved.anchor !== null) {
           // Heading-anchored embed: extract only the matching section.
           const processed = this.processMarkdown(resolved.path, false);
-          const section = this.extractSection(processed, resolved.anchor);
+          let section = this.extractSection(processed, resolved.anchor);
           if (section === null) {
             const lineNum = (source as string).slice(0, offset as number).split('\n').length;
             const anchorRef = `${resolved.path}#${resolved.anchor}`;
@@ -790,9 +925,12 @@ export class InMemoryVaultCompiler {
             this.warningDetails.push({ message, link: anchorRef, file: currentFile, line: lineNum });
             return `\n<!-- Warning: ${message} -->\n`;
           }
+          if (this.options.normaliseHeadings) {
+            section = this.shiftSectionHeadings(section, effectiveDepth);
+          }
           return `\n${section}\n`;
         }
-        return this.processMarkdown(resolved.path, true);
+        return this.processMarkdown(resolved.path, true, effectiveDepth);
       }
       return this.assetTag(resolved.path, alt);
     });

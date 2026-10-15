@@ -14,6 +14,7 @@ interface VaultCompilerSettings {
   outputFolder: string;
   outputFile: string;
   enableTextMapper: boolean;
+  normaliseHeadings: boolean;
 }
 
 const DEFAULT_SETTINGS: VaultCompilerSettings = {
@@ -21,6 +22,7 @@ const DEFAULT_SETTINGS: VaultCompilerSettings = {
   outputFolder: '',
   outputFile: 'compiledtext.md',
   enableTextMapper: true,
+  normaliseHeadings: false,
 };
 
 export default class VaultCompilerPlugin extends Plugin {
@@ -107,6 +109,7 @@ export default class VaultCompilerPlugin extends Plugin {
       const resolver = new ObsidianLinkResolver(this.app);
       const compiler = new InMemoryVaultCompiler(files, {
         enableTextMapper: this.settings.enableTextMapper,
+        normaliseHeadings: this.settings.normaliseHeadings,
         assetFolder: 'assets',
         resolve: (raw: string, currentFile: string) => resolver.resolve(raw, currentFile),
       });
@@ -379,6 +382,22 @@ class VaultCompilerSettingTab extends PluginSettingTab {
           .setValue(this.plugin.settings.enableTextMapper)
           .onChange(async value => {
             this.plugin.settings.enableTextMapper = value;
+            await this.plugin.saveSettings();
+          })
+      );
+
+    new Setting(containerEl)
+      .setName('Normalise headings')
+      .setDesc(
+        'Automatically adjust heading levels when embedding files, so each file\u2019s headings ' +
+        'nest correctly within the document hierarchy. Files with a numeric prefix (e.g. "1.3.2 ") ' +
+        'are placed at the corresponding depth; unprefixed files inherit depth from their parent.'
+      )
+      .addToggle(toggle =>
+        toggle
+          .setValue(this.plugin.settings.normaliseHeadings)
+          .onChange(async value => {
+            this.plugin.settings.normaliseHeadings = value;
             await this.plugin.saveSettings();
           })
       );
