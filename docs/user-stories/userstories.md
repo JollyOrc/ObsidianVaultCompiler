@@ -548,30 +548,55 @@ from the filename-based numbering of each embedded file, not from the arbitrary
 heading levels authors used inside individual files.
 
 **Acceptance criteria**
+
+**Toggle**
 - The feature is off by default. When off, all existing behaviour is unchanged.
-- When enabled, the numeric prefix of each embedded file's filename determines
-  what heading level that file's content occupies in the compiled output.
-  - The number of segments in the prefix equals the file's heading level.
-    `1 Title.md` → level 1. `1.3 Title.md` → level 2. `1.3.2 Title.md` → level 3.
-  - All headings found inside the file are offset so that the shallowest heading
-    in the file maps to (prefix_depth + 1), preserving relative depth between
-    headings within the file.
-  - **[OPEN]** What heading level does a file with no numeric prefix receive?
-  - **[OPEN]** Does the filename-derived heading replace the file's own top-level
-    heading, or is the file's content heading shifted independently?
-- The normalisation is applied recursively: files embedded from within a file
-  are also normalised, using their own filename prefix.
-  - **[OPEN]** If a file with prefix `1.3.2` embeds a file with no numeric prefix,
-    what heading level does the inner file receive?
-  - **[OPEN]** If a file with prefix `1.3.2` embeds a file with prefix `1.3.2.1`,
-    does the inner file use its own prefix depth or the parent's depth + 1?
+
+**Depth from filename prefix (absolute)**
+- When enabled, the numeric prefix of an embedded file's filename determines
+  the depth that file occupies in the compiled output. Leading zeros are
+  stripped before counting (e.g. `01.03.02` = 3 segments = depth 3).
+  - `1 Title.md` → depth 1. `1.3 Title.md` → depth 2. `1.3.2 Title.md` → depth 3.
+  - This depth is absolute: it applies regardless of which file performs the
+    embed. A file with a 3-segment prefix always compiles at depth 3, even
+    when embedded from within a depth-1 file.
+  - Files without a numeric prefix are the exception: they receive
+    `parent_depth + 1` (relative to whichever file embeds them).
+
+**Root file**
+- The entry-point file's own headings are treated as level 1, anchoring the
+  whole compiled tree.
+
+**Heading replacement (option b)**
+- The file's first heading is removed and replaced by a filename-derived
+  heading at `prefix_depth` level (the numeric prefix and `.md` extension
+  are stripped from the filename to form the heading text).
+- All remaining headings in the file are shifted by the offset
+  `prefix_depth − original_first_heading_level`, preserving their relative
+  depth relationship to one another.
+- If the file contains no headings, the text is included as-is with no
+  injected heading.
+- **[OPEN]** Heading inversion: if a deep file embeds a shallow-prefix file
+  (e.g. depth-3 file embeds `1 Overview.md` which would sit at depth 1),
+  should the compiler warn? Silently allow? Or clamp upward?
+
+**Recursive embedding**
+- Normalisation is applied at every level of embedding. Each file uses its
+  own prefix to determine its depth (or parent+1 if unprefixed).
+- A section embed (`![[file.md#Heading]]`) normalises headings relative to
+  the **embedding context**: the section's headings are shifted so the
+  shallowest maps to `embedding_file_depth + 1`. The target file's own
+  prefix is not consulted, because only a slice of the file is included and
+  there may be no file-level heading to replace.
+
+**Depth clamping**
 - Headings that would exceed level 6 after normalisation are clamped to h6.
-  - **[OPEN]** Should clamping produce a warning?
-- **[OPEN]** Heading-anchored section embeds (`![[file.md#Heading]]`): are the
-  headings within the extracted section normalised using the target file's prefix?
-- **[OPEN]** Interaction with auto-heading (US-6.1): when both features are on,
-  does the filename-derived auto-heading appear at the prefix-determined level?
-- **[OPEN]** What is the heading level of the root/entry-point file itself?
+  A `WarningDetail` is recorded and a comment is emitted in the output.
+
+**Interaction with auto-heading (US-6.1)**
+- When both features are active, the auto-heading and the normalisation
+  heading are the same operation: a single filename-derived heading at
+  `prefix_depth`. No double heading is inserted.
 
 **Out of scope (for now)**
 - Renumbering or rewriting the numeric prefix text in headings.
