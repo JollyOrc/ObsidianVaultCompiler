@@ -451,3 +451,71 @@ These seven tickets address the remaining gaps found after TT-1.1 through TT-1.9
   - Every `WarningDetail` entry has a `file` that is a valid vault-relative path of a file that exists in the vault, and a `line` that is the 1-based line number within that source file where the offending link appears.
   - The existing warning-detail tests continue to pass.
   - A new unit test: a vault containing `A.md` (with a broken `[[missing]]` link) and `index.md` (embedding `A.md`) produces a `WarningDetail` with `file === 'A.md'` and `line === <correct line>`, not `file === 'compiled-output'`.
+
+---
+
+## TT-7.1-A — Prefix parser (`parsePrefixDepth`)
+
+- **Source:** US-7.1
+- **Branch:** feature/heading-normalisation
+- **Description:** Implement a pure function `parsePrefixDepth(filename: string): number | null` that extracts the numeric prefix from a filename and returns the number of segments (depth), or `null` if no valid prefix is present.
+  - Strip leading zeros from each segment before counting: `01.03.02 Title.md` → depth 3.
+  - Only an all-numeric dot-separated prefix at the start of the basename qualifies.
+  - Return `null` for filenames with no such prefix.
+- **Acceptance criteria:**
+  - `parsePrefixDepth('1 Title.md')` → 1
+  - `parsePrefixDepth('1.3 Title.md')` → 2
+  - `parsePrefixDepth('1.3.2 Title.md')` → 3
+  - `parsePrefixDepth('01.03.02 Title.md')` → 3
+  - `parsePrefixDepth('Overview.md')` → null
+  - `parsePrefixDepth('Magic.md')` → null
+
+---
+
+## TT-7.1-B — Heading offset algorithm (`normaliseHeadings`)
+
+- **Source:** US-7.1
+- **Branch:** feature/heading-normalisation
+- **Description:** Implement `normaliseHeadings(content: string, targetDepth: number, parentDepth: number): { content: string; clamped: boolean }` that:
+  1. Finds the first heading in `content` and removes it (option b — replaced by the caller with a filename-derived heading at `targetDepth`).
+  2. Computes `offset = targetDepth − firstHeadingLevel` and applies it to all remaining headings.
+  3. Clamps any resulting heading level to [1, 6]; sets `clamped = true` if any clamping occurred.
+  4. Inversion clamping: if `targetDepth < parentDepth + 1`, use `parentDepth + 1` instead and set `clamped = true`.
+  5. If `content` contains no headings, returns it unchanged with `clamped = false`.
+- **Acceptance criteria:** covered by TT-7.1-A/B unit tests and the integration test suite.
+
+---
+
+## TT-7.1-C — Compiler integration (toggle + option)
+
+- **Source:** US-7.1
+- **Branch:** feature/heading-normalisation
+- **Description:** Wire the normalisation into `InMemoryVaultCompiler`:
+  - Add `normaliseHeadings?: boolean` to `CompilerOptions`. Default `false`.
+  - Add `parentDepth: number` parameter to `processMarkdown()` (internal); root call passes 0.
+  - When `normaliseHeadings` is on, after processing a file's raw content and before returning from `processMarkdown()`:
+    1. Determine `targetDepth` from `parsePrefixDepth(basename)` or `parentDepth + 1` if null.
+    2. Apply inversion floor: `effectiveDepth = max(targetDepth, parentDepth + 1)`.
+    3. Call `normaliseHeadings(content, effectiveDepth, parentDepth)`.
+    4. Prepend the filename-derived heading at `effectiveDepth`.
+    5. If `clamped`, push a `WarningDetail`.
+  - Pass `effectiveDepth` as the `parentDepth` for any recursive embeds within the file.
+- **Acceptance criteria:** all 25 heading-normalisation integration tests pass; all 289 prior tests remain green.
+
+---
+
+## TT-7.1-D — Section embed normalisation
+
+- **Source:** US-7.1
+- **Branch:** feature/heading-normalisation
+- **Description:** When `normaliseHeadings` is on and a heading-anchored embed (`![[file.md#Heading]]`) is processed, the extracted section's headings must be shifted so the shallowest maps to `embeddingFileDepth + 1`. The target file's own prefix is not consulted for section embeds.
+- **Acceptance criteria:** the two section-embed normalisation integration tests pass.
+
+---
+
+## TT-7.1-E — Settings UI toggle
+
+- **Source:** US-7.1
+- **Branch:** feature/heading-normalisation
+- **Description:** Add a "Normalise headings" toggle to the Obsidian plugin settings panel (`plugin/src/main.ts`). The setting is stored in `VaultCompilerSettings` as `normaliseHeadings: boolean` (default `false`) and passed to `InMemoryVaultCompiler` as `options.normaliseHeadings`.
+- **Acceptance criteria:** toggle appears in plugin settings; toggling it persists across Obsidian restarts; compiling with it on/off produces the expected output.
