@@ -38,6 +38,15 @@ folder.
 - Any bullet or numbered list whose items are markdown links is treated as a
   Table of Contents to expand.
 - Original vault files are never modified by the compilation process.
+- A heading-anchored embed (`![[File#Heading]]`) embeds only the named section
+  and everything beneath it until the next heading of equal or higher level; it
+  does not embed the whole file.
+- **Both embed syntaxes are treated identically throughout the compiler.** Every
+  embedding behaviour — recursive inclusion, heading-anchored section extraction,
+  auto-heading injection, circular-dependency detection, and missing-reference
+  warnings — applies equally to `![[file.md]]` (wiki syntax) and
+  `![alt](file.md)` (standard markdown syntax). No behaviour may be implemented
+  for one syntax without being implemented for the other.
 
 ## Epic 0 — Vault context and link resolution
 
@@ -60,7 +69,9 @@ entry point
 **Acceptance criteria**
 - A plugin setting or command-palette action selects the starting markdown file.
 - The default starting file is `index2compile.md` at the vault root when present.
-- The starting file may be selected through Obsidian's file picker.
+- The starting file is selected through Obsidian's native quick-switcher
+  file-picker modal (identical to Obsidian's own "Open file" command);
+  the user types or picks a vault note, and the path is saved to plugin settings.
 - If the selected file does not exist, the plugin shows an in-app error notice
   and does not compile.
 
@@ -118,6 +129,19 @@ into the master file at the correct location
 
 **Acceptance criteria**
 - `![[file.md]]` and `![alt](file.md)` both trigger recursive embedding.
+- A heading-anchored embed — `![[file.md#Heading]]` (wiki syntax) or
+  `![alt](file.md#Heading)` (markdown syntax) — embeds **only the named
+  section**: the heading line itself and all content beneath it up to (but not
+  including) the next heading of equal or higher level. The rest of the file is
+  not included. This mirrors Obsidian's native section-embed behaviour, and
+  applies equally regardless of which embed syntax is used.
+  - If the named heading exists, the auto-heading injection (US-6.1) for that
+    file is **suppressed**, because the embed already begins with the target
+    heading rather than the file's top-level heading.
+  - If the named heading does not exist in the target file, the embed is treated
+    as a missing reference: a warning comment
+    `<!-- Warning: Missing heading anchor: File#Heading -->` is emitted and a
+    `WarningDetail` is recorded.
 - Circular references are detected and recorded as HTML comments:
   `<!-- Circular dependency avoided: file.md -->`.
 - A file is embedded again only when required by the source/ToC order.
@@ -129,13 +153,13 @@ of Contents and imported in order
 **So that** section-level indexes are expanded automatically.
 
 **Acceptance criteria**
-- Any bullet or numbered list whose items are markdown links is interpreted as an
-  embed list.
+- A bullet or numbered list is interpreted as an embed list **only when every item
+  in the list is a markdown link** (wiki `[[…]]` or standard `[text](…)` syntax).
+  A list that contains even one plain-text item is left as-is and is not expanded.
 - Items are processed in listed order.
 - Nested ToCs expand recursively.
 
 ## Epic 2 — Asset handling and deduplication
-
 ### US-2.1 Copy embedded media to `assets/`
 **As a** vault owner  
 **I want** every embedded non-markdown file to be copied into an `/assets`
@@ -160,30 +184,6 @@ folder next to the compiled output
 - Different files that share a basename receive `_1`, `_2`, ... suffixes.
 - A log entry records when an existing copy is reused.
 
-### US-2.5 Normalize copied asset filenames
-**As a** vault owner  
-**I want** copied asset filenames to be normalized and predictable  
-**So that** links and filesystem assets remain consistent across platforms.
-
-**Acceptance criteria**
-- Copied asset basenames are lowercased.
-- Spaces and other non-standard characters are replaced with `_`.
-- File extensions are lowercased.
-- Compiled markdown links use the normalized filename.
-- Original source filenames are preserved by deduplication tracking.
-
-### US-2.4 Handle spaces and special characters in asset paths
-**As a** vault owner  
-**I want** asset references with spaces or non-standard characters to be
-written safely in the compiled markdown  
-**So that** links remain valid in the exported document.
-
-**Acceptance criteria**
-- Filenames containing spaces are referenced with `%20` substitutions in the
-  compiled markdown.
-- Other non-standard characters are safely encoded in output references.
-- The copied asset filenames on disk retain their original names.
-
 ### US-2.3 Link conversion to anchors
 **As a** reader of the compiled document  
 **I want** in-text links to other markdown files to become anchor links in the
@@ -195,6 +195,34 @@ master file
 - Slugification preserves numeric prefixes
   (`1.3.1 Combat` -> `1.3.1-combat`).
 - Missing link targets are reported as HTML comments.
+
+### US-2.4 Handle spaces and special characters in asset paths
+**As a** vault owner  
+**I want** asset references with spaces or non-standard characters to be
+written safely in the compiled markdown  
+**So that** links remain valid in the exported document.
+
+**Acceptance criteria**
+- Asset filenames containing spaces or non-standard characters are handled by
+  the normalization defined in US-2.5 (spaces → `_`, lowercased) before the file
+  is copied to disk.
+- The compiled markdown reference uses the normalized filename produced by US-2.5;
+  `%20` percent-encoding is **not** used in compiled references when normalization
+  is applied.
+- Any character that cannot be represented as a valid cross-platform filename
+  character is replaced with `_`.
+
+### US-2.5 Normalize copied asset filenames
+**As a** vault owner  
+**I want** copied asset filenames to be normalized and predictable  
+**So that** links and filesystem assets remain consistent across platforms.
+
+**Acceptance criteria**
+- Copied asset basenames are lowercased.
+- Spaces and other non-standard characters are replaced with `_`.
+- File extensions are lowercased.
+- Compiled markdown links use the normalized filename.
+- Original source filenames are preserved by deduplication tracking.
 
 ## Epic 3 — Link resolution challenge
 
@@ -212,24 +240,141 @@ filenames
   in the vault tree.
 - When more than one file shares a name, the lexicographically smallest full
   path wins, with a warning logged.
+- Heading anchors (`File#Heading` and `#Heading`) are resolved within the
+  target file by matching the heading text case-insensitively after stripping
+  leading `#` characters and collapsing whitespace. A heading anchor that does
+  not match any heading in the target file is reported as a missing reference.
 
 ## Epic 4 — TextMapper diagrams
 
-### US-4.1 Render text-mapper blocks as PNGs
+### US-4.1 Render text-mapper blocks as images
 **As a** vault owner  
-**I want** text-mapper code blocks to be rendered to PNG and treated like any
-other embedded media  
-**So that** diagrams survive the compilation process.
+**I want** text-mapper code blocks to be rendered to PNG and embedded as images  
+**So that** hex-map diagrams survive the compilation process intact.
 
 **Acceptance criteria**
-- Blocks fenced as ` ```text-mapper ` are detected.
-- Rendering uses the `obsidian-text-mapper` plugin installed in the same vault,
-  including its bundled parser and terrain resource files.
-- Each unique block is rendered once; identical blocks reuse the same PNG.
-- Rendered PNGs are stored under `assets/textmapper/`.
-- If `obsidian-text-mapper` is missing, disabled, or a block cannot be
-  rendered, the block is replaced with a placeholder line plus a warning
-  comment.
+- Blocks fenced as ` ```text-mapper ` are detected throughout the compiled
+  document tree.
+- Each unique block (identified by content hash) is rendered once; identical
+  blocks in different files reuse the same output image.
+- Rendered images are stored under `assets/textmapper/` using the content hash
+  as the filename.
+- The fenced block is replaced by a standard markdown image reference pointing
+  to the rendered file.
+- If rendering is disabled in plugin settings, or if the block cannot be
+  rendered for any reason, the original fenced block is preserved in the output
+  together with a warning comment.
+
+### US-4.2 Use the installed text-mapper plugin as the rendering engine
+**As a** vault owner  
+**I want** the compiler to use the `text-mapper` community plugin that is
+already installed in my vault as its rendering engine  
+**So that** compiled maps look identical to what I see while editing in
+Obsidian.
+
+**Acceptance criteria**
+- The compiler detects whether the `text-mapper` plugin is installed and
+  enabled in the current vault by querying `app.plugins.plugins['text-mapper']`
+  at compile time.
+- When the plugin is available, the compiler delegates all parsing and SVG
+  generation to its `TextMapperParser` class rather than to any separate npm
+  package or subprocess.
+- The `TextMapper` class exported by the installed plugin is used directly;
+  the compiler does not duplicate the parser logic.
+- If the `text-mapper` plugin is not installed or is disabled, the compiler
+  falls back to its own bundled copy of the parser (see US-4.3) and logs a
+  notice to the user.
+- The compiler never modifies, patches, or monkey-patches the installed plugin.
+
+### US-4.3 Bundle a fallback copy of the TextMapper parser
+**As a** vault owner  
+**I want** the compiler to still render text-mapper blocks even when the
+`text-mapper` community plugin is not installed  
+**So that** I can use the compiler without being forced to install a second
+plugin.
+
+**Acceptance criteria**
+- The compiler bundles the `TextMapperParser` source (from the open-source
+  obsidian-text-mapper repository) as a local module within the plugin source
+  tree.
+- The bundled parser is used only when the installed `text-mapper` plugin is
+  absent or disabled.
+- The bundled parser version is noted in `docs/technical/dependencies.md` with
+  the upstream commit or release it was taken from.
+- Rendering results from the bundled parser are functionally equivalent to
+  results from the installed plugin for the same input.
+
+### US-4.4 Render SVG in-memory without Node.js filesystem access
+**As a** developer  
+**I want** the TextMapper rendering pipeline to operate entirely in memory
+using DOM APIs  
+**So that** the compiler works on mobile Obsidian and does not leave temporary
+files on disk.
+
+**Acceptance criteria**
+- The rendering path does not call Node.js `require('fs')`, `require('os')`, or
+  `require('path')`.
+- No temporary files are written to the operating system's temp directory
+  during rendering.
+- SVG is generated by calling `parser.svg(element)` on an off-screen
+  `HTMLElement` and extracting the resulting `innerHTML`; the element is
+  never attached to the visible document.
+- The implementation compiles and passes type-checking when `isDesktopOnly` is
+  `false` in `manifest.json`.
+
+### US-4.5 Convert rendered SVG to PNG with correct dimensions
+**As a** vault owner  
+**I want** rendered text-mapper PNGs to have the correct aspect ratio and
+resolution  
+**So that** maps are not distorted or cropped when embedded in the compiled
+document.
+
+**Acceptance criteria**
+- Before rasterising, the compiler reads the `viewBox` or `width`/`height`
+  attributes from the generated SVG element to determine the natural aspect
+  ratio of the map.
+- The output PNG is sized so that its longer dimension is at most 2048 px and
+  the aspect ratio matches the SVG exactly; neither dimension is fixed at a
+  constant (e.g. 1024 x 1024).
+- Rasterisation uses the browser canvas API (`drawImage` on a `<canvas>`);
+  no external image-conversion library is required.
+- The canvas is created and discarded in memory; it is never appended to the
+  visible document.
+
+### US-4.6 Support `include` directives in text-mapper blocks
+**As a** vault owner  
+**I want** `include <terrain-file>` directives inside text-mapper blocks to
+resolve correctly  
+**So that** maps that reference shared terrain libraries (gnomeyland, traveller,
+apocalypse, etc.) compile without error.
+
+**Acceptance criteria**
+- When the installed `text-mapper` plugin is the engine, terrain files are
+  resolved from the plugin's own directory
+  (`.obsidian/plugins/text-mapper/`) via Obsidian's `Vault` adapter so that
+  users benefit from any terrain updates bundled with the plugin.
+- When the fallback bundled parser is used, the compiler supplies the terrain
+  files that were bundled alongside the fallback parser source.
+- An `include` that references a file not found in either location logs a
+  warning and continues rendering without that terrain definition.
+- All four standard terrain libraries (`gnomeyland`, `apocalypse`,
+  `traveller`, `default`) are resolvable in both code paths.
+
+### US-4.7 Deduplicate identical text-mapper renders across files
+**As a** vault owner  
+**I want** a text-mapper block that appears in more than one source file to
+produce only one PNG in the output  
+**So that** the assets directory is not filled with duplicate images.
+
+**Acceptance criteria**
+- The content hash of each block's source text is used as the deduplication
+  key, consistent with the general asset deduplication described in the asset
+  handling user stories.
+- A second occurrence of the same block in the compilation tree reuses the
+  image reference produced for the first occurrence and does not trigger a
+  second render call.
+- The final report (US-6.2) includes the count of deduplicated text-mapper
+  renders.
 
 ## Epic 5 — Obsidian control commands
 
@@ -242,8 +387,9 @@ compiled output
 **Acceptance criteria**
 - Blocks such as `meta-bind-embed`, `leaflet`, `calendarium`,
   `compressed-json` and similar tool directives are removed.
-- Dataview/SerializedQuery sections are expanded into their embedded content
-  rather than left as directives.
+- Dataview and SerializedQuery fenced code blocks are **stripped entirely** from
+  the compiled output. Because the compiler cannot execute Dataview queries at
+  compile time, no expansion is attempted and no replacement content is inserted.
 - Dataview Serializer plugin commands and generated markers are removed from
   the compiled output rather than emitted as content.
 - No plugin-specific markup remains in visible output.
@@ -257,8 +403,10 @@ filename
 **So that** the structure of the original vault is visible.
 
 **Acceptance criteria**
-- The heading level follows the numeric prefix of the filename (for example
-  `1.0` -> h1, `1.1` -> h2, `1.1.1` -> h3).
+- The heading level is determined by the **count of dot-separated segments** in
+  the numeric prefix, not by the specific numbers: one segment (`1.0`, `2.0`,
+  `10.0`) → h1; two segments (`1.1`, `3.2`) → h2; three or more segments
+  (`1.1.1`, `2.3.4`) → h3 (capped at h3).
 - An unnumbered filename receives a level-2 heading by default.
 - If the first line of an included file is itself a heading, that line is
   removed and replaced by the autogenerated heading from the filename.
@@ -270,7 +418,7 @@ filename
 
 **Acceptance criteria**
 - Reports totals for processed files, copied assets, deduplicated references,
-  missing files, rendered maps and cleaned-up intermediates.
+  missing files, rendered maps and deduplicated maps.
 
 ## Epic 7 — Obsidian plugin delivery
 
@@ -299,8 +447,11 @@ plugin
 
 **Acceptance criteria**
 - A file explorer context-menu item is available for markdown files.
-- Selecting it sets that file as the compilation starting file.
-- Compilation then runs using the configured output and settings.
+- Selecting it opens the export-path prompt (US-7.3) with the chosen file
+  pre-set as the starting file and the configured output path pre-filled.
+- The selected starting file is **not** saved to plugin settings; the
+  context-menu action is a one-shot compile that does not change the
+  default starting file stored in settings.
 
 ### US-7.3 Prompt for export path on context-menu compilation
 **As an** Obsidian user  
@@ -313,7 +464,8 @@ settings first.
 - Starting from the context menu opens a prompt with output folder and
   filename fields.
 - Fields default to the preset output folder and filename.
-- Confirming the prompt saves those values and starts compilation.
+- Confirming the prompt starts compilation using those values for this run
+  only; the values are **not** persisted to plugin settings.
 - Cancelling the prompt does not start compilation.
 
 ## Epic 8 — Data safety and failsafes
@@ -332,7 +484,45 @@ settings first.
 - No temporary or generated file is written into the source vault unless it is
   the explicitly configured output or assets path.
 
-### US-8.3 Output contains only portable links\n**As an** Obsidian user  \n**I want** every link in the compiled file to point only to copied assets,\nexternal websites, or anchor targets in the compiled output  \n**So that** the compiled document remains portable after moved or shared.\n\n**Acceptance criteria**\n- Links that point at other vault files are rewritten to anchors pointing at\n  the first embedded instance of the target file.\n- Missing links are reported as warnings rather than left as vault links.\n- A sanity test asserts every remaining markdown link uses `#`, `assets/`,\n  `http://`, `https://`, or `mailto:` destinations.\n\n### US-8.4 Write warnings to a timestamped logfile\n**As an** Obsidian user  \n**I want** compiler warnings collected in a separate timestamped file\n**So that** I can review unresolved references after compilation.\n\n**Acceptance criteria**\n- The logfile is named `warnings_YYYYMMDD_HHMM.md`.\n- Each entry contains the warning, original link, and source location.\n- The source location includes the input filename and line number.\n\n### US-8.2 Handle missing or unreadable inputs safely
+### US-8.3 Output contains only portable links
+**As an** Obsidian user
+**I want** every link in the compiled file to point only to copied assets,
+external websites, or anchor targets in the compiled output
+**So that** the compiled document remains portable after being moved or shared.
+
+**Acceptance criteria**
+- Links that point at other vault files are rewritten to anchors pointing at
+  the first embedded instance of the target file.
+- A link whose target file exists in the vault but is **not embedded anywhere**
+  in the compiled document is replaced with an HTML comment
+  `<!-- Warning: link target 'X' not embedded in compiled output -->` and a
+  `WarningDetail` is recorded (file + line of the originating source file).
+- Missing links (target file does not exist at all) are reported as warnings
+  rather than left as vault links.
+- A sanity test asserts every remaining markdown link uses `#`, `assets/`,
+  `http://`, `https://`, or `mailto:` destinations.
+
+### US-8.4 Write warnings to a timestamped logfile
+**As an** Obsidian user
+**I want** compiler warnings collected in a separate timestamped file
+**So that** I can review unresolved references after compilation.
+
+**Acceptance criteria**
+- The logfile is named `warnings_YYYYMMDD_HHMM.md`.
+- Each entry contains the warning, original link, and source location.
+- The source location **always refers to the original vault file** in which the
+  link or embed was written — never to the compiled output document.  The
+  filename is the vault-relative path of that source file (e.g.
+  `Calendar/session-01.md`), and the line number is the 1-based line within
+  that source file.
+- Because some warnings are detected in a post-processing pass that runs over
+  the already-assembled output (e.g. `convertLinks`, `verifyOutputLinks`), the
+  compiler must preserve provenance — the originating vault file and line —
+  throughout the pipeline so it is available when those passes emit warnings.
+  A warning entry must never record `compiled-output` or a line number that
+  refers to a position in the merged document.
+
+### US-8.2 Handle missing or unreadable inputs safely
 **As a** vault owner  
 **I want** missing or unreadable files to be reported without aborting the whole
 compilation  
