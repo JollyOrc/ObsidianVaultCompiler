@@ -262,7 +262,7 @@ export class InMemoryVaultCompiler {
         if (link.includes('#')) {
           const split = link.split('#');
           link = split[0];
-          anchor = split.slice(1).join('#');
+          anchor = decodeURIComponent(split.slice(1).join('#'));
         }
         return { path: this.norm(resolvedPath), anchor, missing: false };
       }
