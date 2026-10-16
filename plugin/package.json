@@ -6,11 +6,12 @@
   "type": "module",
   "scripts": {
     "dev": "node esbuild.config.mjs",
-    "build": "tsc -noEmit -skipLibCheck && node esbuild.config.mjs production && npm run deploy",
+    "build": "tsc -noEmit -skipLibCheck && node esbuild.config.mjs production && npm run deploy && npm run release",
     "lint": "eslint .",
     "version": "node version-bump.mjs && git add manifest.json versions.json",
     "test": "node --loader ../txt-loader.mjs --experimental-strip-types --test ../tests/**/*.test.ts",
-    "deploy": "cp main.js \"../Example Vault/.obsidian/plugins/obsidian-vault-compiler/main.js\""
+    "deploy": "cp main.js \"../Example Vault/.obsidian/plugins/obsidian-vault-compiler/main.js\"",
+    "release": "node release.mjs"
   },
   "keywords": [],
   "license": "Unlicense",
