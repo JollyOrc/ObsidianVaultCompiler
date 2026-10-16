@@ -1,10 +1,1 @@
-{
-  "id": "obsidian-vault-compiler",
-  "name": "Obsidian Vault Compiler",
-  "version": "0.6.2",
-  "minAppVersion": "1.0.0",
-  "description": "Compiles an Obsidian vault into a single markdown file with deduplicated assets.",
-  "author": "Obsidian Vault Compiler Project",
-  "authorUrl": "https://github.com/",
-  "isDesktopOnly": false
-}
+../Example Vault/.obsidian/plugins/obsidian-vault-compiler/manifest.json

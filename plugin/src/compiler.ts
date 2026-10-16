@@ -368,7 +368,7 @@ export class InMemoryVaultCompiler {
     return `<a href="${assetRef}">Download ${this.basename(sourcePath)}</a>`;
   }
 
-  private processMarkdown(path: string, autoHeading: boolean, parentDepth = 0): string {
+  private processMarkdown(path: string, autoHeading: boolean, parentDepth = 0, lastOriginalHeadingLevelInParent = 0): string {
     if (!this.files.has(path)) {
       this.stats.missingReferences += 1;
       this.warnings.push(`Warning: Missing include`);
@@ -513,24 +513,124 @@ export class InMemoryVaultCompiler {
     // shift its own headings before expanding embeds (so we only touch this
     // file's headings, not the already-normalised embedded content).
     let effectiveDepth = 0;
+    let normalisedAsPreamble = false; // true when an injected title was prepended
+
     if (this.options.normaliseHeadings === true && autoHeading) {
       const base = this.basename(path);
       const prefixDepth = this.parsePrefixDepth(base);
+
+      // Detect whether this file's content is preamble/headingless.
+      const firstNonEmptyLine = content.split('\n').find(l => l.trim() !== '');
+      const isContentPreamble = firstNonEmptyLine === undefined || !/^#{1,6}\s/.test(firstNonEmptyLine);
+
+      // ── US-7.3: Pass-through detection ──────────────────────────────────────
+      // A file is a pass-through if its content (after stripping surrounding whitespace)
+      // is exactly one embed marker AND the target is effectively heading-first.
+      const trimmedForPT = content.trim();
+      const wikiPT = trimmedForPT.match(/^!\[\[([^\]|#]+)(?:#([^\]|]*))?(?:\|[^\]]*)?\]\]$/s);
+      const mdPT   = trimmedForPT.match(/^!\[[^\]]*\]\(([^)#]+\.md)(?:#([^)]*))?\)$/s);
+
+      if (wikiPT || mdPT) {
+        const ptRawPath = wikiPT ? wikiPT[1].trim() : mdPT![1].trim();
+        const ptAnchor  = wikiPT
+          ? (wikiPT[2] != null ? wikiPT[2].trim() : null)
+          : (mdPT![2] != null  ? mdPT![2].trim()  : null);
+
+        const ptResolved = this.resolve(ptRawPath, path);
+        const isPassThrough = !ptResolved.missing && this.isMarkdownPath(ptResolved.path) &&
+          (ptAnchor !== null || this.isEffectivelyHeadingFirst(ptResolved.path));
+
+        if (isPassThrough) {
+          // Compute targetDepth for this pass-through file.
+          let ptTargetDepth: number;
+          if (prefixDepth !== null) {
+            ptTargetDepth = prefixDepth;
+            if (ptTargetDepth < parentDepth + 1) {
+              const clampedTo = parentDepth + 1;
+              const message = `Heading depth clamped: ${base} prefix depth ${prefixDepth} < parent depth ${parentDepth + 1}, clamped to ${clampedTo}`;
+              this.warnings.push(`Warning: ${message}`);
+              this.warningDetails.push({ message, link: base, file: path, line: 0 });
+              ptTargetDepth = clampedTo;
+            }
+          } else {
+            // No-prefix pass-through: max(parentDepth + 1, max(1, lastOriginalHeadingLevelInParent))
+            ptTargetDepth = Math.max(parentDepth + 1, Math.max(1, lastOriginalHeadingLevelInParent));
+          }
+
+          this.headingMap.set(path, titleFromFilename(base));
+
+          if (ptAnchor !== null) {
+            // Anchor pass-through: extract section and normalise its heading to ptTargetDepth.
+            const rawProcessed = this.processMarkdown(ptResolved.path, false);
+            const rawStripped = rawProcessed.replace(/<!-- __v[se]__:[^\s>]+ -->/g, '');
+            const section = this.extractSection(rawStripped, ptAnchor);
+            if (section === null) {
+              const message = `Missing heading anchor: ${ptResolved.path}#${ptAnchor}`;
+              this.warnings.push(`Warning: ${message}`);
+              this.warningDetails.push({ message, link: ptRawPath, file: path, line: 0 });
+              this.processedStack.pop();
+              return this.wrapWithSentinel('', path);
+            }
+            // Bidirectional shift so shallowest heading lands at ptTargetDepth.
+            const secLines = section.split('\n');
+            const secLevels = secLines
+              .filter(l => /^#{1,6}\s/.test(l))
+              .map(l => l.match(/^(#{1,6})/)![1].length);
+            let secResult = section;
+            if (secLevels.length > 0) {
+              const shallowest = Math.min(...secLevels);
+              const shift = ptTargetDepth - shallowest;
+              let sectionClamped = false;
+              secResult = secLines.map(line => {
+                const m = line.match(/^(#{1,6})(\s.+)$/);
+                if (!m) return line;
+                const raw = m[1].length + shift;
+                if (raw > 6) sectionClamped = true;
+                return '#'.repeat(Math.min(6, Math.max(1, raw))) + m[2];
+              }).join('\n');
+              if (sectionClamped) {
+                const msg = `Heading depth clamped to h6 in ${base}`;
+                this.warnings.push(`Warning: ${msg}`);
+                this.warningDetails.push({ message: msg, link: base, file: path, line: 0 });
+              }
+            }
+            this.processedStack.pop();
+            return this.wrapWithSentinel('\n' + secResult + '\n', path);
+          } else {
+            // Whole-file pass-through: expand target at ptTargetDepth - 1 as parent depth.
+            const inner = this.processMarkdown(
+              ptResolved.path, true, ptTargetDepth - 1, lastOriginalHeadingLevelInParent,
+            );
+            this.processedStack.pop();
+            return this.wrapWithSentinel(inner, path);
+          }
+        }
+      }
+      // ── End of pass-through detection ────────────────────────────────────────
+
+      // Not a pass-through. Compute targetDepth and normalise headings.
       let targetDepth: number;
       if (prefixDepth !== null) {
         targetDepth = prefixDepth;
         if (targetDepth < parentDepth + 1) {
-          // Floor clamping: absolute prefix depth would invert the hierarchy.
           const clampedTo = parentDepth + 1;
           const message = `Heading depth clamped: ${base} prefix depth ${prefixDepth} < parent depth ${parentDepth + 1}, clamped to ${clampedTo}`;
           this.warnings.push(`Warning: ${message}`);
           this.warningDetails.push({ message, link: base, file: path, line: 0 });
           targetDepth = clampedTo;
         }
-      } else {
+      } else if (!isContentPreamble) {
+        // Heading-first no-prefix: parent's effectiveDepth + 1.
         targetDepth = parentDepth + 1;
+      } else {
+        // Preamble/headingless no-prefix: last original heading in parent + 1.
+        // If no prior heading exists, fall back to parentDepth + 1 (one below embedding file).
+        targetDepth = lastOriginalHeadingLevelInParent > 0
+          ? lastOriginalHeadingLevelInParent + 1
+          : parentDepth + 1;
       }
       effectiveDepth = targetDepth;
+      normalisedAsPreamble = isContentPreamble;
 
       const { content: normContent, clamped } = this.applyHeadingNormalisation(content, targetDepth, path);
       content = normContent;
@@ -541,9 +641,47 @@ export class InMemoryVaultCompiler {
       }
     }
 
+    // ── Build per-embed heading context (for US-7.2 lastOriginalHeadingLevel) ──
+    // Scan the normalised (pre-expansion) content to record the last ORIGINAL
+    // heading level before each embed. "Original" means literal headings in THIS
+    // file's source; injected title (first heading for preamble files) is skipped.
+    // This naturally excludes headings from prior embeds (AC-10 compliance).
+    const wikiEmbedContexts: number[] = [];
+    const mdEmbedContexts: number[] = [];
+    {
+      const normLines = content.split('\n');
+      let lastOrigHdg = 0;
+      let skipFirstHeading = normalisedAsPreamble; // skip injected title
+      const wikiReScan = /!\[\[([^\]|]+)(?:\|[^\]]*)?\]\]/g;
+      const mdReScan   = /!\[([^\]]*)\]\(([^)]+)\)/g;
+      for (const line of normLines) {
+        const hm = line.match(/^(#{1,6})\s/);
+        if (hm) {
+          if (skipFirstHeading) skipFirstHeading = false;
+          else lastOrigHdg = hm[1].length;
+        }
+        wikiReScan.lastIndex = 0;
+        mdReScan.lastIndex   = 0;
+        const lineEmbeds: Array<{ pos: number; isWiki: boolean }> = [];
+        let wm: RegExpExecArray | null;
+        while ((wm = wikiReScan.exec(line)) !== null) lineEmbeds.push({ pos: wm.index, isWiki: true });
+        let mm: RegExpExecArray | null;
+        while ((mm = mdReScan.exec(line))   !== null) lineEmbeds.push({ pos: mm.index, isWiki: false });
+        lineEmbeds.sort((a, b) => a.pos - b.pos);
+        for (const e of lineEmbeds) {
+          if (e.isWiki) wikiEmbedContexts.push(lastOrigHdg);
+          else           mdEmbedContexts.push(lastOrigHdg);
+        }
+      }
+    }
+    let wikiCtxIdx = 0;
+    let mdCtxIdx   = 0;
+    const getWikiContext = () => wikiEmbedContexts[wikiCtxIdx++] ?? 0;
+    const getMdContext   = () => mdEmbedContexts[mdCtxIdx++]     ?? 0;
+
     // Process embedded assets and markdown.
-    content = this.processWikiEmbeds(content, path, effectiveDepth);
-    content = this.processMarkdownEmbeds(content, path, effectiveDepth);
+    content = this.processWikiEmbeds(content, path, effectiveDepth, getWikiContext);
+    content = this.processMarkdownEmbeds(content, path, effectiveDepth, getMdContext);
 
     // Auto heading.
     if (autoHeading && this.options.normaliseHeadings === true) {
@@ -758,37 +896,55 @@ export class InMemoryVaultCompiler {
   private applyHeadingNormalisation(
     content: string,
     targetDepth: number,
-    _filePath: string,
+    filePath: string,
   ): { content: string; clamped: boolean } {
     const lines = content.split('\n');
-    const firstIdx = lines.findIndex(l => /^#{1,6}\s/.test(l));
 
-    if (firstIdx === -1) {
-      // No headings — spec says include text as-is, no heading injected.
-      return { content, clamped: false };
+    // Detect preamble: first non-empty line is NOT a heading (or file is empty).
+    const firstNonEmpty = lines.find(l => l.trim() !== '');
+    const isPreamble = firstNonEmpty === undefined || !/^#{1,6}\s/.test(firstNonEmpty);
+
+    if (!isPreamble) {
+      // Heading-first: shift all headings uniformly so first heading → targetDepth.
+      const firstIdx = lines.findIndex(l => /^#{1,6}\s/.test(l));
+      const firstLevel = lines[firstIdx].match(/^(#{1,6})\s/)![1].length;
+      const shift = targetDepth - firstLevel;
+      let clamped = targetDepth > 6;
+      const newLines = lines.map(line => {
+        const m = line.match(/^(#{1,6})(\s.+)$/);
+        if (!m) return line;
+        const raw = m[1].length + shift;
+        if (raw > 6) clamped = true;
+        return '#'.repeat(Math.min(6, Math.max(1, raw))) + m[2];
+      });
+      return { content: newLines.join('\n'), clamped };
     }
 
+    // Preamble or headingless: inject filename-derived title at targetDepth.
+    // Strip numeric prefix (e.g. '1.3.2 ') before deriving title
+    const rawBase = this.basename(filePath).replace(/^[\d.]+\s+/, '').replace(/\.[^.]+$/, '');
+    const title = rawBase.charAt(0).toUpperCase() + rawBase.slice(1);
+    const titleDepth = Math.min(6, Math.max(1, targetDepth));
+    let clamped = targetDepth > 6;
+    const titleHeading = '#'.repeat(titleDepth) + ' ' + title;
+
+    const firstIdx = lines.findIndex(l => /^#{1,6}\s/.test(l));
+    if (firstIdx === -1) {
+      // Headingless: prepend title only.
+      return { content: titleHeading + '\n' + content, clamped };
+    }
+
+    // Has internal headings: shift them so first internal heading → targetDepth + 1.
     const firstLevel = lines[firstIdx].match(/^(#{1,6})\s/)![1].length;
-    const shift = targetDepth - firstLevel;
-    let clamped = false;
-
-    if (targetDepth > 6) clamped = true;
-
-    // Shift ALL headings (including the first) uniformly: first heading's level
-    // becomes targetDepth, all others offset by the same amount.
-    // Heading text is always preserved — only the level changes.
+    const internalShift = (targetDepth + 1) - firstLevel;
     const newLines = lines.map(line => {
       const m = line.match(/^(#{1,6})(\s.+)$/);
       if (!m) return line;
-      const raw = m[1].length + shift;
+      const raw = m[1].length + internalShift;
       if (raw > 6) clamped = true;
       return '#'.repeat(Math.min(6, Math.max(1, raw))) + m[2];
     });
-
-    return {
-      content: newLines.join('\n'),
-      clamped,
-    };
+    return { content: titleHeading + '\n' + newLines.join('\n'), clamped };
   }
 
   /**
@@ -821,7 +977,42 @@ export class InMemoryVaultCompiler {
    * e.g. "1.3.2 Magic.md" → 3, "01.03 Rules.md" → 2, "Overview.md" → null.
    * Leading zeros are accepted (01 counts as one segment).
    */
-  private processWikiEmbeds(content: string, currentFile: string, effectiveDepth = 0): string {
+  /**
+   * Returns true if the given vault file (by resolved path) is "effectively
+   * heading-first": its first non-empty line is a heading, OR it is itself a
+   * pass-through (single embed) whose target is recursively effectively heading-first.
+   * Anchor embeds are trivially heading-first by definition.
+   * Uses its own visited-set guard (does NOT touch processedStack).
+   */
+  private isEffectivelyHeadingFirst(filePath: string, visited: Set<string> = new Set()): boolean {
+    if (!this.files.has(filePath)) return false;
+    if (visited.has(filePath)) return false;
+
+    const raw = this.files.get(filePath)!;
+    const firstNonEmpty = raw.split('\n').find(l => l.trim() !== '');
+    if (firstNonEmpty === undefined) return false;
+    if (/^#{1,6}\s/.test(firstNonEmpty)) return true;
+
+    // Not heading-first on its own — check if it is a pass-through.
+    const trimmed = raw.trim();
+    const wikiM = trimmed.match(/^!\[\[([^\]|#]+)(?:#([^\]|]*))?(?:\|[^\]]*)?\]\]$/s);
+    const mdM   = trimmed.match(/^!\[[^\]]*\]\(([^)#]+\.md)(?:#([^)]*))?\)$/s);
+
+    if (!wikiM && !mdM) return false;
+
+    const targetRaw  = wikiM ? wikiM[1].trim() : mdM![1].trim();
+    const hasAnchor  = wikiM ? wikiM[2] != null : mdM![2] != null;
+
+    if (hasAnchor) return true; // anchor embed is trivially heading-first
+
+    const resolved = this.resolve(targetRaw, filePath);
+    if (resolved.missing || !this.isMarkdownPath(resolved.path)) return false;
+
+    visited.add(filePath);
+    return this.isEffectivelyHeadingFirst(resolved.path, visited);
+  }
+
+  private processWikiEmbeds(content: string, currentFile: string, effectiveDepth = 0, getLastOrigHdg: () => number = () => 0): string {
     return content.replace(/!\[\[([^\]|]+)(?:\|([^\]]*))?\]\]/g, (_m, rawLink, display, offset, source) => {
       const link = rawLink.trim();
       const resolved = this.resolve(link, currentFile);
@@ -851,7 +1042,8 @@ export class InMemoryVaultCompiler {
           }
           return `\n${section}\n`;
         }
-        return this.processMarkdown(resolved.path, true, effectiveDepth);
+        const lastOrigHdg = getLastOrigHdg();
+        return this.processMarkdown(resolved.path, true, effectiveDepth, lastOrigHdg);
       }
       const alt = display ? display.trim() : '';
       return this.assetTag(resolved.path, alt);
@@ -894,7 +1086,7 @@ export class InMemoryVaultCompiler {
     return lines.slice(startIdx).join('\n').trim();
   }
 
-  private processMarkdownEmbeds(content: string, currentFile: string, effectiveDepth = 0): string {
+  private processMarkdownEmbeds(content: string, currentFile: string, effectiveDepth = 0, getLastOrigHdg: () => number = () => 0): string {
     return content.replace(/!\[([^\]]*)\]\(([^)]+)\)/g, (_m, alt, rawPath, offset, source) => {
       // Already-processed asset references (e.g. assets/shared.png from a prior embed pass) — pass through
       // without re-resolving, so the same source is not re-registered by the magic basename search.
@@ -930,7 +1122,8 @@ export class InMemoryVaultCompiler {
           }
           return `\n${section}\n`;
         }
-        return this.processMarkdown(resolved.path, true, effectiveDepth);
+        const lastOrigHdg = getLastOrigHdg();
+        return this.processMarkdown(resolved.path, true, effectiveDepth, lastOrigHdg);
       }
       return this.assetTag(resolved.path, alt);
     });
