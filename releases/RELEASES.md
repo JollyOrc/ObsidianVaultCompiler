@@ -2,13 +2,13 @@
 
 Last 5 releases of **Obsidian Vault Compiler**.
 
-| Version | Download |
-|---------|----------|
-| v0.10.0 | [⬇ Download](obsidian-vault-compiler-v0.10.0.zip) |
-| v0.9.0 | *(no zip)* |
-| v0.8.0 | *(no zip)* |
-| v0.7.0 | *(no zip)* |
-| v0.6.2 | *(no zip)* |
+| Version | Release Notes | Download |
+|---------|---------------|----------|
+| v0.10.0 | [release notes](v0.10.0.md) | [⬇ zip](obsidian-vault-compiler-v0.10.0.zip) |
+| v0.9.0 | [release notes](v0.9.0.md) | *(no zip)* |
+| v0.8.0 | [release notes](v0.8.0.md) | *(no zip)* |
+| v0.7.0 | [release notes](v0.7.0.md) | *(no zip)* |
+| v0.6.2 | [release notes](v0.6.2.md) | *(no zip)* |
 
 ## Installation
 
