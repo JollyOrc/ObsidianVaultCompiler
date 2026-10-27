@@ -1119,3 +1119,42 @@ inline section shift of the anchor pass-through.
 - **Not in this ticket (follow-ups):** the export prompt and the context menu
   still save the folder, filename and starting file to the settings, against
   US-7.2 and US-7.3; the settings text fields save on every key.
+
+## Frontmatter (v0.13.0, found 2026-10-27)
+
+### T-5.2-A — YAML frontmatter leaks into the compiled document
+- **Source:** US-5.2 AC-1 to AC-13; touches US-1.3, US-6.1, US-6.3 AC-6/AC-7,
+  US-6.4, US-6.5, US-8.4.
+- **Issue:** The compiler did not recognise frontmatter. In v0.12.0 an embedded
+  note `---` / `tags:` / `  - ElementalMagic` / `---` / `Spell text.`
+  compiled to `# Ice Crystal` followed by the raw YAML; the note counted as a
+  preamble file because its first line was `---`. In the example vault, 93
+  frontmatter blocks (all `tags:` on spell notes) reached the compiled
+  rulebook with either toggle value, adding 186 `---` lines.
+- **Decision (user, 2026-10-27):** drop all frontmatter; no field goes into
+  the output. A `#tag` line and an italic `Tags:` line under the title were
+  measured on the real vault and declined.
+- **Read inventory (SCAR-017, grep for `this.files.get(` in
+  `plugin/src/compiler.ts`):**
+  | Place | Use | Decision |
+  |---|---|---|
+  | `processMarkdown` | every note's text, before all rules | now `readNote` |
+  | `isEffectivelyHeadingFirst` | first non-empty line and wrapper shape (US-6.5) | now `readNote` |
+  | `resolve`, `compile`, `compileAsync` | `this.files.has(` only, no text | not affected |
+  | `main.ts`, `tests/manual-compile.mjs` | build the file map from the vault | not affected: the compiler strips on read, so every caller gets the rule |
+- **Change:** `splitFrontmatter` in `utils.ts` (documented transforms,
+  SCAR-001); `InMemoryVaultCompiler.readNote` is the only place that reads note
+  text. `processMarkdown` adds the removed line count (and subtracts an
+  injected title line) when it records embed warnings, so their line numbers
+  are source lines (AC-12).
+- **Tests:** `tests/unit/frontmatter.test.ts` (the rule),
+  `tests/integration/frontmatter.test.ts` (AC-1 to AC-13, every AC with both
+  toggle values, and a text check that `this.files.get(` occurs once, in
+  `readNote`).
+- **Guards searched (SCAR-023):** the change adds no write, network or vault
+  call; no existing guard forbids it.
+- **Not measured (SCAR-024):** Obsidian's own handling of a closing `...`, a
+  byte-order mark or a first line `---` with trailing whitespace.
+- **Not in this ticket:** warnings from the passes over the assembled output
+  (`convertLinks`) keep their approximate line numbers, as before.
+- **Status:** Done 2026-10-27 (v0.13.0).

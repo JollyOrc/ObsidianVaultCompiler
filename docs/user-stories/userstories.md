@@ -482,6 +482,113 @@ compiled output
   the compiled output rather than emitted as content.
 - No plugin-specific markup remains in visible output.
 
+### US-5.2 Remove YAML frontmatter
+*(Added 2026-10-27, v0.13.0.)*
+
+**As a** vault owner  
+**I want** the YAML frontmatter of every note left out of the compiled document  
+**So that** note metadata (tags, plugin settings) never shows up as text, list
+items or `---` rules in the rulebook.
+
+Measured on 2026-10-27 with v0.12.0: an embedded note
+`---` / `tags:` / `  - ElementalMagic` / `  - Wizardry` / `---` / `Spell text.`
+compiled (toggle on) to `# Ice Crystal` followed by the raw YAML lines. The note
+counted as a preamble file, so its title went above the `---`. In the example
+vault 93 frontmatter blocks (all `tags:` on spell notes) leaked into the
+compiled rulebook with either toggle value, adding 186 `---` lines.
+
+**Decision (user, 2026-10-27, measured before it was offered, SCAR-020):** all
+frontmatter is dropped; no field (not even `tags`) is carried into the output.
+Two other options were measured and declined: a `#BodyMagic #LifeMagic` tag line
+under the title, and an italic `*Tags: BodyMagic, LifeMagic*` line.
+
+**Definition.** A note has frontmatter when its **first line** is `---`
+(trailing spaces or tabs allowed) and a later line is `---` (trailing spaces or
+tabs allowed). The frontmatter is everything from the first line up to and
+including the first such closing line and its line break. `\n` and `\r\n` line
+breaks are both accepted. A `---` anywhere else is not frontmatter, and a
+first-line `---` without a closing line is not frontmatter either.
+*Not measured (SCAR-024):* whether Obsidian accepts the same edge cases (a
+closing `...`, a byte-order mark, trailing whitespace). The plugin's
+`minAppVersion` (1.0.0) is older than Obsidian's own `getFrontMatterInfo`
+(1.5.7), so the compiler uses its own rule.
+
+**Acceptance criteria**
+
+- **AC-1 Removed first.** The frontmatter is removed when a note is read,
+  before every other rule: TextMapper and control fences (US-4.1, US-5.1), ToC
+  expansion (US-1.3), heading-first / preamble / pass-through detection
+  (US-6.1, US-6.3 to US-6.5) and section extraction (US-6.3 AC-7). Applies to
+  the root file and to every embedded note, with "Normalise headings" on and
+  off.
+- **AC-2 Preamble note.** Root `![[Ice Crystal.md]]`; `Ice Crystal.md` =
+  `---` / `tags:` / `  - ElementalMagic` / `  - Wizardry` / `---` /
+  `Spell text.`
+  - On → `# Ice Crystal`, `Spell text.`
+  - Off → `## Ice Crystal`, `Spell text.`
+  - Neither output contains `tags:`, `ElementalMagic` or `---`.
+- **AC-3 Heading-first note after its frontmatter (US-6.3 AC-6, US-6.1 AC-4).**
+  The first heading *after* the frontmatter is the one the title replaces.
+  Root `![[1.2 Combat.md]]`; `1.2 Combat.md` = `---` / `tags: [rules]` /
+  `---` / `# Fighting` / `## Rounds`.
+  - On → `## Combat`, `### Rounds` (no `# Fighting`).
+  - Off → `## Combat`, `## Rounds` (no `# Fighting`).
+- **AC-4 A YAML comment is not a heading.** `X.md` = `---` /
+  `# reviewed 2026` / `tags: [a]` / `---` / `Text.` is a preamble file, and the
+  comment is not output. Root `![[X.md]]`: on → `# X`, `Text.`; off → `## X`,
+  `Text.`
+- **AC-5 Pass-through wrapper (US-6.5).** Frontmatter does not count as the
+  wrapper's own content. Root `![[A.md]]`; `A.md` = `---` /
+  `tags: [wrapper]` / `---` / `![[B.md]]`; `B.md` = `---` / `tags: [b]` /
+  `---` / `# Real Heading` / `Content`.
+  - On → `# B`, `Content`; no `# A`. (Without AC-1, `A.md` was a preamble
+    file: `# A`, `## B`.)
+  - Off → `## A`, `## B`, `Content`.
+- **AC-6 Section embed (US-6.3 AC-7).** Root `![[M.md#Body Magic]]`; `M.md` =
+  `---` / `tags: [magic]` / `---` / `# Magic` / `## Body Magic` / `### Spells`.
+  - On → `# Body Magic`, `## Spells`.
+  - Off → `## Body Magic`, `### Spells` (as written).
+  - A YAML comment with the anchor's text is not the section: with `M.md` =
+    `---` / `# Body Magic` / `tags: [magic]` / `---` / `# Magic` /
+    `## Body Magic` / `### Spells`, the output is the same as above and has no
+    `tags:`. (Without AC-1 the section started at the comment and took the
+    YAML lines with it.)
+- **AC-7 Root file (US-6.3 AC-5).** `index.md` = `---` / `title: Rulebook` /
+  `---` / `# Rulebook` / `![[1.3.2 Magic.md]]`; `1.3.2 Magic.md` = `# Magic`.
+  Output, both toggle values: `# Rulebook`, `### Magic`; the output starts with
+  `# Rulebook`.
+- **AC-8 Nested.** Root `![[1.2 Sec.md]]`; `1.2 Sec.md` = `---` /
+  `tags: [s]` / `---` / `Intro.` / `![[Spell.md]]`; `Spell.md` = `---` /
+  `tags: [x]` / `---` / `# Spell heading` / `Text.`
+  - On → `## Sec`, `Intro.`, `### Spell`, `Text.`
+  - Off → `## Sec`, `Intro.`, `## Spell`, `Text.`
+- **AC-9 A list in the frontmatter is not a ToC (US-1.3).** `Y.md` = `---` /
+  `up:` / `  - [[Parent]]` / `---` / `Body.`; `Parent.md` = `Parent text.`
+  Root `![[Y.md]]` gives `Body.` and no `Parent text.`, with both toggle values.
+- **AC-10 Horizontal rules stay.** A `---` that is not frontmatter is kept as
+  written, with both toggle values.
+  - `Notes.md` = `Intro.` / *(blank)* / `---` / *(blank)* / `More.` → the
+    `---` line is in the output.
+  - `Notes.md` = `---` / `tags: [x]` / `---` / `Intro.` / *(blank)* / `---` /
+    *(blank)* / `More.` → exactly one `---` line in the output, between
+    `Intro.` and `More.`
+  - `Rule.md` = `---` / `Text after a rule.` (no closing line) → unchanged;
+    the `---` is in the output.
+  - `Late.md` = *(blank)* / `---` / `tags: x` / `---` / `Text.` (the `---` is
+    not on the first line) → not frontmatter; both `---` lines are in the
+    output.
+- **AC-11 Line endings.** `---\r\ntags: a\r\n---\r\nText.` → `Text.` and no
+  `tags:`.
+- **AC-12 Warning lines count from the source file (US-8.4).** A warning
+  raised for an embed counts the removed frontmatter lines. `Z.md` = `---` /
+  `tags: [a]` / `---` / `![[Missing.md]]` → the `Missing include` warning
+  names `Z.md`, line 4, with both toggle values. *(v0.12.0 gave line 4 with
+  the toggle off and line 5 with it on, because the injected title counted as
+  a line.) (Warnings from the passes over the assembled output
+  keep their approximate line, as before this story.)*
+- **AC-13 Source untouched.** Removal happens on the in-memory copy only; the
+  note's file is byte-identical after a compile (US-8.1).
+
 ## Epic 6 — Output quality
 
 ### US-6.1 Auto-generated headings

@@ -156,6 +156,17 @@ Integration tests (`tests/integration/textmapper-compiler.test.ts`):
 - SerializedQuery sections are expanded into embedded content.
 - No supported plugin directive remains in visible output.
 
+Frontmatter (US-5.2, v0.13.0):
+- `tests/unit/frontmatter.test.ts` — every transform of `splitFrontmatter`:
+  first-line `---` to the first closing `---`, trailing spaces and tabs, CRLF,
+  empty block, later rules kept, no closing line or a block not on line 1
+  left unchanged, removed line count.
+- `tests/integration/frontmatter.test.ts` — US-5.2 AC-1 to AC-13, each with
+  "Normalise headings" on and off: preamble, heading-first, pass-through,
+  section embed, root, nested notes, YAML comments and ToC-like list items in
+  the frontmatter, horizontal rules that stay, warning line numbers, and a
+  text check that `readNote` is the only reader of note text.
+
 ### Epic 6 — Output quality
 - Numeric prefix `1.0` generates an h1.
 - Numeric prefix `1.1` generates an h2.
@@ -273,6 +284,11 @@ Required assertions:
    folder appears in the vault (in particular no `Users/` folder). Then type
    `../Exports` and `.obsidian` as the folder and confirm each compile is
    refused with its notice and writes nothing.
+10. Frontmatter (US-5.2, 2026-10-27): compile with "Normalise headings" on and
+   then off. In each output, search for `tags:` and for a line that is only
+   `---`: neither may come from a note's frontmatter. Check that a spell note,
+   e.g. *Bonesetter*, shows its title and then its text, with no tag list
+   between them.
 
 ## 7. Vault mutation guard
 

@@ -4,6 +4,7 @@ import {
   headingLevel,
   startsWithHeading,
   stripLeadingHeading,
+  splitFrontmatter,
   isMarkdownFilename,
   computeContentHash,
   encodeAssetPath,
@@ -337,6 +338,16 @@ export class InMemoryVaultCompiler {
     return { path: link, anchor, missing: true };
   }
 
+  /**
+   * US-5.2 | AC-1: the text of a note as every rule sees it, with its YAML
+   * frontmatter removed. The only place that reads note text from `files`
+   * (a text check in the frontmatter tests keeps it so). `lines` is the
+   * number of source lines removed, for warning line numbers (AC-12).
+   */
+  private readNote(path: string): { body: string; lines: number } {
+    return splitFrontmatter(this.files.get(path)!);
+  }
+
   private isMarkdownPath(path: string): boolean {
     return isMarkdownFilename(this.basename(path));
   }
@@ -405,7 +416,10 @@ export class InMemoryVaultCompiler {
     this.processedStack.push(path);
     this.stats.filesProcessed += 1;
 
-    let content = this.files.get(path)!;
+    const note = this.readNote(path);
+    let content = note.body;
+    // US-5.2 AC-12: added to embed warning lines so they count source lines.
+    let lineOffset = note.lines;
     try {
       // Basic readability check.
       // eslint-disable-next-line no-control-regex
@@ -552,6 +566,8 @@ export class InMemoryVaultCompiler {
       }
 
       const { content: normContent, clamped, title } = this.applyHeadingNormalisation(content, depth, path);
+      // An injected (not replacing) title adds a line above the source text.
+      lineOffset -= normContent.split('\n').length - content.split('\n').length;
       content = normContent;
       this.headingMap.set(path, title);
       effectiveDepth = Math.min(6, depth);
@@ -576,7 +592,7 @@ export class InMemoryVaultCompiler {
           if (skipTitle) skipTitle = false;
           else lastOriginal = headingMatch[1].length;
         }
-        const context: EmbedContext = { depth: effectiveDepth, lastOriginal, line: index + 1 };
+        const context: EmbedContext = { depth: effectiveDepth, lastOriginal, line: index + 1 + lineOffset };
         const withWiki = this.processWikiEmbeds(line, path, context);
         return this.processMarkdownEmbeds(withWiki, path, context);
       }).join('\n');
@@ -955,7 +971,7 @@ export class InMemoryVaultCompiler {
     if (!this.files.has(filePath)) return false;
     if (visited.has(filePath)) return false;
 
-    const raw = this.files.get(filePath)!;
+    const raw = this.readNote(filePath).body;
     const firstNonEmpty = raw.split('\n').find(l => l.trim() !== '');
     if (firstNonEmpty === undefined) return false;
     if (/^#{1,6}\s/.test(firstNonEmpty)) return true;

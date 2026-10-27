@@ -51,6 +51,31 @@ export function headingLevel(filename: string): number {
   return Math.min(dots + 1, 6);
 }
 
+/**
+ * US-5.2 | Definition, AC-10, AC-11: splits a note into its YAML frontmatter
+ * and the text after it.
+ *
+ * Applies exactly these transforms (SCAR-001):
+ *   1. when the first line is `---` (trailing spaces or tabs allowed) and a
+ *      later line is `---` (same allowance), removes everything up to and
+ *      including the first such closing line and its line break (`\n` or
+ *      `\r\n`);
+ *   2. returns in `lines` how many source lines were removed (0 when there is
+ *      no frontmatter).
+ * Nothing else changes: blank lines after the frontmatter and later `---`
+ * rules are kept, and a first-line `---` without a closing line is not
+ * frontmatter.
+ */
+export function splitFrontmatter(text: string): { body: string; lines: number } {
+  const match = text.match(/^---[ \t]*\r?\n(?:[^\n]*\n)*?---[ \t]*(?:\r?\n|$)/);
+  if (!match) {
+    return { body: text, lines: 0 };
+  }
+  const block = match[0];
+  const lines = block.split('\n').length - (block.endsWith('\n') ? 1 : 0);
+  return { body: text.slice(block.length), lines };
+}
+
 export function startsWithHeading(text: string): boolean {
   return /^\s*#{1,6}\s/.test(text);
 }

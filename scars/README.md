@@ -42,6 +42,7 @@ Each SCAR covers:
 | [SCAR-024](SCAR-024-dependency-behaviour-stated-not-measured.md) | A story states what a dependency does without measuring it | Requirements / Integration | Medium |
 | [SCAR-025](SCAR-025-rendered-output-inspected-too-small.md) | Rendered output is inspected too small to see its defects | Verification | Low |
 | [SCAR-026](SCAR-026-path-setting-not-classified-before-write.md) | A path from the user is joined as text, and the write lands somewhere nobody chose | Data safety / Specification | High |
+| [SCAR-027](SCAR-027-input-classified-before-its-header-is-removed.md) | A file is classified by its first line before its metadata header is removed | Specification / Verification | Medium |
 
 ## Recurring themes
 
@@ -147,6 +148,12 @@ holds the state to return to: for a manual check, the state as handed over.
 Classify every user-given path before use, with a table of example values in
 the story; test "inside" as root + separator; route every write through one
 checking writer, guarded by a text check over the sources.
+
+**Headers before content** (SCAR-027)
+List the parts of a file format that are not content (frontmatter, BOM),
+remove them once at read time before every rule, keep one reader guarded by a
+text check, and test each classification with a header whose look-alikes would
+change the result.
 
 **Shared code underdocumented** (SCAR-001)
 A utility's secondary transforms (not just its primary purpose) must be
