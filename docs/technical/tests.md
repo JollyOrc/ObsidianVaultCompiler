@@ -40,6 +40,14 @@ A change is not complete unless all of the following gates pass:
   when multiple files match.
 - `resolveLinkWithObsidianCache` uses metadata first and only searches when
   Obsidian cannot resolve.
+- `resolveOutputLocation` (US-0.3 AC-OL-1 to AC-OL-6,
+  `tests/unit/output-location.test.ts`): every row of the AC-OL tables, with
+  the values the settings tab, `Browse` and the export prompt really pass
+  (empty folder, trailing `/`, absolute folder from the picker, mobile with no
+  vault root). The 2026-10-27 case `/Users/user/Desktop` gives an outside
+  location and never the vault path `Users/user/Desktop`.
+- `vaultRelativeFromAbsolute` (AC-OL-3, AC-OL-7): the vault root, a folder
+  under it, and a sibling whose name starts with the vault's name.
 
 ### Epic 1 — Core compilation
 - Compiling a ToC inserts linked markdown files in order.
@@ -186,7 +194,8 @@ Heading rules of 2026-10-27 (US-6.1, US-6.3 to US-6.5, US-2.3; v0.11.0):
 - Command palette contains compile command(s).
 - Settings persist starting file and output path.
 - Progress/status notices appear during long runs.
-- Output and assets are written through Obsidian APIs.
+- Output and assets are written through Obsidian APIs when the output folder
+  is in the vault; an outside folder uses Node.js `fs` (US-0.3 AC-OL-2).
 
 ### Epic 8 — Data safety and failsafes
 - Source vault file hashes are unchanged after compilation.
@@ -195,6 +204,18 @@ Heading rules of 2026-10-27 (US-6.1, US-6.3 to US-6.5, US-2.3; v0.11.0):
 - Missing/unreadable includes do not abort the entire compilation.
 - Preflight failures stop output writing instead of producing partial output.
 - TextMapper rendering timeouts are caught and reported.
+- `OutputWriter` (US-8.1 AC-8.1-W, `tests/unit/output-writer.test.ts`): every
+  row of the AC-8.1-W table against a fake vault (vault location) and against
+  a real temporary folder with Node.js `fs` (outside location); a refused path
+  makes no call at all. For an outside location no vault write method is
+  called.
+- Write-call guard (AC-8.1-W, SCAR-017): a text check over `plugin/src/*.ts`
+  finds every vault write call (`.create(`, `.createBinary(`, `.modify(`,
+  `.createFolder(`, `.process(`, `.append(`, `.rename(`, `.delete(`,
+  `.trash(`, adapter writes) and every `fs` write, and fails unless each one
+  is in `output-writer.ts` behind the path check, or is one of the listed
+  TextMapper temp-folder writes under `os.tmpdir()`. It asserts how many calls
+  it found.
 
 ## 4. Property-based and fuzz tests
 
@@ -246,6 +267,12 @@ Required assertions:
    active.
 7. Re-run compilation and confirm unchanged source vault files.
 8. Change output path and confirm assets move beside the new output.
+9. Output location (US-0.3 AC-OL, 2026-10-27): with `Browse`, pick a folder
+   outside the vault (e.g. the Desktop) and compile. Confirm the output file,
+   `assets/` and any warnings file are in that folder and that no new file or
+   folder appears in the vault (in particular no `Users/` folder). Then type
+   `../Exports` and `.obsidian` as the folder and confirm each compile is
+   refused with its notice and writes nothing.
 
 ## 7. Vault mutation guard
 

@@ -41,6 +41,7 @@ Each SCAR covers:
 | [SCAR-023](SCAR-023-guard-not-matched-to-its-criterion.md) | A guard or test does not check what its criterion says | Verification | Medium |
 | [SCAR-024](SCAR-024-dependency-behaviour-stated-not-measured.md) | A story states what a dependency does without measuring it | Requirements / Integration | Medium |
 | [SCAR-025](SCAR-025-rendered-output-inspected-too-small.md) | Rendered output is inspected too small to see its defects | Verification | Low |
+| [SCAR-026](SCAR-026-path-setting-not-classified-before-write.md) | A path from the user is joined as text, and the write lands somewhere nobody chose | Data safety / Specification | High |
 
 ## Recurring themes
 
@@ -141,6 +142,11 @@ Back up by full path with a checksum list, check it after every restore, stop
 the run on a failed check, and count a mutant only on a tree verified before
 and after it. A survivor is a finding about the tests (SCAR-023). The backup
 holds the state to return to: for a manual check, the state as handed over.
+
+**Paths from the user** (SCAR-026)
+Classify every user-given path before use, with a table of example values in
+the story; test "inside" as root + separator; route every write through one
+checking writer, guarded by a text check over the sources.
 
 **Shared code underdocumented** (SCAR-001)
 A utility's secondary transforms (not just its primary purpose) must be

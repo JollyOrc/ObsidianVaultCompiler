@@ -5,6 +5,13 @@ import { ObsidianLinkResolver } from './resolver.ts';
 import { ObsidianAssetManager } from './assets.ts';
 import { computeContentHash } from './utils.ts';
 import {
+  joinOutputPath,
+  resolveOutputLocation,
+  vaultRelativeFromAbsolute,
+  type OutputLocationResult,
+} from './output-location.ts';
+import { OutputWriter, type WriterFs } from './output-writer.ts';
+import {
   isDesktopRuntime,
   renderTextMapperBlock,
 } from './textmapper.ts';
@@ -72,22 +79,69 @@ export default class VaultCompilerPlugin extends Plugin {
     await this.saveData(this.settings);
   }
 
+  /**
+   * US-0.3 | AC-OL-1 to AC-OL-6: The output path shown in the settings and
+   * the export prompt, or why the current values are refused.
+   */
   getOutputPath(): string {
-    return this.settings.outputFolder
-      ? `${this.settings.outputFolder}/${this.settings.outputFile}`
-      : this.settings.outputFile;
+    const resolved = this.resolveOutputLocation();
+    return resolved.ok ? resolved.location.outputPath : `not usable: ${resolved.reason}`;
   }
 
+  /**
+   * US-0.3 | AC-OL-2, AC-OL-3: The absolute vault root on the desktop app,
+   * `null` on mobile.
+   */
+  private getVaultRoot(): string | null {
+    const adapter = this.app.vault.adapter as any;
+    return typeof adapter.getBasePath === 'function' ? adapter.getBasePath() : null;
+  }
+
+  /**
+   * US-0.3 | AC-OL-2: Node.js fs on the desktop app, `null` on mobile.
+   */
+  private getNodeFs(): WriterFs | null {
+    return isDesktopRuntime() ? (window as any).require('fs') : null;
+  }
+
+  /**
+   * US-0.3 | AC-OL-1 to AC-OL-6: Resolves the configured folder and filename
+   * into the output location of this compile, or the reason to refuse it.
+   */
+  resolveOutputLocation(): OutputLocationResult {
+    const fs = this.getNodeFs();
+    return resolveOutputLocation({
+      folder: this.settings.outputFolder,
+      file: this.settings.outputFile,
+      startingFile: this.settings.startingFile,
+      configDir: this.app.vault.configDir,
+      vaultRoot: fs ? this.getVaultRoot() : null,
+      folderExists: absolute => fs !== null && fs.existsSync(absolute),
+    });
+  }
+
+  /**
+   * US-0.3, US-8.1 | AC-OL-1 to AC-OL-6, AC-8.1-W: Compiles the vault into the
+   * resolved output location. A refused location stops before anything is
+   * read, confirmed or written; every write goes through `OutputWriter`.
+   */
   async compileVault() {
+    const resolved = this.resolveOutputLocation();
+    if (!resolved.ok) {
+      new Notice(`Compilation not started: ${resolved.reason}`);
+      return;
+    }
+    const location = resolved.location;
+    const writer = new OutputWriter(location, this.app.vault, this.getNodeFs());
+
     const startingFile = this.app.vault.getAbstractFileByPath(this.settings.startingFile);
     if (!(startingFile instanceof TFile)) {
       new Notice('Starting file not found.');
       return;
     }
 
-    const outputFile = this.getOutputPath();
-    const existingOutput = this.app.vault.getAbstractFileByPath(outputFile);
-    if (existingOutput && !window.confirm(`Overwrite existing file ${outputFile}?`)) {
+    const outputFile = location.outputPath;
+    if (writer.exists(outputFile) && !window.confirm(`Overwrite existing file ${outputFile}?`)) {
       new Notice('Compilation cancelled.');
       return;
     }
@@ -116,18 +170,15 @@ export default class VaultCompilerPlugin extends Plugin {
 
       const result = compiler.compile(this.settings.startingFile);
 
-      const outputDir = outputFile.includes('/') ? outputFile.slice(0, outputFile.lastIndexOf('/')) : '';
-      if (outputDir) {
-        await this.ensureFolder(outputDir);
-      }
-      await this.ensureFolder(outputDir ? `${outputDir}/assets` : 'assets');
+      const outputDir = location.folder;
+      await writer.ensureFolder(location.assetsFolder);
 
       const assetManager = new ObsidianAssetManager(this.app);
       const usedAssetNames = new Set(compiler.assetNames);
       for (const [sourcePath, destination] of compiler.sourceToAssetMap) {
-        const destPath = outputDir ? `${outputDir}/${destination}` : destination;
+        const destPath = joinOutputPath(outputDir, destination);
         assetManager.getDestination(sourcePath, outputDir, usedAssetNames);
-        await assetManager.copy(sourcePath, destPath);
+        await assetManager.copy(sourcePath, destPath, writer);
       }
 
       if (this.settings.enableTextMapper) {
@@ -148,7 +199,7 @@ export default class VaultCompilerPlugin extends Plugin {
         for (const ref of refs) {
           const hash = ref.match(/assets\/textmapper\/([0-9a-fA-F]+)_0001\.png/)?.[1]?.toLowerCase();
           const code = hash ? blockMap.get(hash) : undefined;
-          const destinationPath = outputDir ? `${outputDir}/${ref}` : ref;
+          const destinationPath = joinOutputPath(outputDir, ref);
           if (!isDesktopRuntime() || !code) {
             const message = !isDesktopRuntime() ? 'desktop runtime required' : 'source block not found';
             result.content = result.content.replace(
@@ -158,7 +209,7 @@ export default class VaultCompilerPlugin extends Plugin {
             continue;
           }
           try {
-            await renderTextMapperBlock(this.app, code, destinationPath);
+            await renderTextMapperBlock(this.app, code, destinationPath, writer);
           } catch (error) {
             const message = (error as Error).message;
             result.content = result.content.replace(
@@ -169,14 +220,13 @@ export default class VaultCompilerPlugin extends Plugin {
         }
       }
 
-      await this.writeText(outputFile, result.content);
+      await writer.writeText(outputFile, result.content);
 
-      const ignoredPaths = new Set([outputFile]);
       if (result.warningDetails?.length) {
         const now = new Date();
         const pad = (value: number) => String(value).padStart(2, '0');
         const stamp = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}_${pad(now.getHours())}${pad(now.getMinutes())}`;
-        const warningPath = outputDir ? `${outputDir}/warnings_${stamp}.md` : `warnings_${stamp}.md`;
+        const warningPath = joinOutputPath(outputDir, `warnings_${stamp}.md`);
         const escapeCell = (value: unknown) =>
           String(value).replace(/\|/g, '\\|').replace(/\n/g, ' ');
         const lines = [
@@ -188,11 +238,10 @@ export default class VaultCompilerPlugin extends Plugin {
             `| ${escapeCell(detail.message)} | ${escapeCell(detail.link)} | ${escapeCell(detail.file)} | ${detail.line} |`
           ),
         ];
-        await this.writeText(warningPath, lines.join('\n'));
-        ignoredPaths.add(warningPath);
+        await writer.writeText(warningPath, lines.join('\n'));
       }
 
-      await this.verifySourceVaultUnchanged(sourceSnapshot, outputDir, ignoredPaths);
+      await this.verifySourceVaultUnchanged(sourceSnapshot, writer);
 
       new Notice(
         `Compilation complete: ${result.stats.filesProcessed} files, ${result.stats.assetsCopied} assets, ${result.stats.assetsDeduplicated} deduplicated.`
@@ -206,10 +255,13 @@ export default class VaultCompilerPlugin extends Plugin {
     return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   }
 
-  private async verifySourceVaultUnchanged(snapshot: Map<string, number>, outputDir: string, ignoredPaths: Set<string> = new Set()): Promise<void> {
-    const outputPrefix = outputDir ? `${outputDir}/` : '';
+  /**
+   * US-8.1 | AC-8.1-V: Fails the compile when a vault file changed or appeared,
+   * other than the paths the output writer may write in the vault.
+   */
+  private async verifySourceVaultUnchanged(snapshot: Map<string, number>, writer: OutputWriter): Promise<void> {
     for (const file of this.app.vault.getFiles()) {
-      if (ignoredPaths.has(file.path) || file.path === this.getOutputPath() || file.path.startsWith(`${outputPrefix}assets/`)) {
+      if (writer.isOutputPath(file.path)) {
         continue;
       }
       const before = snapshot.get(file.path);
@@ -222,28 +274,12 @@ export default class VaultCompilerPlugin extends Plugin {
     }
   }
 
-  private async ensureFolder(path: string): Promise<void> {
-    const parts = path.split('/').filter(Boolean);
-    let current = '';
-    for (const part of parts) {
-      current = current ? `${current}/${part}` : part;
-      const existing = this.app.vault.getAbstractFileByPath(current);
-      if (!existing) {
-        await this.app.vault.createFolder(current);
-      }
-    }
-  }
-
-  private async writeText(path: string, content: string): Promise<void> {
-    const existing = this.app.vault.getAbstractFileByPath(path);
-    if (existing) {
-      await this.app.vault.modify(existing as unknown as TFile, content);
-    } else {
-      await this.app.vault.create(path, content);
-    }
-  }
-
-  async chooseOutputFolder(): Promise<void> {
+  /**
+   * US-0.3 | AC-OL-7: Lets the user pick the output folder. A folder inside
+   * the vault is stored vault-relative, one outside as its absolute path.
+   * Returns the stored folder, or `null` when nothing was chosen.
+   */
+  async chooseOutputFolder(): Promise<string | null> {
     let remoteDialog: any;
     try {
       remoteDialog = (window as any).require?.('@electron/remote')?.dialog;
@@ -254,22 +290,20 @@ export default class VaultCompilerPlugin extends Plugin {
     if (remoteDialog) {
       const result = await remoteDialog.showOpenDialog({ properties: ['openDirectory'], title: 'Choose output folder' });
       if (!result.canceled && result.filePaths?.length) {
-        const absolute = result.filePaths[0];
-        const vaultRoot = (this.app.vault.adapter as any).basePath;
-        if (typeof vaultRoot === 'string' && absolute.startsWith(vaultRoot)) {
-          this.settings.outputFolder = absolute.slice(vaultRoot.length).replace(/^[/\\]/, '');
-        } else {
-          this.settings.outputFolder = absolute;
-        }
+        const absolute: string = result.filePaths[0];
+        const vaultRoot = this.getVaultRoot();
+        const relative = vaultRoot === null ? null : vaultRelativeFromAbsolute(absolute, vaultRoot);
+        this.settings.outputFolder = relative ?? absolute;
         await this.saveSettings();
+        return this.settings.outputFolder;
       }
-    } else {
-      const entered = window.prompt('Output folder', this.settings.outputFolder);
-      if (entered !== null) {
-        this.settings.outputFolder = entered;
-        await this.saveSettings();
-      }
+      return null;
     }
+    const entered = window.prompt('Output folder', this.settings.outputFolder);
+    if (entered === null) return null;
+    this.settings.outputFolder = entered;
+    await this.saveSettings();
+    return entered;
   }
 }
 
@@ -295,7 +329,10 @@ class ExportPathModal extends Modal {
         this.folderInput = text;
         text.setValue(this.plugin.settings.outputFolder);
       })
-      .addButton(button => button.setButtonText('Browse').onClick(() => void this.plugin.chooseOutputFolder()));
+      .addButton(button => button.setButtonText('Browse').onClick(async () => {
+        const chosen = await this.plugin.chooseOutputFolder();
+        if (chosen !== null) this.folderInput.setValue(chosen);
+      }));
 
     new Setting(contentEl)
       .setName('Output filename')
@@ -347,7 +384,10 @@ class VaultCompilerSettingTab extends PluginSettingTab {
 
     new Setting(containerEl)
       .setName('Output folder')
-      .setDesc(`Vault-relative folder for the compiled master file. Resolved output path: ${this.plugin.getOutputPath()}`)
+      .setDesc(
+        'Vault-relative folder for the compiled master file, or an absolute folder outside the vault ' +
+        `(desktop app only). Resolved output path: ${this.plugin.getOutputPath()}`
+      )
       .addText(text =>
         text
           .setPlaceholder('')
@@ -357,7 +397,9 @@ class VaultCompilerSettingTab extends PluginSettingTab {
             await this.plugin.saveSettings();
           })
       )
-      .addButton(button => button.setButtonText('Browse').onClick(() => void this.plugin.chooseOutputFolder()));
+      .addButton(button => button.setButtonText('Browse').onClick(async () => {
+        if ((await this.plugin.chooseOutputFolder()) !== null) this.display();
+      }));
 
     new Setting(containerEl)
       .setName('Output filename')

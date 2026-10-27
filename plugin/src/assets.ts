@@ -1,21 +1,10 @@
 import { App, TFile } from 'obsidian';
+import type { OutputWriter } from './output-writer.ts';
 
 export class ObsidianAssetManager {
   private sourceToAsset = new Map<string, string>();
 
   constructor(private app: App) {}
-
-  async ensureFolder(path: string): Promise<void> {
-    const parts = path.split('/').filter(Boolean);
-    let current = '';
-    for (const part of parts) {
-      current = current ? `${current}/${part}` : part;
-      const existing = this.app.vault.getAbstractFileByPath(current);
-      if (!existing) {
-        await this.app.vault.createFolder(current);
-      }
-    }
-  }
 
   getDestination(sourcePath: string, outputDir: string, usedNames: Set<string>): string {
     if (this.sourceToAsset.has(sourcePath)) {
@@ -42,14 +31,16 @@ export class ObsidianAssetManager {
     return destination;
   }
 
-  async copy(sourcePath: string, destinationPath: string): Promise<void> {
-    const existing = this.app.vault.getAbstractFileByPath(destinationPath);
-    if (existing) { return; }
+  /**
+   * US-2.1 | AC-8.1-W: Copies a vault file to `destinationPath` through the
+   * output writer, which checks the path; an existing copy is kept.
+   */
+  async copy(sourcePath: string, destinationPath: string, writer: OutputWriter): Promise<void> {
+    if (writer.exists(destinationPath)) return;
     const source = this.app.vault.getAbstractFileByPath(sourcePath);
     if (!(source instanceof TFile)) return;
-    await this.ensureFolder(destinationPath.split('/').slice(0, -1).join('/'));
     const data = await this.app.vault.readBinary(source);
-    await this.app.vault.createBinary(destinationPath, data);
+    await writer.writeBinaryIfAbsent(destinationPath, data);
   }
 
   getSourceToAsset(): ReadonlyMap<string, string> {

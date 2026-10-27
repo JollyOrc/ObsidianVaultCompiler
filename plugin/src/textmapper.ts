@@ -4,6 +4,7 @@ import defaultTxt from '../resources/default.txt';
 import gnomeylandTxt from '../resources/gnomeyland.txt';
 import apocalypseTxt from '../resources/apocalypse.txt';
 import travellerTxt from '../resources/traveller.txt';
+import type { OutputWriter } from './output-writer.ts';
 
 export interface TextMapperRenderContext {
   app: any;
@@ -102,7 +103,8 @@ export function isDesktopRuntime(): boolean {
 export async function renderTextMapperBlock(
   app: any,
   code: string,
-  destinationPath: string
+  destinationPath: string,
+  writer: OutputWriter
 ): Promise<void> {
   if (!isDesktopRuntime()) {
     throw new Error('TextMapper rendering requires the desktop runtime');
@@ -136,7 +138,7 @@ export async function renderTextMapperBlock(
   const svg = fs.readFileSync(svgPath, 'utf8');
 
   const { width, height } = computePngDimensions(...Object.values(parseSvgDimensions(svg)) as [number, number]);
-  await writePngFromSvg(app, svg, destinationPath, width, height);
+  await writePngFromSvg(writer, svg, destinationPath, width, height);
 
   try { fs.unlinkSync(codePath); } catch { /* ignore */ }
   try { fs.unlinkSync(svgPath); } catch { /* ignore */ }
@@ -152,24 +154,14 @@ function simpleHash(content: string): string {
   return Math.abs(hash).toString(16);
 }
 
-async function writePngFromSvg(app: any, svg: string, destinationPath: string, width = 1024, height = 1024): Promise<void> {
+/**
+ * US-4.5 | AC-8.1-W: Converts the SVG to PNG and writes it through the output
+ * writer, which checks the path; an existing PNG is kept.
+ */
+async function writePngFromSvg(writer: OutputWriter, svg: string, destinationPath: string, width = 1024, height = 1024): Promise<void> {
+  if (writer.exists(destinationPath)) return;
   const bytes = await svgToPngBytes(svg, width, height);
-  const existing = app.vault.getAbstractFileByPath(destinationPath);
-  if (existing) return;
-  await ensureFolder(app, destinationPath.split('/').slice(0, -1).join('/'));
-  await app.vault.createBinary(destinationPath, bytes);
-}
-
-async function ensureFolder(app: any, path: string): Promise<void> {
-  const parts = path.split('/').filter(Boolean);
-  let current = '';
-  for (const part of parts) {
-    current = current ? `${current}/${part}` : part;
-    const existing = app.vault.getAbstractFileByPath(current);
-    if (!existing) {
-      await app.vault.createFolder(current);
-    }
-  }
+  await writer.writeBinaryIfAbsent(destinationPath, bytes);
 }
 
 async function svgToPngBytes(svg: string, width: number, height: number): Promise<ArrayBuffer> {

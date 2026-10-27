@@ -1074,3 +1074,48 @@ inline section shift of the anchor pass-through.
   heading; `headingMap` of the wrapper is the heading the pass-through shows.
 - **Tests:** pass-through AC-1 to AC-9 and the three OD-6 tests.
 - **Status:** Done 2026-10-27 (v0.11.0).
+
+## Output location (v0.12.0, found 2026-10-27)
+
+### T-0.3-A — Absolute output folder wrote into the vault; one output writer for every write
+- **Source:** US-0.3 AC-OL-1 to AC-OL-7, US-8.1 AC-8.1-W and AC-8.1-V, US-7.1.
+- **Issue:** With the output folder `/Users/user/Desktop` (chosen with
+  `Browse`), a compile in v0.10.0 wrote `Users/user/Desktop/Vault of
+  Book.md`, `Users/user/Desktop/assets/…` and
+  `Users/user/Desktop/warnings_20261027_1106.md` **into the vault**. That
+  folder is still in the example vault; it is the user's to remove.
+- **Root cause:** `getOutputPath()` joined the folder and filename as text and
+  every `ensureFolder` split on `/` and dropped empty segments, so the leading
+  `/` vanished. No write checked its path against the configured location.
+- **Decision (user, 2026-10-27):** an absolute folder outside the vault is
+  written there with Node.js `fs` on the desktop app (new feature, so v0.12.0);
+  `..`, `~`, backslashes in vault paths, path-like filenames, the config folder
+  and the starting file are refused before anything is read or written.
+- **Write-call inventory (SCAR-017, grep for `create(`, `createBinary(`,
+  `modify(`, `createFolder(`, `fs.` writes in `plugin/src/`):**
+  | File | Call | Decision |
+  |---|---|---|
+  | `main.ts` `ensureFolder` | `vault.createFolder` (output folder, `assets/`) | moved to `OutputWriter.ensureFolder` |
+  | `main.ts` `writeText` | `vault.modify` / `vault.create` (output file, warnings logfile) | moved to `OutputWriter.writeText` |
+  | `assets.ts` `ensureFolder`, `copy` | `vault.createFolder`, `vault.createBinary` (copied assets) | `copy` now calls `OutputWriter.writeBinaryIfAbsent`; own `ensureFolder` removed |
+  | `textmapper.ts` `writePngFromSvg`, `ensureFolder` | `vault.createBinary`, `vault.createFolder` (rendered PNGs) | now `OutputWriter.writeBinaryIfAbsent`; own `ensureFolder` removed |
+  | `textmapper.ts` `renderTextMapperBlock` | `fs.mkdirSync`, `fs.writeFileSync`, `fs.unlinkSync` under `os.tmpdir()` | not affected: temp folder, never the vault or the output folder |
+  | `main.ts` `chooseOutputFolder` | stores the picked folder; prefix test `startsWith(vaultRoot)` without a separator | uses `vaultRelativeFromAbsolute` (AC-OL-3) |
+- **Change:** new `plugin/src/output-location.ts` (`resolveOutputLocation`,
+  `vaultRelativeFromAbsolute`, `joinOutputPath`) and
+  `plugin/src/output-writer.ts` (`OutputWriter`, which runs `assertAllowed`
+  before every write). `compileVault` resolves the location first and refuses
+  with `Compilation not started: <reason>`; the overwrite question uses
+  `OutputWriter.exists`, so it also covers a file outside the vault; the vault
+  check after the compile ignores only `OutputWriter.isOutputPath` paths.
+  `Browse` also updates the folder field it belongs to, so the export prompt no
+  longer saves its old field text over the picked folder.
+- **Tests:** `tests/unit/output-location.test.ts` (every AC-OL row),
+  `tests/unit/output-writer.test.ts` (every AC-8.1-W row with a fake vault and
+  with real `fs` in a temp folder; the write-call guard over `plugin/src/`).
+- **Not measured (SCAR-024):** whether Obsidian's vault API resolves a `..`
+  segment out of the vault (it is refused before it gets there); Windows
+  paths are tested as strings only, not on Windows.
+- **Not in this ticket (follow-ups):** the export prompt and the context menu
+  still save the folder, filename and starting file to the settings, against
+  US-7.2 and US-7.3; the settings text fields save on every key.

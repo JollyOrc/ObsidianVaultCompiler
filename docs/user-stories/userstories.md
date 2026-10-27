@@ -12,7 +12,8 @@ Its input is a starting markdown file. By default this is
 
 The plugin operates read-only with respect to the source vault: it reads vault
 files and writes only the configured compiled master file and its `assets/`
-folder.
+folder, inside the vault or in an absolute folder outside it
+(US-0.3, US-8.1).
 
 ## Resolved decisions
 
@@ -100,9 +101,72 @@ entry point
 - Plugin settings provide separate output folder and filename fields.
 - A system or Obsidian folder picker can choose the output folder.
 - The `assets/` directory is created next to the chosen output file.
-- The plugin uses Obsidian vault and file APIs for all read/write operations.
+- The plugin uses Obsidian vault and file APIs for all reads and for all writes
+  inside the vault. A folder outside the vault (AC-OL-2) is written with the
+  Node.js file system of the desktop app, because the vault API cannot reach it.
 - Before overwriting an existing configured output file or assets, the plugin
   asks for explicit confirmation.
+
+**Output location rules (added 2026-10-27, v0.12.0)**
+
+Found 2026-10-27: the output folder `/Users/user/Desktop`, chosen with
+`Browse`, was taken as a vault-relative path. The compile wrote
+`<vault>/Users/user/Desktop/My Book.md`, its `assets/` and a
+warnings file **into the vault**. The rules below apply to every way a folder
+or filename reaches a compile: the settings fields, `Browse`, and the
+export-path prompt (US-7.3). They are checked when `Compile` runs, before
+anything is read, confirmed or written. A refusal shows the notice
+`Compilation not started: <reason>` and writes nothing.
+
+- **AC-OL-1 Vault-relative folder.** A folder that is not absolute is a path
+  inside the vault, with `/` between folders. Empty segments and `.` segments
+  are dropped.
+  | Folder | Filename | Output file | Assets folder |
+  |---|---|---|---|
+  | (empty) | `Book.md` | `Book.md` | `assets/` |
+  | `Exports` | `Book.md` | `Exports/Book.md` | `Exports/assets/` |
+  | `Exports/` | `Book.md` | `Exports/Book.md` | `Exports/assets/` |
+  | `./Exports//2026` | `Book.md` | `Exports/2026/Book.md` | `Exports/2026/assets/` |
+- **AC-OL-2 Absolute folder outside the vault (desktop app only).** An absolute
+  folder (`/…`, `C:\…`, `C:/…`, `\\server\share\…`) outside the vault is
+  used as it is. The output file, `assets/` and the warnings logfile are
+  written there with Node.js `fs`, and **nothing** is created in the vault.
+  The folder must already exist; it is never created.
+  | Folder | Filename | Writes |
+  |---|---|---|
+  | `/Users/user/Desktop` | `My Book.md` | `/Users/user/Desktop/My Book.md`, `/Users/user/Desktop/assets/…`, `/Users/user/Desktop/warnings_20261027_1106.md` |
+  | `/Users/user/Desktp` (does not exist) | `Book.md` | nothing; reason `Output folder "/Users/user/Desktp" does not exist.` |
+  | `/Users/user/Desktop` on Obsidian mobile | `Book.md` | nothing; reason `Output folder "/Users/user/Desktop" is outside the vault; writing outside the vault needs the desktop app.` |
+- **AC-OL-3 Absolute folder inside the vault.** An absolute folder that is the
+  vault root or lies under it is turned into the vault-relative folder and
+  then follows AC-OL-1. "Under" means the vault root followed by a path
+  separator: a sibling folder whose name only starts with the vault's name is
+  outside. Example with the vault root `/Users/user/Vault`:
+  | Folder | Treated as |
+  |---|---|
+  | `/Users/user/Vault` | vault-relative (empty, the vault root) |
+  | `/Users/user/Vault/Exports` | vault-relative `Exports` |
+  | `/Users/user/Vault Backup/out` | outside the vault (AC-OL-2), not ` Backup/out` |
+- **AC-OL-4 Refused folders.** These folders are refused with the reason shown:
+  | Folder | Reason |
+  |---|---|
+  | `../Exports`, `Exports/../../x`, `/Users/user/../x` | `Output folder "<folder>" must not contain "..".` |
+  | `~/Desktop` | `Output folder "~/Desktop" starts with "~". Use the full path, e.g. /Users/<name>/Desktop.` |
+  | `Exports\Sub` (vault-relative with a backslash) | `Output folder "Exports\Sub" uses "\"; use "/" between vault folders.` |
+  | `.obsidian`, `.obsidian/plugins/obsidian-vault-compiler` | `Output folder "<folder>" is inside the Obsidian config folder .obsidian.` |
+- **AC-OL-5 Refused filenames.** The filename is a name, not a path:
+  | Filename | Reason |
+  |---|---|
+  | (empty) | `Output filename is empty.` |
+  | `sub/Book.md`, `/tmp/Book.md`, `..\Book.md` | `Output filename "<name>" must be a file name without "/" or "\". Put folders into the output folder.` |
+  | `.`, `..` | `Output filename "<name>" is not a file name.` |
+- **AC-OL-6 The starting file is never the output.** Folder (empty) and filename
+  `index2compile.md` with the starting file `index2compile.md` is refused:
+  `Output path "index2compile.md" is the starting file.`
+- **AC-OL-7 Browse.** The folder picker stores a folder inside the vault as its
+  vault-relative path (AC-OL-3) and a folder outside the vault as its absolute
+  path (AC-OL-2). On mobile, where there is no picker, the typed folder is
+  stored as typed and checked at compile time.
 
 ### US-0.4 Use Obsidian's link database for resolution
 **As an** Obsidian user  
@@ -763,7 +827,8 @@ plugin
   file paths.
 - Plugin settings include an option to disable TextMapper rendering.
 - Compiled output and the `assets/` folder are written using Obsidian's vault
-  and file APIs.
+  and file APIs when the output folder is in the vault; a folder outside the
+  vault is written with Node.js `fs` on the desktop app (US-0.3 AC-OL-2).
 - Long-running compilation and TextMapper rendering show progress or status
   messages inside Obsidian.
 
@@ -810,6 +875,34 @@ settings first.
   a source file cannot be read safely.
 - No temporary or generated file is written into the source vault unless it is
   the explicitly configured output or assets path.
+- **AC-8.1-W Every write is checked against the output location (added
+  2026-10-27, v0.12.0).** Every write of a compile (a vault `create`,
+  `createBinary`, `modify` or `createFolder`, or a Node.js `fs` write for an
+  outside folder) goes through one output writer. Before each write it checks
+  the path and refuses, with `Compilation failed: Refused to write "<path>":
+  not part of the output location.`, anything other than:
+  - the output file;
+  - `warnings_YYYYMMDD_HHMM.md` directly in the output folder;
+  - a file or folder under `<output folder>/assets/` without a `..` segment;
+  - for a vault folder: the output folder and its parent folders (to create
+    them).
+
+  Example for folder `Exports`, filename `Book.md`:
+  | Path | Write |
+  |---|---|
+  | `Exports/Book.md` | allowed |
+  | `Exports/warnings_20261027_1106.md` | allowed |
+  | `Exports/assets/map.png`, `Exports/assets/textmapper/1a2b_0001.png` | allowed |
+  | `Exports` (folder) | allowed |
+  | `Book.md`, `Exports/other.md`, `Exports/warnings.md` | refused |
+  | `Exports/assets/../index2compile.md` | refused |
+  | `Users/user/Desktop/Book.md` | refused |
+
+  TextMapper's temporary `.txt` and `.svg` files go to the operating system's
+  temporary folder (`os.tmpdir()`), never to the vault or the output folder.
+- **AC-8.1-V The vault check sees outside output.** After a compile to a folder
+  outside the vault, any new file in the vault fails the compile with
+  `Unexpected new vault file created during compilation: <path>`.
 
 ### US-8.3 Output contains only portable links
 **As an** Obsidian user
