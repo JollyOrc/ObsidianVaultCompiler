@@ -523,7 +523,7 @@ export class InMemoryVaultCompiler {
       const firstNonEmptyLine = content.split('\n').find(l => l.trim() !== '');
       const isContentPreamble = firstNonEmptyLine === undefined || !/^#{1,6}\s/.test(firstNonEmptyLine);
 
-      // ── US-7.3: Pass-through detection ──────────────────────────────────────
+      // ── US-6.5: Pass-through detection ──────────────────────────────────────
       // A file is a pass-through if its content (after stripping surrounding whitespace)
       // is exactly one embed marker AND the target is effectively heading-first.
       const trimmedForPT = content.trim();
@@ -641,7 +641,7 @@ export class InMemoryVaultCompiler {
       }
     }
 
-    // ── Build per-embed heading context (for US-7.2 lastOriginalHeadingLevel) ──
+    // ── Build per-embed heading context (for US-6.4 lastOriginalHeadingLevel) ──
     // Scan the normalised (pre-expansion) content to record the last ORIGINAL
     // heading level before each embed. "Original" means literal headings in THIS
     // file's source; injected title (first heading for preamble files) is skipped.

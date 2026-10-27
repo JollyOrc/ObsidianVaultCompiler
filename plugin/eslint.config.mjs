@@ -17,4 +17,10 @@ export default [
     },
     rules: {},
   },
+  {
+    files: ['**/*.mjs'],
+    languageOptions: {
+      globals: { ...globals.node },
+    },
+  },
 ];

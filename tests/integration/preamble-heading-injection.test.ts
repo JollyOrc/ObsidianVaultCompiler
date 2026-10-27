@@ -1,5 +1,5 @@
 /**
- * Tests for preamble-file heading injection (US-7.2).
+ * Tests for preamble-file heading injection (US-6.4).
  *
  * When normaliseHeadings is on, any embedded file that does NOT start with a
  * heading line (preamble files, headingless files) receives a filename-derived
@@ -30,7 +30,7 @@ import { InMemoryVaultCompiler } from '../../plugin/src/compiler.ts';
 // ---------------------------------------------------------------------------
 
 /**
- * US-7.2 | General helper used by all tests in this file.
+ * US-6.4 | General helper used by all tests in this file.
  *
  * Constructs an InMemoryVaultCompiler with the given file map and compiles
  * from `entry`.  `normalise` defaults to true so that every test exercises
@@ -51,7 +51,7 @@ function compile(
 describe('preamble injection: AC-1 prefix preamble — title at prefix depth', () => {
   it('depth-1 prefix preamble file gets title at h1', () => {
     /**
-     * US-7.2 | AC-1: Prefix preamble file — title at prefix depth.
+     * US-6.4 | AC-1: Prefix preamble file — title at prefix depth.
      *
      * "1 Chapter.md" has prefix depth 1 and starts with plain text.
      * Expected: title injected as "# Chapter".
@@ -66,7 +66,7 @@ describe('preamble injection: AC-1 prefix preamble — title at prefix depth', (
 
   it('depth-2 prefix preamble file gets title at h2', () => {
     /**
-     * US-7.2 | AC-1: Prefix preamble file — title at prefix depth.
+     * US-6.4 | AC-1: Prefix preamble file — title at prefix depth.
      */
     const files = {
       'index.md': '![[1.3 Rules.md]]',
@@ -78,7 +78,7 @@ describe('preamble injection: AC-1 prefix preamble — title at prefix depth', (
 
   it('depth-3 prefix preamble file gets title at h3', () => {
     /**
-     * US-7.2 | AC-1: Prefix preamble file — title at prefix depth.
+     * US-6.4 | AC-1: Prefix preamble file — title at prefix depth.
      */
     const files = {
       'index.md': '![[2.2.2 Third-Level.md]]',
@@ -96,7 +96,7 @@ describe('preamble injection: AC-1 prefix preamble — title at prefix depth', (
 describe('preamble injection: AC-2 no-prefix preamble — last output heading + 1', () => {
   it('last original heading h1 in root → no-prefix preamble title at h2', () => {
     /**
-     * US-7.2 | AC-2: No-prefix preamble file title = last output heading + 1.
+     * US-6.4 | AC-2: No-prefix preamble file title = last output heading + 1.
      *
      * index.md has a literal "# Root" heading (h1).  The embedded no-prefix
      * preamble file "Details.md" therefore gets its title at h2.
@@ -111,7 +111,7 @@ describe('preamble injection: AC-2 no-prefix preamble — last output heading + 
 
   it('last original heading h2 in root → no-prefix preamble title at h3', () => {
     /**
-     * US-7.2 | AC-2: No-prefix preamble file title = last output heading + 1.
+     * US-6.4 | AC-2: No-prefix preamble file title = last output heading + 1.
      */
     const files = {
       'index.md': '# First\n\n## Second\n\n![[Notes.md]]',
@@ -124,7 +124,7 @@ describe('preamble injection: AC-2 no-prefix preamble — last output heading + 
 
   it('uses the OUTPUT level of the last heading, not the source level', () => {
     /**
-     * US-7.2 | AC-2: No-prefix preamble file title = last output heading + 1.
+     * US-6.4 | AC-2: No-prefix preamble file title = last output heading + 1.
      *
      * "1.2 Section.md" is a prefix preamble file: source has "# Details" (h1),
      * which is shifted to h3 (title h2, first internal → h3).  "Appendix.md"
@@ -150,7 +150,7 @@ describe('preamble injection: AC-2 no-prefix preamble — last output heading + 
 describe('preamble injection: AC-3 no prior heading — default to h1', () => {
   it('no-prefix preamble with no heading in root defaults to h1', () => {
     /**
-     * US-7.2 | AC-3: No prior original heading → injected title defaults to h1.
+     * US-6.4 | AC-3: No prior original heading → injected title defaults to h1.
      *
      * index.md has no headings at all, so "Overview.md" gets title at h1.
      */
@@ -164,7 +164,7 @@ describe('preamble injection: AC-3 no prior heading — default to h1', () => {
 
   it('no-prefix preamble after only prose (no heading) in root defaults to h1', () => {
     /**
-     * US-7.2 | AC-3: No prior original heading → injected title defaults to h1.
+     * US-6.4 | AC-3: No prior original heading → injected title defaults to h1.
      */
     const files = {
       'index.md': 'Some root prose without any heading.\n\n![[Details.md]]',
@@ -182,7 +182,7 @@ describe('preamble injection: AC-3 no prior heading — default to h1', () => {
 describe('preamble injection: AC-4 internal headings shift under injected title', () => {
   it('prefix preamble: single internal heading shifts to titleDepth + 1', () => {
     /**
-     * US-7.2 | AC-4: Internal headings shift uniformly; first → titleDepth + 1.
+     * US-6.4 | AC-4: Internal headings shift uniformly; first → titleDepth + 1.
      *
      * Title at h3 (prefix 2.2.2); source internal h1 → h4.
      */
@@ -198,7 +198,7 @@ describe('preamble injection: AC-4 internal headings shift under injected title'
 
   it('prefix preamble: multiple internal headings shift uniformly', () => {
     /**
-     * US-7.2 | AC-4: Internal headings shift uniformly; first → titleDepth + 1.
+     * US-6.4 | AC-4: Internal headings shift uniformly; first → titleDepth + 1.
      *
      * Title at h2 (prefix 1.2); source h1→h3, h2→h4, h1→h3.
      */
@@ -215,7 +215,7 @@ describe('preamble injection: AC-4 internal headings shift under injected title'
 
   it('no-prefix preamble: internal h1 shifts to titleDepth + 1', () => {
     /**
-     * US-7.2 | AC-4: Internal headings shift uniformly; first → titleDepth + 1.
+     * US-6.4 | AC-4: Internal headings shift uniformly; first → titleDepth + 1.
      *
      * index.md has "# Root" (h1); Details.md gets title at h2.
      * Internal source h1 → h3 (h2+1).
@@ -237,7 +237,7 @@ describe('preamble injection: AC-4 internal headings shift under injected title'
 describe('preamble injection: AC-5 preamble text preserved in correct position', () => {
   it('injected title precedes preamble text, which precedes first internal heading', () => {
     /**
-     * US-7.2 | AC-5: Preamble text preserved between title and first internal heading.
+     * US-6.4 | AC-5: Preamble text preserved between title and first internal heading.
      */
     const files = {
       'index.md': '![[1.2 Section.md]]',
@@ -256,7 +256,7 @@ describe('preamble injection: AC-5 preamble text preserved in correct position',
 
   it('multi-paragraph preamble text is fully preserved', () => {
     /**
-     * US-7.2 | AC-5: Preamble text preserved between title and first internal heading.
+     * US-6.4 | AC-5: Preamble text preserved between title and first internal heading.
      */
     const files = {
       'index.md': '![[1 Chapter.md]]',
@@ -277,7 +277,7 @@ describe('preamble injection: AC-5 preamble text preserved in correct position',
 describe('preamble injection: AC-6 headingless file gets a title', () => {
   it('headingless prefix file gets title at prefix depth', () => {
     /**
-     * US-7.2 | AC-6: Headingless files also receive an injected title.
+     * US-6.4 | AC-6: Headingless files also receive an injected title.
      */
     const files = {
       'index.md': '![[1.3.2 Magic.md]]',
@@ -290,7 +290,7 @@ describe('preamble injection: AC-6 headingless file gets a title', () => {
 
   it('headingless no-prefix file embedded after h2 gets title at h3', () => {
     /**
-     * US-7.2 | AC-6: Headingless files also receive an injected title.
+     * US-6.4 | AC-6: Headingless files also receive an injected title.
      */
     const files = {
       'index.md': '## Section\n\n![[Notes.md]]',
@@ -303,7 +303,7 @@ describe('preamble injection: AC-6 headingless file gets a title', () => {
 
   it('headingless no-prefix file with no prior heading defaults to h1', () => {
     /**
-     * US-7.2 | AC-6 + AC-3: Headingless file with no prior heading → title at h1.
+     * US-6.4 | AC-6 + AC-3: Headingless file with no prior heading → title at h1.
      */
     const files = {
       'index.md': '![[Notes.md]]',
@@ -322,7 +322,7 @@ describe('preamble injection: AC-6 headingless file gets a title', () => {
 describe('preamble injection: AC-7 h6 ceiling clamping', () => {
   it('internal heading that would exceed h6 is clamped to h6', () => {
     /**
-     * US-7.2 | AC-7: Headings exceeding h6 after shift are clamped to h6.
+     * US-6.4 | AC-7: Headings exceeding h6 after shift are clamped to h6.
      *
      * Prefix 1.2.3.4.5 → title at h5.  Internal source h1 → h6 (h5+1).
      * Internal source h2 → h7 → clamped to h6.
@@ -339,7 +339,7 @@ describe('preamble injection: AC-7 h6 ceiling clamping', () => {
 
   it('ceiling clamping emits a WarningDetail', () => {
     /**
-     * US-7.2 | AC-7: Clamping emits a WarningDetail (same pattern as US-7.1).
+     * US-6.4 | AC-7: Clamping emits a WarningDetail (same pattern as US-6.3).
      */
     const files = {
       'index.md': '![[1.2.3.4.5 Deep.md]]',
@@ -355,7 +355,7 @@ describe('preamble injection: AC-7 h6 ceiling clamping', () => {
 
   it('injected title itself is clamped to h6 when prefix depth exceeds 6', () => {
     /**
-     * US-7.2 | AC-7: Title itself clamped to h6 when prefix depth > 6.
+     * US-6.4 | AC-7: Title itself clamped to h6 when prefix depth > 6.
      */
     const files = {
       'index.md': '![[1.2.3.4.5.6.7 TooDeep.md]]',
@@ -373,7 +373,7 @@ describe('preamble injection: AC-7 h6 ceiling clamping', () => {
 describe('preamble injection: AC-8 no injection when toggle off', () => {
   it('preamble prefix file is included as-is when normaliseHeadings is false', () => {
     /**
-     * US-7.2 | AC-8: No injection when normaliseHeadings is false.
+     * US-6.4 | AC-8: No injection when normaliseHeadings is false.
      */
     const files = {
       'index.md': '![[1.3.2 Magic.md]]',
@@ -387,7 +387,7 @@ describe('preamble injection: AC-8 no injection when toggle off', () => {
 
   it('headingless file has no title injected when toggle is off', () => {
     /**
-     * US-7.2 | AC-8: No injection when normaliseHeadings is false.
+     * US-6.4 | AC-8: No injection when normaliseHeadings is false.
      */
     const files = {
       'index.md': '![[Notes.md]]',
@@ -406,7 +406,7 @@ describe('preamble injection: AC-8 no injection when toggle off', () => {
 describe('preamble injection: AC-9 nested preamble embeds use output heading level', () => {
   it('canonical example: 2.2.2 prefix preamble with nested no-prefix preamble', () => {
     /**
-     * US-7.2 | AC-9: Nested preamble embeds use the output level of the last
+     * US-6.4 | AC-9: Nested preamble embeds use the output level of the last
      * heading as context for the next file's title.
      *
      * Expected output:
@@ -443,7 +443,7 @@ describe('preamble injection: AC-9 nested preamble embeds use output heading lev
 describe('preamble injection: AC-10 only original headings count', () => {
   it('headings introduced by a prior embed do not affect the next preamble title level', () => {
     /**
-     * US-7.2 | AC-10: Only headings written literally in the embedding file
+     * US-6.4 | AC-10: Only headings written literally in the embedding file
      * above the embed point count as "last original heading".  Headings that
      * arrive from a prior embed are excluded.
      *
@@ -464,7 +464,7 @@ describe('preamble injection: AC-10 only original headings count', () => {
 
   it('only the LAST original heading above the embed point is used', () => {
     /**
-     * US-7.2 | AC-10: The most recent original heading wins, not the first.
+     * US-6.4 | AC-10: The most recent original heading wins, not the first.
      *
      * index.md has "# First" (h1) then "## Second" (h2) before the embed.
      * Last original heading = h2 → Notes title at h3.

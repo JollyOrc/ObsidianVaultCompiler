@@ -5,8 +5,8 @@
  *    manifest.json, styles.css — everything needed to install the plugin
  *    into any Obsidian vault's .obsidian/plugins/<id>/ directory.
  *
- * 2. Writes releases/v<version>.md with the release notes for this version,
- *    sourced from RELEASE_NOTES below (edit before each release).
+ * 2. Keeps hand-written releases/v<version>.md notes (adding the download link
+ *    if missing); writes a stub only when no notes exist for this version.
  *
  * 3. Rewrites releases/RELEASES.md listing the last 5 versions with links
  *    to their release notes and zip files.
@@ -15,7 +15,7 @@
  *   Can also be run standalone: node release.mjs
  */
 
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 

@@ -1,5 +1,5 @@
 /**
- * Tests for heading normalisation (US-7.1).
+ * Tests for heading normalisation (US-6.3).
  *
  * Feature: optional `normaliseHeadings` compiler option.
  * When enabled, the numeric prefix of each embedded file's filename determines
@@ -154,24 +154,53 @@ describe('heading normalisation: heading replacement', () => {
     assert.ok(matches.length <= 1, `"Magic" appeared ${matches.length} times, expected 1`);
   });
 
-  it('file with no headings includes text as-is, no heading injected', () => {
+  it('headingless prefix file gets title injected at prefix depth (updated by US-6.4)', () => {
+    /**
+     * US-6.4 | AC-6: Headingless files now receive an injected filename-derived
+     * title heading.  This test was originally "file with no headings includes
+     * text as-is, no heading injected" under US-6.3; the expectation changed
+     * when US-6.4 extended injection to headingless files.
+     */
     const files = {
       'index.md': '![[1.3.2 Magic.md]]',
       '1.3.2 Magic.md': 'Just some prose with no headings.',
     };
     const result = compile(files, 'index.md');
     assert.match(result.content, /Just some prose/);
-    assert.doesNotMatch(result.content, /^#{1,6} /m);
+    // US-6.4: title now injected at prefix depth 3
+    assert.match(result.content, /^### Magic/m);
   });
 
-  it('text before the first heading is preserved and not affected by normalisation', () => {
+  it('preamble prefix file: title injected at prefix depth, text preserved, internal heading below title (updated by US-6.4)', () => {
+    /**
+     * US-6.4 | AC-1 + AC-4 + AC-5: Prefix preamble file behaviour.
+     * This test was originally "text before the first heading is preserved and
+     * not affected by normalisation" under US-6.3.  US-6.4 changes the
+     * expectation: a title is now injected before the preamble text, and the
+     * internal heading shifts to titleDepth + 1.
+     *
+     * "1.3 Overview.md" (prefix depth 2, preamble file):
+     *   Source:  Preamble text.\n\n# Overview\n\nContent.
+     *   Output:  ## Overview (injected title at h2)
+     *            Preamble text.
+     *            ### Overview  (source h1 → h2+1 = h3)
+     *            Content.
+     */
     const files = {
       'index.md': '![[1.3 Overview.md]]',
       '1.3 Overview.md': 'Preamble text.\n\n# Overview\n\nContent.',
     };
     const result = compile(files, 'index.md');
-    assert.match(result.content, /Preamble text\./);
+    // Injected title at prefix depth 2
     assert.match(result.content, /^## Overview/m);
+    // Preamble text preserved
+    assert.match(result.content, /Preamble text\./);
+    // Internal source h1 shifts to titleDepth+1 = h3
+    assert.match(result.content, /^### Overview/m);
+    // Injected title must precede preamble text
+    const titleIdx = result.content.indexOf('## Overview');
+    const preambleIdx = result.content.indexOf('Preamble text');
+    assert.ok(titleIdx < preambleIdx, 'injected title must precede preamble text');
   });
 
   it('multiple headings at the same shallowest level are all offset correctly', () => {

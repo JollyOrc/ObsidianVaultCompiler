@@ -27,6 +27,74 @@ export function altForTextMapper(code: string): string {
   return 'TextMapper Map';
 }
 
+/**
+ * Extract all `include <filename>` directives from a text-mapper block.
+ * Returns filenames in the order they appear.
+ */
+export function extractIncludes(code: string): string[] {
+  const result: string[] = [];
+  for (const line of code.split('\n')) {
+    const match = line.match(/^include\s+(\S+)/i);
+    if (match) result.push(match[1].trim());
+  }
+  return result;
+}
+
+/**
+ * Build a placeholder comment for a text-mapper block that could not be rendered.
+ * Never emits the raw block source or starts a code fence.
+ */
+export function buildPlaceholder(code: string, message = 'TextMapper rendering not available'): string {
+  // code parameter intentionally ignored — we must not leak it into the output
+  void code;
+  return `\n<!-- Warning: TextMapper placeholder — ${message} -->\n`;
+}
+
+/**
+ * Parse the intrinsic dimensions from an SVG string.
+ * Prefers viewBox over explicit width/height attributes.
+ * Falls back to 1024×1024 when no dimension information is present.
+ */
+export function parseSvgDimensions(svg: string): { width: number; height: number } {
+  // Try viewBox first (most reliable for text-mapper SVG output)
+  const viewBoxMatch = svg.match(/viewBox\s*=\s*["']([^"']+)["']/);
+  if (viewBoxMatch) {
+    const parts = viewBoxMatch[1].trim().split(/[\s,]+/);
+    if (parts.length >= 4) {
+      const w = parseFloat(parts[2]);
+      const h = parseFloat(parts[3]);
+      if (w > 0 && h > 0) return { width: Math.round(w), height: Math.round(h) };
+    }
+  }
+  // Fall back to explicit width/height attributes
+  const widthMatch = svg.match(/\bwidth\s*=\s*["']([0-9.]+)["']/);
+  const heightMatch = svg.match(/\bheight\s*=\s*["']([0-9.]+)["']/);
+  if (widthMatch && heightMatch) {
+    const w = parseFloat(widthMatch[1]);
+    const h = parseFloat(heightMatch[1]);
+    if (w > 0 && h > 0) return { width: Math.round(w), height: Math.round(h) };
+  }
+  return { width: 1024, height: 1024 };
+}
+
+/**
+ * Compute PNG output dimensions from SVG intrinsic dimensions.
+ * Scales so that the longer edge equals `maxLong` (default 2048), preserving
+ * the aspect ratio. Returns integer pixel values (no fractional pixels).
+ */
+export function computePngDimensions(
+  svgWidth: number,
+  svgHeight: number,
+  maxLong = 2048
+): { width: number; height: number } {
+  const long = Math.max(svgWidth, svgHeight);
+  const scale = maxLong / long;
+  return {
+    width: Math.round(svgWidth * scale),
+    height: Math.round(svgHeight * scale),
+  };
+}
+
 export function isDesktopRuntime(): boolean {
   return typeof (window as any).require === 'function';
 }
@@ -67,7 +135,8 @@ export async function renderTextMapperBlock(
   (renderFile as any)(map, svgPath);
   const svg = fs.readFileSync(svgPath, 'utf8');
 
-  await writePngFromSvg(app, svg, destinationPath);
+  const { width, height } = computePngDimensions(...Object.values(parseSvgDimensions(svg)) as [number, number]);
+  await writePngFromSvg(app, svg, destinationPath, width, height);
 
   try { fs.unlinkSync(codePath); } catch { /* ignore */ }
   try { fs.unlinkSync(svgPath); } catch { /* ignore */ }
@@ -83,8 +152,8 @@ function simpleHash(content: string): string {
   return Math.abs(hash).toString(16);
 }
 
-async function writePngFromSvg(app: any, svg: string, destinationPath: string): Promise<void> {
-  const bytes = await svgToPngBytes(svg, 1024, 1024);
+async function writePngFromSvg(app: any, svg: string, destinationPath: string, width = 1024, height = 1024): Promise<void> {
+  const bytes = await svgToPngBytes(svg, width, height);
   const existing = app.vault.getAbstractFileByPath(destinationPath);
   if (existing) return;
   await ensureFolder(app, destinationPath.split('/').slice(0, -1).join('/'));

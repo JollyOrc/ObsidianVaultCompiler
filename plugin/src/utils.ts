@@ -1,10 +1,16 @@
 export function slugify(text: string): string {
-  return text
+  // Decompose accented characters (è → e + combining grave) then strip diacritics
+  // so that non-ASCII input produces a meaningful, non-empty slug.
+  const slug = text
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
     .replace(/[\s_]+/g, '-')
     .replace(/[^a-z0-9.-]/g, '')
     .replace(/-+/g, '-')
     .replace(/^-+|-+$/g, '');
+  // Guard: never return an empty string (fuzz requirement).
+  return slug || '_';
 }
 
 export function splitExtension(name: string): { stem: string; ext: string } {
@@ -15,8 +21,22 @@ export function splitExtension(name: string): { stem: string; ext: string } {
   return { stem: match[1], ext: match[2] };
 }
 
+// Words that stay lowercase in title case unless they are the first word.
+const TITLE_LOWERCASE = new Set([
+  'a', 'an', 'the', 'and', 'but', 'or', 'nor', 'for',
+  'at', 'by', 'in', 'of', 'on', 'to', 'up', 'as', 'is', 'it',
+]);
+
 export function titleFromFilename(filename: string): string {
-  return filename.replace(/\.[^.]+$/, '');
+  const base = filename.replace(/\.[^.]+$/, '').replace(/-/g, ' ');
+  return base.split(/\s+/).map((word, i) => {
+    if (!word) return word;
+    // First word is always capitalised.
+    if (i === 0) return word.charAt(0).toUpperCase() + word.slice(1);
+    // Small conjunctions / prepositions / articles stay lowercase.
+    if (TITLE_LOWERCASE.has(word.toLowerCase())) return word.toLowerCase();
+    return word.charAt(0).toUpperCase() + word.slice(1);
+  }).join(' ');
 }
 
 export function headingLevel(filename: string): number {

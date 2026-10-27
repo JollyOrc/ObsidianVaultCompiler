@@ -67,14 +67,80 @@ A change is not complete unless all of the following gates pass:
 - URL-encoded spaces are decoded before resolution.
 
 ### Epic 4 — TextMapper diagrams
-- ` ```text-mapper ` blocks are detected.
-- Valid blocks are rendered to PNG under `assets/textmapper/`.
-- Identical blocks reuse the same PNG.
-- Missing or disabled `obsidian-text-mapper` leaves a placeholder plus warning.
-- Render failures leave a placeholder plus warning.
-- Alt text is derived from the first labeled hex, first include, or default.
-- Cache hits are reused when resource hashes match.
-- Resource changes invalidate the cache.
+
+Unit tests (`tests/unit/textmapper.test.ts`):
+- Alt text extracted from the first quoted hex label.
+- Alt text falls back to the `include` stem with " Map" suffix.
+- Alt text falls back to "TextMapper Map" when neither label nor include is present.
+- Alt text prefers a hex label over an include line.
+- `altForTextMapper` handles empty and whitespace-only blocks without throwing.
+- `computeContentHash` returns the same hash for identical block sources (deduplication key).
+- `computeContentHash` returns different hashes for different sources.
+- Hash is stable across trailing-newline normalisation.
+- Hash string contains no path separator characters.
+- `parseSvgDimensions` extracts width/height from a `viewBox` attribute.
+- `parseSvgDimensions` extracts width/height from explicit `width`/`height` attributes.
+- `parseSvgDimensions` prefers `viewBox` when both forms are present.
+- `parseSvgDimensions` handles non-zero viewBox origins.
+- `parseSvgDimensions` returns a positive fallback when no dimension info is present.
+- `parseSvgDimensions` handles floating-point viewBox values.
+- `parseSvgDimensions` handles single-quoted attribute values.
+- `computePngDimensions` scales a landscape SVG so the width reaches 2048 px.
+- `computePngDimensions` scales a portrait SVG so the height reaches 2048 px.
+- `computePngDimensions` scales a square SVG to 2048 × 2048.
+- `computePngDimensions` preserves aspect ratio within 1 px rounding.
+- `computePngDimensions` accepts an optional maxLong override.
+- `computePngDimensions` returns integer pixel values.
+- `computePngDimensions` never produces zero dimensions for small SVGs.
+- `extractIncludes` extracts a single include filename.
+- `extractIncludes` extracts multiple include filenames in declaration order.
+- `extractIncludes` returns an empty array when no includes are present.
+- `extractIncludes` is case-insensitive on the `include` keyword.
+- `extractIncludes` trims whitespace around the filename.
+- `extractIncludes` ignores prose that contains the word "include".
+- `extractIncludes` handles all four standard terrain filenames.
+- `buildPlaceholder` returns output containing a warning HTML comment.
+- `buildPlaceholder` includes the error message in the comment.
+- `buildPlaceholder` does not leak raw block source into the output.
+- `buildPlaceholder` does not start a code fence in its output.
+- `buildPlaceholder` works without an error message argument.
+
+Integration tests (`tests/integration/textmapper-compiler.test.ts`):
+- A text-mapper block is replaced by a `![alt](assets/textmapper/…png)` reference.
+- The image is placed under `assets/textmapper/`.
+- Alt text is correctly derived from the block source.
+- The renderer is called exactly once for a single block.
+- The raw block source is passed verbatim to the renderer.
+- A block at the start of a file is handled correctly.
+- A block at the end of a file with no trailing newline is handled correctly.
+- Two distinct blocks in one file each produce a render call and a separate image reference.
+- A block containing only a comment line does not crash or leave a raw fence.
+- `stats.mapsRendered` is incremented for each successful render.
+- `enableTextMapper: false` preserves the raw block and emits a warning comment.
+- `enableTextMapper: false` does not call the renderer.
+- A renderer whose `isAvailable()` returns false produces a placeholder, not a raw fence.
+- A renderer whose `isAvailable()` returns false is not called via `render()`.
+- A missing renderer option is handled gracefully (no throw, no raw fence).
+- A render failure (renderer throws) produces a placeholder with a warning comment.
+- A render failure does not abort the rest of the compilation.
+- A render failure records a warning in `result.warnings`.
+- `stats.mapsRendered` is 0 and `stats.mapsDeduplicated` is unaffected by a render failure.
+- Identical blocks appearing twice in one file are rendered only once.
+- Both occurrences of a deduplicated block reference the same image path.
+- Identical blocks appearing in two different source files are rendered only once.
+- Deduplicated maps are reported in `stats.mapsDeduplicated`.
+- Two blocks with different sources each produce a separate render call.
+- Include lines in the block source are passed unmodified to the renderer.
+- The compiler does not strip or rewrite include directives.
+- The renderer receives only `(code: string, assetPath: string)` — no Node.js objects.
+- A text-mapper block inside an embedded file is rendered correctly.
+- CRLF line endings inside a block are handled without leaving a raw fence.
+- An empty text-mapper block does not crash.
+- Two consecutive blocks with no content between them are both processed.
+- A text-mapper block inside a triple-backtick escape fence is not rendered.
+- Source vault file content is unchanged after a compilation that includes text-mapper blocks.
+- A block whose source is only whitespace does not crash.
+- Each distinct block in one compilation produces a unique asset path.
 
 ### Epic 5 — Obsidian control commands
 - `meta-bind-embed`, `leaflet`, `calendarium` and `compressed-json` fences are
@@ -121,17 +187,17 @@ A change is not complete unless all of the following gates pass:
 
 ## 5. Integration tests on fixture vault
 
-Create `tests/fixtures/basic-vault/` containing:
+The fixture vault at `tests/fixtures/basic-vault/` contains:
 
-- `index2compile.md` with a ToC.
-- Markdown files linked absolutely, relatively and by bare filename.
-- Duplicate asset references.
-- A list of markdown links that acts as a nested ToC.
-- A TextMapper code block.
-- A file with a leading heading.
-- Circular include A -> B -> A.
-- Missing and unreadable file references.
-- Obsidian control command fences.
+- `index2compile.md` with a ToC listing `A.md`, `B.md`, `region-map.md`, and `media.png`.
+- `A.md` and `B.md` — markdown files linked absolutely, relatively and by bare filename.
+- `media.png` — an asset referenced more than once to exercise deduplication.
+- `region-map.md` — a file containing a ` ```text-mapper ` block with a quoted
+  hex label, exercising both rendering and alt-text extraction.
+- A list of markdown links that acts as a nested ToC (via `A.md` embedding `B.md`).
+- Circular include: `A.md` → `B.md` → `A.md` (to be added as a test case).
+- Missing and unreadable file references (to be added as test cases).
+- Obsidian control command fences (to be added as test cases).
 
 Required assertions:
 
@@ -150,10 +216,16 @@ Required assertions:
 2. Choose `index2compile.md` and run compilation.
 3. Verify the master file opens without errors.
 4. Verify generated assets are visible to Obsidian.
-5. Disable `obsidian-text-mapper` and confirm diagrams are replaced with
-   placeholders and warnings.
-6. Re-run compilation and confirm unchanged source vault files.
-7. Change output path and confirm assets move beside the new output.
+5. In plugin settings, disable TextMapper rendering and re-run compilation.
+   Confirm that text-mapper fenced blocks are preserved verbatim with a warning
+   comment (`<!-- Warning: TextMapper rendering disabled -->`), and that the
+   renderer is not called.
+6. Re-enable TextMapper rendering. Uninstall or disable the `obsidian-text-mapper`
+   community plugin and re-run compilation. Confirm that diagrams still render
+   (bundled fallback parser is used) and a notice is shown that the fallback is
+   active.
+7. Re-run compilation and confirm unchanged source vault files.
+8. Change output path and confirm assets move beside the new output.
 
 ## 7. Vault mutation guard
 
@@ -165,19 +237,31 @@ For every integration and manual test:
 - Assert no new file exists under the source vault except configured output and
   assets paths.
 
-## 8. CI command examples
+## 8. CI commands
+
+Run from `plugin/`:
 
 ```bash
-npm run typecheck
-npm run build
-npm run lint
-npm run test:unit
-npm run test:integration
+npm run typecheck          # tsc -noEmit -skipLibCheck
+npm run lint               # eslint . (plugin sources and build scripts)
+npm run test:unit          # tests/unit + tests/fuzz
+npm run test:integration   # tests/integration + tests/sanity
+npm test                   # both test scripts
+npm run build              # typecheck → lint → test → bundle → deploy → release
 ```
 
-Release is blocked if any command exits non-zero or any manual smoke test fails.
+`npm run build` stops at the first failing step, so a type error, a lint error
+or a failing test leaves `main.js`, the deployed copy in the example vault and
+`releases/` unchanged (proven 2026-10-27 with a deliberately failing test,
+T-7.1-B). `deploy` copies `main.js` and `styles.css` into
+`Example Vault/.obsidian/plugins/obsidian-vault-compiler/`;
+`plugin/manifest.json` is a symlink to the manifest in that folder, so the
+version Obsidian shows is always the one just built (SCAR-012).
 
-## 10. Sanity checks
+Release is blocked if any command exits non-zero or any manual smoke test fails.
+Record the test count in the release notes (SCAR-006).
+
+## 9. Sanity checks
 
 After full compilation of a fixture or real vault, run these coarse-grained
 checks as fast release gates:

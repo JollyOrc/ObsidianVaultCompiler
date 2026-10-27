@@ -162,6 +162,25 @@ story IDs where possible.
   placeholder fallback.
 - **Tests:** US-4.1, US-8.2, performance gate.
 
+## T-4.2-GAP — Renderer does not follow US-4.2 to US-4.4 (open)
+- **Source:** US-4.2, US-4.3, US-4.4, ADR-010, ADR-011; found 2026-10-27 while
+  correcting `docs/technical/dependencies.md` §4 ("Current state").
+- **Measured at v0.10.0:**
+  - `plugin/src/textmapper.ts` renders with the npm package `text-mapper`
+    0.1.10, not the installed Text Mapper plugin (US-4.2) nor a bundled copy of
+    its parser (US-4.3).
+  - The installed plugin is looked up under `plugins/obsidian-text-mapper`;
+    its real folder is `plugins/text-mapper`.
+  - Rendering uses `fs`, `os` and `path` through `window.require` and writes
+    temp files (US-4.4, ADR-011); it throws on mobile while the manifest says
+    `isDesktopOnly: false`; the temp resource folder is never removed.
+  - The npm package is AGPL-3.0-or-later (with CC-BY-SA-4.0 and CC0-1.0 parts)
+    and is bundled into `main.js` of an `Unlicense` plugin.
+- **Needs before code:** a licence decision, and a decision whether US-4.2 to
+  US-4.4 stand as written or are amended to the npm-package design. Then tests
+  per AC (the current unit tests cover only the pure helpers).
+- **Status:** Open; not scheduled.
+
 ## T-5.1 — Obsidian control command removal
 - **Source:** US-5.1
 - **Description:** Remove plugin control command fences and expand
@@ -188,6 +207,35 @@ story IDs where possible.
   and release scripts.
 - **Deliverables:** build configuration and release documentation.
 - **Tests:** quality gates in `docs/technical/tests.md`.
+
+### T-7.1-B — Gate the build on typecheck, lint and tests (v0.10.1)
+- **Source:** US-7.1, `docs/technical/tests.md` §1 and §8, SCAR-006.
+- **Found 2026-10-27:** `npm run build` ran typecheck, bundle, deploy and release
+  but no lint and no tests, although SCAR-006 recorded that it ran the tests.
+  `npm run lint` failed with 11 errors, all `no-undef` for Node globals in
+  `release.mjs` (the config gave Node globals to `*.ts` only). The scripts
+  `typecheck`, `test:unit` and `test:integration` named in `CLAUDE.md` and
+  `tests.md` did not exist, and `npm run version` called a missing
+  `version-bump.mjs`.
+- **Changes:**
+  - `eslint.config.mjs`: Node globals for `*.mjs`.
+  - `package.json`: `typecheck`; `test:unit` (`tests/unit`, `tests/fuzz`);
+    `test:integration` (`tests/integration`, `tests/sanity`); `test` runs both;
+    `build` = typecheck → lint → test → bundle → deploy → release, stopping at
+    the first failure.
+  - `version-bump.mjs`: sets `manifest.json` and `versions.json` from the
+    `package.json` version.
+  - `deploy` also copies `styles.css` (`plugin/manifest.json` is a symlink to
+    the deployed manifest, so it is never copied).
+  - `tests.md` §8 describes the real scripts.
+- **Acceptance criteria:**
+  - `npm run lint` exits 0.
+  - `npm run test:unit` + `npm run test:integration` run the same tests as
+    `npm test` (360 at v0.10.1), each file once.
+  - A failing test, lint error or type error stops `npm run build` before
+    `main.js` is bundled, deployed or released (checked by mutation: one test
+    made to fail, build exits non-zero and `main.js` is unchanged).
+- **Status:** Done 2026-10-27.
 
 ## T-7.2 — Context-menu compilation
 - **Source:** US-7.2
@@ -454,9 +502,15 @@ These seven tickets address the remaining gaps found after TT-1.1 through TT-1.9
 
 ---
 
-## TT-7.1-A — Prefix parser (`parsePrefixDepth`)
+> **Renumbered 2026-10-27.** The heading tickets below were filed as TT-7.1-*,
+> T-7.2-* and T-7.3-* against US-7.1/7.2/7.3. They now belong to US-6.3, US-6.4
+> and US-6.5 in `docs/user-stories/userstories.md`, which is authoritative. Where
+> a ticket disagrees with the story, the story wins; in particular, anchor embeds
+> **are** pass-throughs (US-6.5 AC-6, changed in v0.10.0), unlike T-6.5-A/B/C below.
 
-- **Source:** US-7.1
+## TT-6.3-A — Prefix parser (`parsePrefixDepth`)
+
+- **Source:** US-6.3
 - **Branch:** feature/heading-normalisation
 - **Description:** Implement a pure function `parsePrefixDepth(filename: string): number | null` that extracts the numeric prefix from a filename and returns the number of segments (depth), or `null` if no valid prefix is present.
   - Strip leading zeros from each segment before counting: `01.03.02 Title.md` → depth 3.
@@ -472,9 +526,9 @@ These seven tickets address the remaining gaps found after TT-1.1 through TT-1.9
 
 ---
 
-## TT-7.1-B — Heading offset algorithm (`normaliseHeadings`)
+## TT-6.3-B — Heading offset algorithm (`normaliseHeadings`)
 
-- **Source:** US-7.1
+- **Source:** US-6.3
 - **Branch:** feature/heading-normalisation
 - **Description:** Implement `normaliseHeadings(content: string, targetDepth: number, parentDepth: number): { content: string; clamped: boolean }` that:
   1. Finds the first heading in `content` and removes it (option b — replaced by the caller with a filename-derived heading at `targetDepth`).
@@ -482,13 +536,13 @@ These seven tickets address the remaining gaps found after TT-1.1 through TT-1.9
   3. Clamps any resulting heading level to [1, 6]; sets `clamped = true` if any clamping occurred.
   4. Inversion clamping: if `targetDepth < parentDepth + 1`, use `parentDepth + 1` instead and set `clamped = true`.
   5. If `content` contains no headings, returns it unchanged with `clamped = false`.
-- **Acceptance criteria:** covered by TT-7.1-A/B unit tests and the integration test suite.
+- **Acceptance criteria:** covered by TT-6.3-A/B unit tests and the integration test suite.
 
 ---
 
-## TT-7.1-C — Compiler integration (toggle + option)
+## TT-6.3-C — Compiler integration (toggle + option)
 
-- **Source:** US-7.1
+- **Source:** US-6.3
 - **Branch:** feature/heading-normalisation
 - **Description:** Wire the normalisation into `InMemoryVaultCompiler`:
   - Add `normaliseHeadings?: boolean` to `CompilerOptions`. Default `false`.
@@ -504,18 +558,456 @@ These seven tickets address the remaining gaps found after TT-1.1 through TT-1.9
 
 ---
 
-## TT-7.1-D — Section embed normalisation
+## TT-6.3-D — Section embed normalisation
 
-- **Source:** US-7.1
+- **Source:** US-6.3
 - **Branch:** feature/heading-normalisation
 - **Description:** When `normaliseHeadings` is on and a heading-anchored embed (`![[file.md#Heading]]`) is processed, the extracted section's headings must be shifted so the shallowest maps to `embeddingFileDepth + 1`. The target file's own prefix is not consulted for section embeds.
 - **Acceptance criteria:** the two section-embed normalisation integration tests pass.
 
 ---
 
-## TT-7.1-E — Settings UI toggle
+## TT-6.3-E — Settings UI toggle
 
-- **Source:** US-7.1
+- **Source:** US-6.3
 - **Branch:** feature/heading-normalisation
 - **Description:** Add a "Normalise headings" toggle to the Obsidian plugin settings panel (`plugin/src/main.ts`). The setting is stored in `VaultCompilerSettings` as `normaliseHeadings: boolean` (default `false`) and passed to `InMemoryVaultCompiler` as `options.normaliseHeadings`.
 - **Acceptance criteria:** toggle appears in plugin settings; toggling it persists across Obsidian restarts; compiling with it on/off produces the expected output.
+
+---
+
+## US-6.4 — Preamble heading injection
+
+These tickets implement US-6.4: when `normaliseHeadings` is on and an embedded file
+does not start with a heading, a filename-derived title is injected before its content.
+They must be implemented in order; each ticket's AC references the test suite added in
+the test-writing pass.
+
+### T-6.4-A — Extend `applyHeadingNormalisation` to handle preamble files
+
+- **Source:** US-6.4 | AC-1, AC-4, AC-5, AC-6, AC-7
+- **Branch:** `feature/preamble-heading-injection`
+- **File:** `plugin/src/compiler.ts` — `applyHeadingNormalisation`
+- **Depends on:** T-6.4-B (needs `lastOriginalHeadingLevel` parameter available before this can fully work for no-prefix files; prefix-only cases can be implemented first)
+
+**Description:**
+
+Extend `applyHeadingNormalisation` to accept a new parameter `titleDepth: number`
+representing the level at which the injected title should appear.  The caller
+(T-6.4-D) is responsible for computing `titleDepth`; this method is responsible
+only for injecting the title and shifting internal headings consistently.
+
+New signature:
+
+```typescript
+/**
+ * US-6.4 | AC-1, AC-4, AC-5, AC-6, AC-7.
+ *
+ * Normalises the headings in `content` for the given `targetDepth` (existing
+ * US-6.3 behaviour for files that start with a heading) and, when the file
+ * starts with non-heading content (preamble), injects a filename-derived title
+ * at `titleDepth` before the preamble (US-6.4 extension).
+ *
+ * Internal headings always shift uniformly so the first internal heading maps
+ * to titleDepth + 1.  Headings that exceed h6 after shifting are clamped to h6
+ * and `clamped` is set true.
+ */
+private applyHeadingNormalisation(
+  content: string,
+  targetDepth: number,
+  filePath: string,
+  titleDepth: number,   // ← new: injected title level for preamble files
+): { content: string; clamped: boolean }
+```
+
+**Algorithm change (preamble branch):**
+
+When `content`'s first non-empty line is NOT a heading (`startsWithHeading` returns
+false, or there are no headings at all):
+
+1. Derive the title text from `filePath` using the existing `titleFromFilename` helper.
+2. Clamp `titleDepth` to [1, 6]; set `clamped = true` if `titleDepth > 6`.
+3. Prepend `'#'.repeat(clampedTitleDepth) + ' ' + title + '\n'` to `content`.
+4. Shift all internal headings uniformly so the first internal heading maps to
+   `clampedTitleDepth + 1`:
+   - If there are no internal headings, the content is appended after the title unchanged.
+   - Otherwise: `shift = (clampedTitleDepth + 1) - firstInternalHeadingLevel`.
+     Apply `shift` to every internal heading; clamp results to [1, 6].
+
+The existing heading-first branch (US-6.3 behaviour) is unchanged.
+
+**Acceptance criteria:**
+- AC-1: prefix preamble file gets title at prefix depth (verified by T-6.4-D passing
+  the prefix depth as `titleDepth`).
+- AC-4: internal headings shift so first → `titleDepth + 1`.
+- AC-5: preamble text is preserved between the injected title and the first internal heading.
+- AC-6: headingless file (no internal headings at all) gets a title; its text follows verbatim.
+- AC-7: headings exceeding h6 are clamped; a `WarningDetail` is emitted by the caller.
+
+---
+
+### T-6.4-B — Add `lastOriginalHeadingLevel` context to `processMarkdown`
+
+- **Source:** US-6.4 | AC-2, AC-3, AC-10
+- **Branch:** `feature/preamble-heading-injection`
+- **File:** `plugin/src/compiler.ts` — `processMarkdown`, `processWikiEmbeds`,
+  `processMarkdownEmbeds`
+- **Depends on:** nothing (pure parameter threading)
+
+**Description:**
+
+No-prefix preamble files need to know the output level of the last heading that
+appeared *literally* in the embedding file above the embed point, so their title can
+be placed at `lastOriginalHeadingLevel + 1`.  This requires threading a new parameter
+through the call chain and updating it as the embedding file's own headings are
+encountered, before each embed expansion.
+
+**Changes required:**
+
+1. Add `lastOriginalHeadingLevel = 0` to `processMarkdown`'s parameter list.
+   `0` is the sentinel meaning "no prior heading" (yields title at h1 = 0 + 1).
+
+2. Refactor the embed-expansion loop inside `processMarkdown` from a single
+   regex-replace pass to a **sequential scan**:
+
+   - Split the (already heading-normalised) content on embed markers.
+   - For each segment *between* embed markers, scan for the last heading in that
+     segment (these are original headings already shifted to their output level).
+   - Update a running `currentLastHeading: number` tracker.
+   - When an embed marker is reached, call `processMarkdown(embeddedPath, true,
+     effectiveDepth, currentLastHeading)` so the embedded file knows what heading
+     level last appeared.
+
+   Note: `currentLastHeading` must only be updated by headings from the *current
+   file's own content*, not from headings returned by recursive `processMarkdown`
+   calls (those are "imported" headings and must not update the tracker — AC-10).
+
+3. The root call in `compile()` passes `lastOriginalHeadingLevel = 0`.
+
+**Acceptance criteria:**
+- AC-2: no-prefix preamble gets title at (last original heading, output level) + 1.
+- AC-3: when no heading precedes the embed in the parent file, title defaults to h1.
+- AC-10: headings imported by a prior embed do not update `currentLastHeading` and
+  do not affect the title level of subsequent no-prefix preamble embeds.
+
+---
+
+### T-6.4-C — Compute `titleDepth` in `processMarkdown` and wire to T-6.4-A
+
+- **Source:** US-6.4 | AC-1, AC-2, AC-3, AC-8, AC-9
+- **Branch:** `feature/preamble-heading-injection`
+- **File:** `plugin/src/compiler.ts` — `processMarkdown` (heading normalisation block)
+- **Depends on:** T-6.4-A (extended `applyHeadingNormalisation`), T-6.4-B
+  (`lastOriginalHeadingLevel` parameter available)
+
+**Description:**
+
+In the heading normalisation block of `processMarkdown` (currently guarded by
+`this.options.normaliseHeadings === true && autoHeading`), add the preamble
+detection and `titleDepth` calculation before calling `applyHeadingNormalisation`.
+
+**Algorithm:**
+
+```typescript
+// US-6.4 | AC-1, AC-2, AC-3: compute titleDepth for preamble files.
+const isPreamble = !startsWithHeading(content);
+
+let titleDepth: number;
+if (isPreamble) {
+  if (prefixDepth !== null) {
+    // AC-1: prefix file — title at prefix depth (same as targetDepth after floor-clamp).
+    titleDepth = effectiveDepth;
+  } else {
+    // AC-2 / AC-3: no-prefix file — one below last original heading, or h1.
+    titleDepth = lastOriginalHeadingLevel + 1;
+  }
+} else {
+  // US-6.3 path: file starts with a heading; title is handled inside
+  // applyHeadingNormalisation as before.
+  titleDepth = effectiveDepth;
+}
+
+const { content: normContent, clamped } = this.applyHeadingNormalisation(
+  content, targetDepth, path, titleDepth,
+);
+```
+
+Emit a `WarningDetail` when `clamped` is true (unchanged from US-6.3).
+
+After injection, `effectiveDepth` for the purposes of child embed calls is:
+- For preamble files: `titleDepth` (the injected title is the section anchor for children).
+- For heading-first files: unchanged (`effectiveDepth = targetDepth` as today).
+
+**Acceptance criteria:**
+- AC-1: prefix preamble title appears at prefix depth.
+- AC-2: no-prefix preamble title appears at last output heading + 1.
+- AC-3: no-prefix preamble with no prior heading gets title at h1.
+- AC-8: when `normaliseHeadings` is false, `isPreamble` detection is never reached;
+  no title is injected.
+- AC-9: child embeds inside a preamble file receive `titleDepth` as their
+  `parentDepth`, so their normalisation is anchored correctly.
+
+---
+
+### T-6.4-D — Update `effectiveDepth` for child embeds of preamble files
+
+- **Source:** US-6.4 | AC-9
+- **Branch:** `feature/preamble-heading-injection`
+- **File:** `plugin/src/compiler.ts` — `processMarkdown` (post-normalisation block)
+- **Depends on:** T-6.4-C
+
+**Description:**
+
+After `applyHeadingNormalisation` returns for a preamble file, `effectiveDepth` must
+be updated to `titleDepth` before being passed to `processWikiEmbeds` and
+`processMarkdownEmbeds`.  This ensures that child files embedded within a preamble
+file treat the injected title as their parent heading context.
+
+```typescript
+// US-6.4 | AC-9: for preamble files the effective parent depth for children
+// is the injected title's depth, not the prefix-derived targetDepth.
+if (isPreamble) {
+  effectiveDepth = titleDepth;
+}
+
+content = this.processWikiEmbeds(content, path, effectiveDepth);
+content = this.processMarkdownEmbeds(content, path, effectiveDepth);
+```
+
+**Acceptance criteria:**
+- AC-9 (canonical example): `2.2.2 Third-Level.md` title h3 → internal `# Heading`
+  → h4; `Detailbit.md` title h5 (last output heading h4 + 1) → internal
+  `# Heading inside Detail` → h6.
+
+---
+
+### T-6.4-E — Update heading-normalisation tests for US-6.4 behaviour
+
+- **Source:** US-6.4 | AC-6 (headingless), AC-5 (preamble with heading)
+- **Branch:** `feature/preamble-heading-injection`
+- **File:** `tests/integration/heading-normalisation.test.ts`
+- **Status:** ✅ Already done during the test-writing pass (2026-10-16).
+  Tests 5 and 6 in the `heading normalisation: heading replacement` suite have
+  been renamed and updated.  No further changes needed.
+
+**Summary of changes made:**
+- Test 5 ("file with no headings includes text as-is, no heading injected") →
+  renamed "headingless prefix file gets title injected at prefix depth (updated by
+  US-6.4)" and now asserts `### Magic` is injected.
+- Test 6 ("text before the first heading is preserved and not affected by
+  normalisation") → renamed "preamble prefix file: title injected at prefix depth,
+  text preserved, internal heading below title (updated by US-6.4)" and now asserts
+  the title at h2, preamble text preserved, internal heading at h3, and ordering.
+
+---
+
+### T-6.4-F — Run full test suite and verify 338 tests pass
+
+- **Source:** US-6.4 | All ACs
+- **Branch:** `feature/preamble-heading-injection`
+- **Depends on:** T-6.4-A, T-6.4-B, T-6.4-C, T-6.4-D, T-6.4-E
+
+**Description:**
+
+After implementing T-6.4-A through T-6.4-D, run the full test suite and confirm:
+
+```bash
+cd plugin && npm test
+# tests 338
+# pass 338
+# fail 0
+```
+
+If any test outside the new 24 fails, investigate regressions before proceeding.
+If any of the 24 new US-6.4 tests still fail, the corresponding ticket's AC was not
+met.
+
+Once green:
+1. Bump the version by `0.1` (new feature): update `manifest.json`, `package.json`,
+   `versions.json`.
+2. Build and lint: `npm run build && npm run lint`.
+3. Deploy to the example vault (`Example Vault`).
+4. Write `claude/v0.8.0-release.md` in the project.
+
+---
+
+## US-6.5 — Pass-through embed
+
+---
+
+### T-6.5-A — Add `isEffectivelyHeadingFirst` helper
+
+- **Source:** US-6.5 | recursive definition
+- **Branch:** `feature/pass-through-embed`
+- **File:** `plugin/src/compiler.ts` — new private method, before `parsePrefixDepth`
+- **Depends on:** T-6.4-F (US-6.4 complete)
+
+**Description:**
+
+Add a new private helper that answers whether a file, when expanded, produces a
+heading at its own top level — either because it directly starts with a heading,
+or because it is itself a pass-through wrapper to something that does (recursive).
+
+```typescript
+private isEffectivelyHeadingFirst(path: string, visited: Set<string>): boolean {
+  if (visited.has(path)) return false;
+  if (!this.files.has(path)) return false;
+  const content = this.files.get(path)!;
+  if (startsWithHeading(content)) return true;
+  // Check for single-embed pass-through (strip whitespace, match one non-anchor embed)
+  const stripped = content.replace(/\s/g, '');
+  const wikiMatch = stripped.match(/^!\[\[([^\]|#]+)(?:\|[^\]]*)?\]\]$/);
+  let rawLink: string | null = wikiMatch ? wikiMatch[1] : null;
+  if (!rawLink) {
+    const mdMatch = stripped.match(/^!\[[^\]]*\]\(([^)#]+\.md)\)$/);
+    rawLink = mdMatch ? mdMatch[1] : null;
+  }
+  if (!rawLink) return false;
+  const resolved = this.resolve(rawLink.trim(), path);
+  if (resolved.missing || !this.isMarkdownPath(resolved.path)) return false;
+  visited.add(path);
+  return this.isEffectivelyHeadingFirst(resolved.path, visited);
+}
+```
+
+The `visited` set prevents infinite loops through circular chains. The caller
+passes a `new Set([currentFile])` so the file currently being processed is also
+in the guard.
+
+**Acceptance criteria:**
+- Returns `true` for a heading-first file.
+- Returns `true` for a file that is a single-embed pass-through to a heading-first file.
+- Returns `true` for a chain A → B → C where all links are pass-throughs and C starts with a heading.
+- Returns `false` for a preamble-starting file, a headingless file, a file with ≥ 2 embeds, or an anchor embed.
+- Returns `false` (not infinite-loops) for a circular chain.
+
+---
+
+### T-6.5-B — Add `tryPassThrough` helper
+
+- **Source:** US-6.5 | trigger condition and expansion rule
+- **Branch:** `feature/pass-through-embed`
+- **File:** `plugin/src/compiler.ts` — new private method, before `parsePrefixDepth`
+- **Depends on:** T-6.5-A
+
+**Description:**
+
+Add a helper that checks whether the current file's content qualifies as a
+pass-through and, if so, produces the expanded result directly.
+
+```typescript
+private tryPassThrough(
+  content: string,
+  currentFile: string,
+  targetDepth: number,
+  lastOriginalHeadingLevel: number,
+): string | null {
+  const stripped = content.replace(/\s/g, '');
+  const wikiMatch = stripped.match(/^!\[\[([^\]|#]+)(?:\|[^\]]*)?\]\]$/);
+  let rawLink: string | null = wikiMatch ? wikiMatch[1] : null;
+  if (!rawLink) {
+    const mdMatch = stripped.match(/^!\[[^\]]*\]\(([^)#]+\.md)\)$/);
+    rawLink = mdMatch ? mdMatch[1] : null;
+  }
+  if (!rawLink) return null;
+  const resolved = this.resolve(rawLink.trim(), currentFile);
+  if (resolved.missing || !this.isMarkdownPath(resolved.path)) return null;
+  if (!this.isEffectivelyHeadingFirst(resolved.path, new Set([currentFile]))) return null;
+  // Expand target at this file's assigned depth.
+  // parentDepth = targetDepth - 1 so that target's own heading computation
+  // places the first heading at targetDepth.
+  return this.processMarkdown(
+    resolved.path,
+    true,
+    Math.max(0, targetDepth - 1),
+    lastOriginalHeadingLevel,
+  );
+}
+```
+
+**Acceptance criteria:**
+- Returns `null` when content has any non-whitespace besides one embed, has multiple embeds, has an anchor embed, or the target is not effectively heading-first.
+- Returns the target's processed content (with headings at `targetDepth`) when the pass-through condition is met.
+
+---
+
+### T-6.5-C — Wire pass-through check into `processMarkdown`
+
+- **Source:** US-6.5 | AC-1 through AC-9
+- **Branch:** `feature/pass-through-embed`
+- **File:** `plugin/src/compiler.ts` — `processMarkdown`, inside the `normaliseHeadings` block
+- **Depends on:** T-6.5-A, T-6.5-B
+
+**Description:**
+
+After computing `targetDepth` / `effectiveDepth` (including any floor clamping)
+but before the `isPreamble` check and `applyHeadingNormalisation`, insert the
+pass-through detection:
+
+```typescript
+effectiveDepth = targetDepth;
+
+// US-6.5: detect pass-through wrapper — single-embed file whose target
+// is effectively heading-first. Skip preamble injection for this file
+// and expand the target directly at this file's assigned depth.
+const passThroughResult = this.tryPassThrough(content, path, targetDepth, lastOriginalHeadingLevel);
+if (passThroughResult !== null) {
+  this.processedStack.pop();
+  return passThroughResult;
+}
+
+// US-6.4: rest of preamble injection...
+const isPreamble = !startsWithHeading(content);
+```
+
+The `this.processedStack.pop()` before the early return mirrors the existing
+pattern for other early exits (e.g. the binary-file guard) to keep the stack
+consistent.
+
+**Acceptance criteria:**
+- AC-1: whitespace-only + single embed + heading-first target → no title for A, B's heading at A's depth.
+- AC-2: own content + embed → A gets preamble title (unchanged US-6.4 behaviour).
+- AC-3: multiple embeds → A gets preamble title (unchanged).
+- AC-4/5: preamble-starting or headingless target → A gets preamble title (unchanged).
+- AC-6: anchor embed → A gets preamble title (unchanged).
+- AC-7: prefix depth preserved — B's heading at A's prefix depth.
+- AC-8: recursive chain A → B → C collapses correctly.
+- AC-9: pass-through result does not update `lastOriginalHeadingLevel` in the embedding file.
+- AC-10: no pass-through when `normaliseHeadings` is false.
+
+---
+
+### T-6.5-D — Write US-6.5 tests (TDD)
+
+- **Source:** US-6.5 | all ACs
+- **Branch:** `feature/pass-through-embed`
+- **File:** `tests/integration/pass-through-embed.test.ts`
+- **Status:** ✅ Written 2026-10-16 (19 tests across 10 describe blocks).
+
+**Summary:** One describe block per AC (AC-1 through AC-10). Tests for AC-1, AC-7,
+and AC-8 (positive cases) were failing before implementation; all 19 pass after.
+
+---
+
+### T-6.5-E — Run full test suite and verify 357 tests pass
+
+- **Source:** US-6.5 | All ACs
+- **Branch:** `feature/pass-through-embed`
+- **Depends on:** T-6.5-A, T-6.5-B, T-6.5-C, T-6.5-D
+- **Status:** ✅ Complete 2026-10-16 (357/357, 0 failures).
+
+**Description:**
+
+After implementing T-6.5-A through T-6.5-C, run the full test suite and confirm:
+
+```bash
+cd plugin && node --loader ../txt-loader.mjs --experimental-strip-types --test '../tests/**/*.test.ts'
+# tests 357
+# pass 357
+# fail 0
+```
+
+Once green:
+1. Build and lint: `npm run build && npm run lint`.
+2. Deploy to the example vault (`Example Vault`).
+3. Write `claude/v0.9.0-release.md` in the project.

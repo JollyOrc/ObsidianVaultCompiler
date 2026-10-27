@@ -179,16 +179,22 @@ gracefully if absent.
 
 ### Releasing
 
-1. Bump `version` in `manifest.json` and `package.json`.
-2. Add the matching entry to `versions.json`.
-3. Run:
-   ```bash
-   npm run build
-   npm run lint
-   ```
+1. In `plugin/`, run `npm version <x.y.z> --no-git-tag-version`; this updates
+   `package.json`, `manifest.json` and `versions.json` together.
+2. Write the release notes file `releases/v<version>.md`. It includes:
+   - The version number and release date.
+   - A summary of new features, changed behaviour, and bug fixes introduced
+     since the previous release.
+   - Any breaking changes or migration steps the user must take.
+   - The list of tickets and user stories addressed by this release.
+   - The test count from the build.
+3. Run `npm run build` (typecheck, lint and tests gate the bundle, deploy and
+   release packaging; see `docs/technical/tests.md` §8).
 4. Create a GitHub release using the exact version number as the tag.
 5. Attach `manifest.json`, `main.js` and `styles.css` to the release.
-6. Submit or update the Obsidian community plugin list PR when appropriate.
+6. Copy the release notes from `releases/v<version>.md` into the GitHub release
+   description.
+7. Submit or update the Obsidian community plugin list PR when appropriate.
 
 ## Testing expectations
 

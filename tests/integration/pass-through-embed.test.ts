@@ -1,5 +1,5 @@
 /**
- * Tests for pass-through embed (US-7.3).
+ * Tests for pass-through embed (US-6.5).
  *
  * When normaliseHeadings is on, a file A whose content (after stripping all
  * whitespace) is exactly one embed — whole-file or anchor — is treated as a
@@ -45,7 +45,7 @@ function compile(
 describe('pass-through embed: AC-1 whitespace-only wrapper is a pass-through', () => {
   it('bare embed marker triggers pass-through', () => {
     /**
-     * US-7.3 | AC-1: A.md contains only the embed marker — no other content.
+     * US-6.5 | AC-1: A.md contains only the embed marker — no other content.
      * B.md starts with a heading, so A is a pass-through.
      * Expected: B's heading at h1 (A's assigned depth), no "# A" title.
      */
@@ -61,7 +61,7 @@ describe('pass-through embed: AC-1 whitespace-only wrapper is a pass-through', (
 
   it('embed marker surrounded by blank lines triggers pass-through', () => {
     /**
-     * US-7.3 | AC-1: Whitespace-only surrounding content counts as no content.
+     * US-6.5 | AC-1: Whitespace-only surrounding content counts as no content.
      */
     const files = {
       'index.md': '![[A.md]]',
@@ -75,7 +75,7 @@ describe('pass-through embed: AC-1 whitespace-only wrapper is a pass-through', (
 
   it('embed marker with mixed tabs and spaces triggers pass-through', () => {
     /**
-     * US-7.3 | AC-1: Tabs, spaces, and newlines are all ignored.
+     * US-6.5 | AC-1: Tabs, spaces, and newlines are all ignored.
      */
     const files = {
       'index.md': '![[A.md]]',
@@ -89,7 +89,7 @@ describe('pass-through embed: AC-1 whitespace-only wrapper is a pass-through', (
 
   it('markdown-link embed syntax also triggers pass-through', () => {
     /**
-     * US-7.3 | AC-1: Both ![[B.md]] and ![alt](B.md) are valid embed markers.
+     * US-6.5 | AC-1: Both ![[B.md]] and ![alt](B.md) are valid embed markers.
      */
     const files = {
       'index.md': '![[A.md]]',
@@ -109,7 +109,7 @@ describe('pass-through embed: AC-1 whitespace-only wrapper is a pass-through', (
 describe('pass-through embed: AC-2 own content disqualifies pass-through', () => {
   it('file with text before embed gets preamble title, not pass-through', () => {
     /**
-     * US-7.3 | AC-2: "Some intro text." disqualifies pass-through.
+     * US-6.5 | AC-2: "Some intro text." disqualifies pass-through.
      * A is treated as a preamble file and gets a title; B normalises below.
      */
     const files = {
@@ -124,7 +124,7 @@ describe('pass-through embed: AC-2 own content disqualifies pass-through', () =>
 
   it('file with text after embed gets preamble title, not pass-through', () => {
     /**
-     * US-7.3 | AC-2: Trailing text disqualifies pass-through.
+     * US-6.5 | AC-2: Trailing text disqualifies pass-through.
      */
     const files = {
       'index.md': '![[A.md]]',
@@ -143,7 +143,7 @@ describe('pass-through embed: AC-2 own content disqualifies pass-through', () =>
 describe('pass-through embed: AC-3 multiple embeds disqualify pass-through', () => {
   it('file with two embeds gets preamble title and both targets normalised below', () => {
     /**
-     * US-7.3 | AC-3: Two embed markers → not a pass-through.
+     * US-6.5 | AC-3: Two embed markers → not a pass-through.
      * A gets a preamble title; B and C are normalised at A's child depth.
      */
     const files = {
@@ -166,7 +166,7 @@ describe('pass-through embed: AC-3 multiple embeds disqualify pass-through', () 
 describe('pass-through embed: AC-4 preamble-starting target disqualifies pass-through', () => {
   it('single-embed file whose target is a preamble file gets its own title', () => {
     /**
-     * US-7.3 | AC-4: B does not start with a heading (starts with text) →
+     * US-6.5 | AC-4: B does not start with a heading (starts with text) →
      * A is not a pass-through.
      */
     const files = {
@@ -188,7 +188,7 @@ describe('pass-through embed: AC-4 preamble-starting target disqualifies pass-th
 describe('pass-through embed: AC-5 headingless target disqualifies pass-through', () => {
   it('single-embed file whose target is headingless gets its own title', () => {
     /**
-     * US-7.3 | AC-5: B has no headings at all → A is not a pass-through.
+     * US-6.5 | AC-5: B has no headings at all → A is not a pass-through.
      */
     const files = {
       'index.md': '![[A.md]]',
@@ -209,7 +209,7 @@ describe('pass-through embed: AC-5 headingless target disqualifies pass-through'
 describe('pass-through embed: AC-6 anchor embed is a pass-through', () => {
   it('single wiki anchor embed suppresses A title and places section heading at targetDepth', () => {
     /**
-     * US-7.3 | AC-6: ![[B.md#Section]] — A contains exactly one anchor embed.
+     * US-6.5 | AC-6: ![[B.md#Section]] — A contains exactly one anchor embed.
      * The anchored section starts with its own heading by definition, so A
      * is a pass-through. No "# A" title is injected; the section heading
      * appears at A's targetDepth (h1 here).
@@ -227,7 +227,7 @@ describe('pass-through embed: AC-6 anchor embed is a pass-through', () => {
 
   it('AC-6b — markdown anchor embed syntax is also a pass-through', () => {
     /**
-     * US-7.3 | AC-6b: ![Section Title](B.md#Section) — markdown-style anchor embed.
+     * US-6.5 | AC-6b: ![Section Title](B.md#Section) — markdown-style anchor embed.
      * Same pass-through rules apply as for wiki-style.
      */
     const files = {
@@ -243,7 +243,7 @@ describe('pass-through embed: AC-6 anchor embed is a pass-through', () => {
 
   it('AC-6c — anchor embed with deep section heading normalises to targetDepth', () => {
     /**
-     * US-7.3 | AC-6c: The anchored section's original heading level in B
+     * US-6.5 | AC-6c: The anchored section's original heading level in B
      * (h3 here) is irrelevant — it is normalised to A's targetDepth (h1).
      */
     const files = {
@@ -259,7 +259,7 @@ describe('pass-through embed: AC-6 anchor embed is a pass-through', () => {
 
   it('anchor embed at non-root depth places section heading at that depth', () => {
     /**
-     * US-7.3 | AC-6: A.md is embedded at h2 depth (from parent's "## Chapter").
+     * US-6.5 | AC-6: A.md is embedded at h2 depth (from parent's "## Chapter").
      * The anchor section heading appears at h2, not h1.
      */
     const files = {
@@ -280,7 +280,7 @@ describe('pass-through embed: AC-6 anchor embed is a pass-through', () => {
 describe('pass-through embed: AC-7 prefix depth preserved through pass-through', () => {
   it('two-segment prefix pass-through places target heading at prefix depth h2', () => {
     /**
-     * US-7.3 | AC-7: "2.3 Overview.md" has prefix depth 2 (two segments).
+     * US-6.5 | AC-7: "2.3 Overview.md" has prefix depth 2 (two segments).
      * It is a pass-through wrapper to B (heading-first).
      * B's first heading must appear at h2, subsequent headings shifted accordingly.
      * No "## Overview" title is injected.
@@ -298,7 +298,7 @@ describe('pass-through embed: AC-7 prefix depth preserved through pass-through',
 
   it('three-segment prefix pass-through places target heading at h3', () => {
     /**
-     * US-7.3 | AC-7: "1.2.3 Deep.md" has prefix depth 3.
+     * US-6.5 | AC-7: "1.2.3 Deep.md" has prefix depth 3.
      * B's heading must appear at h3.
      */
     const files = {
@@ -314,7 +314,7 @@ describe('pass-through embed: AC-7 prefix depth preserved through pass-through',
 
   it('depth-1 prefix pass-through produces h1 for target heading', () => {
     /**
-     * US-7.3 | AC-7: "1 Wrapper.md" has prefix depth 1.
+     * US-6.5 | AC-7: "1 Wrapper.md" has prefix depth 1.
      * B's heading must appear at h1.
      */
     const files = {
@@ -335,7 +335,7 @@ describe('pass-through embed: AC-7 prefix depth preserved through pass-through',
 describe('pass-through embed: AC-8 recursive pass-through chain', () => {
   it('A → B → C chain: C heading appears at A\'s assigned depth, no titles for A or B', () => {
     /**
-     * US-7.3 | AC-8: A.md → B.md (whitespace + embed) → C.md (heading-first).
+     * US-6.5 | AC-8: A.md → B.md (whitespace + embed) → C.md (heading-first).
      * All three files chain. C's heading surfaces at A's depth (h1).
      */
     const files = {
@@ -353,7 +353,7 @@ describe('pass-through embed: AC-8 recursive pass-through chain', () => {
 
   it('A → B → C chain with prefix: A\'s prefix depth governs C\'s heading level', () => {
     /**
-     * US-7.3 | AC-8: "2.1 Chapter.md" (prefix depth 2) → B (pass-through) → C.
+     * US-6.5 | AC-8: "2.1 Chapter.md" (prefix depth 2) → B (pass-through) → C.
      * C's heading must appear at h2.
      */
     const files = {
@@ -370,7 +370,7 @@ describe('pass-through embed: AC-8 recursive pass-through chain', () => {
 
   it('chain stops when intermediate file has two embeds — A gets preamble title', () => {
     /**
-     * US-7.3 | AC-8: A has two embeds → chain stops at A (A is NOT a pass-through).
+     * US-6.5 | AC-8: A has two embeds → chain stops at A (A is NOT a pass-through).
      */
     const files = {
       'index.md': '![[A.md]]',
@@ -386,7 +386,7 @@ describe('pass-through embed: AC-8 recursive pass-through chain', () => {
 
   it('chain stops when intermediate file has non-heading target', () => {
     /**
-     * US-7.3 | AC-8: A → B (only embed of C), but C does not start with a heading.
+     * US-6.5 | AC-8: A → B (only embed of C), but C does not start with a heading.
      * A is not a pass-through.
      */
     const files = {
@@ -408,7 +408,7 @@ describe('pass-through embed: AC-8 recursive pass-through chain', () => {
 describe('pass-through embed: AC-9 pass-through result does not count as original heading', () => {
   it('heading from pass-through chain does not raise baseline for subsequent preamble title', () => {
     /**
-     * US-7.3 | AC-9: index.md has one original heading "# Own Heading" (h1).
+     * US-6.5 | AC-9: index.md has one original heading "# Own Heading" (h1).
      * A.md is a pass-through to B.md (# B Heading → output h1).
      * NoPrefixPreamble.md follows next in index.md.
      * lastOriginalHeadingLevel is still 1 (from "# Own Heading"), not updated by
@@ -433,7 +433,7 @@ describe('pass-through embed: AC-9 pass-through result does not count as origina
 describe('pass-through embed: AC-10 pass-through disabled when normaliseHeadings is off', () => {
   it('single-embed wrapper embeds verbatim without pass-through magic when toggle is off', () => {
     /**
-     * US-7.3 | AC-10: normaliseHeadings=false → no pass-through detection,
+     * US-6.5 | AC-10: normaliseHeadings=false → no pass-through detection,
      * no title injection. Embeds are expanded as-is.
      */
     const files = {
