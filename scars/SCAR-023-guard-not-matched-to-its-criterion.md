@@ -59,7 +59,11 @@ more blocks the next correct change.
   competing behaviours give different output.
 - Before tickets are written, search the tests for every new call a ticket
   adds (a write, a delete, a network request) and list each guard test that
-  forbids it. A guard that is wider than the acceptance criterion it names is
+  forbids it. Search for the calls a ticket removes as well: a guard can also
+  pin an exception that the change takes away. Example (2026-10-27, Vault
+  Compiler T-4.2-B): the ticket said "no guard affected" without a search;
+  three write-call guards allowed exactly the five temp-folder writes the
+  ticket removed, and failed on the first run. A guard that is wider than the acceptance criterion it names is
   narrowed to that criterion, with the reason, in the ticket.
 - A test that one side wins over another also asserts that the losing side
   was in effect (a mark it leaves elsewhere); otherwise "it wins" cannot be

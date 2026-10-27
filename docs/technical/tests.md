@@ -150,6 +150,27 @@ Integration tests (`tests/integration/textmapper-compiler.test.ts`):
 - A block whose source is only whitespace does not crash.
 - Each distinct block in one compilation produces a unique asset path.
 
+Rendering through the installed plugin (v0.14.0; `tests/unit/textmapper-plugin.test.ts`):
+- `prepareMapSvg` removes only the white background `rect` covering the
+  `viewBox`, keeps every other `rect`, fills, outlines and labels, and writes
+  the map font on the root (quotes escaped, merged into an existing `style`).
+- `resolveMapFont`: a setting is used as written; empty asks Obsidian's note
+  font; nothing readable gives `sans-serif`.
+- `renderMapSvg` passes the source unchanged with a `vault-compiler-<hash>`
+  docId; no `<svg>` or no plugin is a render failure with its own message.
+- Guards: no `require`, `fs`, temp folder or npm `text-mapper` in the renderer;
+  no desktop-only refusal in `main.ts`; `XMLSerializer` is used; the map font
+  setting is passed to the renderer.
+- Mutation check 2026-10-27: 7 mutants of these rules, all caught.
+- Fonts (v0.14.1): `parseFontList`, the `sans-serif` fallback, `embedFontFaces`
+  with a fake `fetch` (case-insensitive family match, `"??"` skipped, `data:`
+  kept, relative URLs resolved against the style sheet, unreadable faces
+  reported once), the `<style>` element, and map PNG names `<hash>_<key>.png`
+  built and parsed only in `textmapper.ts` (text check over `compiler.ts` and
+  `main.ts`). Mutation check: 7 more mutants, all caught.
+- Not testable here: the plugin inside Obsidian, reading Obsidian's font files
+  and the font of the PNG — manual check M14.
+
 ### Epic 5 — Obsidian control commands
 - `meta-bind-embed`, `leaflet`, `calendarium` and `compressed-json` fences are
   removed from output.
@@ -264,7 +285,8 @@ Required assertions:
 
 ## 6. Manual smoke tests in Obsidian
 
-1. Install the plugin in a test vault with `obsidian-text-mapper` enabled.
+1. Install the plugin in a test vault with the Text Mapper plugin (id
+   `text-mapper`) enabled.
 2. Choose `index2compile.md` and run compilation.
 3. Verify the master file opens without errors.
 4. Verify generated assets are visible to Obsidian.
@@ -272,10 +294,10 @@ Required assertions:
    Confirm that text-mapper fenced blocks are preserved verbatim with a warning
    comment (`<!-- Warning: TextMapper rendering disabled -->`), and that the
    renderer is not called.
-6. Re-enable TextMapper rendering. Uninstall or disable the `obsidian-text-mapper`
-   community plugin and re-run compilation. Confirm that diagrams still render
-   (bundled fallback parser is used) and a notice is shown that the fallback is
-   active.
+6. Re-enable TextMapper rendering. Disable the Text Mapper community plugin
+   and re-run compilation. Confirm one notice says the plugin is not installed
+   or enabled, and every map is a `TextMapper Render Failure` comment instead
+   of an image (US-4.2 AC-5; there is no fallback renderer since v0.14.0).
 7. Re-run compilation and confirm unchanged source vault files.
 8. Change output path and confirm assets move beside the new output.
 9. Output location (US-0.3 AC-OL, 2026-10-27): with `Browse`, pick a folder
@@ -345,3 +367,41 @@ checks as fast release gates:
 - **Vault mutation sanity:** source file hashes are unchanged.
 
 Detailed sanity scenarios are documented in `tests/sanity-checks.md`.
+
+### M14 — Maps drawn by the installed Text Mapper plugin (v0.14.0, retest v0.14.1)
+
+Results 2026-10-27 with v0.14.0: steps 1, 3 (except the font), 4 (after the
+old PNGs were deleted) and 6 passed; the empty field gave Times, and a font
+change did not reach existing PNGs. v0.14.1 fixes both.
+
+Retest 2026-10-27 with **0.14.1**: passed. Empty field → the map in the same
+sans-serif as in Obsidian, no notice (so Obsidian lets the compiler read
+Inter's font file); `Georgia, sans` → Georgia, with 10 new PNGs keyed
+`2e33eefc` in the same output folder; no errors.
+
+Example vault `Example Vault`, Text Mapper v1.1.0 enabled.
+
+1. Settings → Community plugins: Vault Compiler shows **0.14.0**. If not,
+   stop: the old build is loaded (reload Obsidian).
+2. Settings → Vault Compiler: "Map font" is empty. Output folder inside the
+   vault. Compile.
+3. Open `assets/textmapper/` next to the output and open the PNG of the
+   Elemental Magic map (the one with `Ice Armour`, `Fireball`). Compare it with
+   the same map in `Elemental Magic Spells.md` in reading view. Expected:
+   - transparent background (in Finder/Preview it shows the checkerboard or
+     the window colour, not cream or white);
+   - a black outline around every hex;
+   - coordinates written `0402`, not `04.02`;
+   - labels `Ice Armour`, not `Ice Armour|Ice Armour`;
+   - the green, pink and orange path outlines;
+   - the text in Inter, the font Obsidian draws the map in (same letter
+     shapes as the map in reading view). If instead a notice says
+     `map font "Inter" could not be embedded`, Obsidian did not let the
+     compiler read the font file (US-4.8 AC-4); report it.
+4. Set "Map font" to `Georgia, serif`, compile into the same output folder,
+   and confirm the labels are now in Georgia (old-style digits in `0402`) and
+   `assets/textmapper/` has new files ending `_2cb44a0b.png`. Clear the field
+   again.
+5. Look at two other maps (e.g. Body Magic, Combat Skill Branches) at full size.
+6. Is anything missing, odd or ugly that this list did not ask about? Report
+   it even if it seems unrelated.

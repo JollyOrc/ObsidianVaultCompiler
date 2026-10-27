@@ -26,9 +26,9 @@ folder, inside the vault or in an absolute folder outside it
   logged.
 - TextMapper render failures replace the original code block with a placeholder
   line plus a warning comment.
-- TextMapper diagram rendering assumes the `obsidian-text-mapper` community
-  plugin is installed and enabled in the same vault; its bundled parser and
-  resource files may be reused.
+- TextMapper maps are drawn by the Text Mapper community plugin (id
+  `text-mapper`) installed and enabled in the same vault; without it, maps
+  become placeholders (US-4.2, decided 2026-10-27).
 - TextMapper rendering is a core feature, but it can be disabled in plugin
   settings; when disabled or unavailable, original TextMapper blocks are
   preserved with a warning comment.
@@ -345,8 +345,8 @@ filenames
   document tree.
 - Each unique block (identified by content hash) is rendered once; identical
   blocks in different files reuse the same output image.
-- Rendered images are stored under `assets/textmapper/` using the content hash
-  as the filename.
+- Rendered images are stored under `assets/textmapper/`, named from the
+  content hash and the font key (US-4.8 AC-6).
 - The fenced block is replaced by a standard markdown image reference pointing
   to the rendered file.
 - If rendering is disabled in plugin settings, or if the block cannot be
@@ -355,42 +355,58 @@ filenames
 
 ### US-4.2 Use the installed text-mapper plugin as the rendering engine
 **As a** vault owner  
-**I want** the compiler to use the `text-mapper` community plugin that is
+**I want** the compiler to use the Text Mapper community plugin that is
 already installed in my vault as its rendering engine  
-**So that** compiled maps look identical to what I see while editing in
-Obsidian.
+**So that** compiled maps look like what I see while editing in Obsidian.
+
+*(Rewritten 2026-10-27: the compiler used the npm package `text-mapper`
+0.1.10, whose maps had a cream background, no hex outlines, a serif font and
+labels like `Ice Armour|Ice Armour`.)*
+
+Behaviour of the plugin (Text Mapper v1.1.0, plugin id `text-mapper`, MIT) read
+from its `main.js` and `src/` on 2026-10-27; **not yet measured in Obsidian**
+(M-check of v0.14.0):
+- `processMarkdown(source, el, ctx)` creates a render child whose constructor
+  draws one `<svg>` into a new `div.textmapper` inside `el`, at once; on a parse
+  error it adds an error element instead of an `<svg>`.
+- It always appends its built-in Gnomeyland and Apocalypse definitions to the
+  source. Gnomeyland's `default attributes fill="none" stroke="black"
+  stroke-width="3"` draws the black hex outlines.
+- The first child of the `<svg>` after its header is a background
+  `<rect … fill="white">` covering the whole `viewBox`.
+- A label `"A|B"` is split on `|`; the map shows `A`.
+- No `font-family` is set anywhere; in Obsidian the text inherits the note font.
 
 **Acceptance criteria**
-- The compiler detects whether the `text-mapper` plugin is installed and
-  enabled in the current vault by querying `app.plugins.plugins['text-mapper']`
-  at compile time.
-- When the plugin is available, the compiler delegates all parsing and SVG
-  generation to its `TextMapperParser` class rather than to any separate npm
-  package or subprocess.
-- The `TextMapper` class exported by the installed plugin is used directly;
-  the compiler does not duplicate the parser logic.
-- If the `text-mapper` plugin is not installed or is disabled, the compiler
-  falls back to its own bundled copy of the parser (see US-4.3) and logs a
-  notice to the user.
-- The compiler never modifies, patches, or monkey-patches the installed plugin.
+- **AC-1 Engine.** At compile time the compiler takes
+  `app.plugins.plugins['text-mapper']`, which is present only when the plugin is
+  installed and enabled.
+- **AC-2 Call.** For each map it creates a `div` that is never attached to the
+  document, calls `processMarkdown(source, div, ctx)` with
+  `ctx = { docId: 'vault-compiler-<content hash>', addChild() {} }`, awaits it,
+  and takes the first `<svg>` inside the `div`. No `<svg>` means a render
+  failure (US-4.1 placeholder plus warning).
+- **AC-3 Same drawing as in Obsidian.** Everything the plugin draws is kept:
+  hex fills, black outlines, path outlines, coordinates as `0402`, labels.
+  Example — the Elemental Magic map (`0403 elementalmagic "Ice Armour|Ice Armour "`)
+  shows hex `0403` with a black outline, the label `Ice Armour` (not
+  `Ice Armour|Ice Armour`) and the green, pink and orange path outlines.
+- **AC-4 Two changes on purpose.** Before drawing the PNG:
+  - the plugin's background `<rect>` (the first `rect` child of the `<svg>`
+    whose `fill` is `white` and whose `x`, `y`, `width`, `height` equal the
+    `viewBox`) is removed, so the PNG background is transparent; no other
+    `rect` is touched;
+  - the root `<svg>` gets `style="font-family: <map font>"` (US-4.8).
+- **AC-5 Plugin missing or disabled.** No map is drawn: each block becomes the
+  US-4.1 placeholder with the warning
+  `TextMapper plugin is not installed or enabled`, and one notice per compile
+  says so. There is no fallback renderer (decided 2026-10-27; US-4.3 withdrawn).
+- **AC-6** The compiler never modifies, patches or copies the plugin.
 
-### US-4.3 Bundle a fallback copy of the TextMapper parser
-**As a** vault owner  
-**I want** the compiler to still render text-mapper blocks even when the
-`text-mapper` community plugin is not installed  
-**So that** I can use the compiler without being forced to install a second
-plugin.
-
-**Acceptance criteria**
-- The compiler bundles the `TextMapperParser` source (from the open-source
-  obsidian-text-mapper repository) as a local module within the plugin source
-  tree.
-- The bundled parser is used only when the installed `text-mapper` plugin is
-  absent or disabled.
-- The bundled parser version is noted in `docs/technical/dependencies.md` with
-  the upstream commit or release it was taken from.
-- Rendering results from the bundled parser are functionally equivalent to
-  results from the installed plugin for the same input.
+### US-4.3 Bundle a fallback copy of the TextMapper parser — withdrawn
+*(Withdrawn 2026-10-27: without the installed plugin, maps become placeholders
+(US-4.2 AC-5). The npm package `text-mapper` and the bundled terrain files
+`plugin/resources/*.txt` are removed.)*
 
 ### US-4.4 Render SVG in-memory without Node.js filesystem access
 **As a** developer  
@@ -400,15 +416,13 @@ using DOM APIs
 files on disk.
 
 **Acceptance criteria**
-- The rendering path does not call Node.js `require('fs')`, `require('os')`, or
-  `require('path')`.
-- No temporary files are written to the operating system's temp directory
-  during rendering.
-- SVG is generated by calling `parser.svg(element)` on an off-screen
-  `HTMLElement` and extracting the resulting `innerHTML`; the element is
-  never attached to the visible document.
-- The implementation compiles and passes type-checking when `isDesktopOnly` is
-  `false` in `manifest.json`.
+- **AC-1** The rendering module does not use `require`, `window.require`,
+  `fs`, `os` or `path`, and writes no temporary files.
+- **AC-2** The `<svg>` is turned into text with `XMLSerializer`, so the text
+  carries `xmlns="http://www.w3.org/2000/svg"` and loads as an image.
+- **AC-3** The `div` the plugin draws into and the canvas are never attached
+  to the document.
+- **AC-4** Rendering works on mobile; `isDesktopOnly` stays `false`.
 
 ### US-4.5 Convert rendered SVG to PNG with correct dimensions
 **As a** vault owner  
@@ -429,24 +443,16 @@ document.
 - The canvas is created and discarded in memory; it is never appended to the
   visible document.
 
-### US-4.6 Support `include` directives in text-mapper blocks
-**As a** vault owner  
-**I want** `include <terrain-file>` directives inside text-mapper blocks to
-resolve correctly  
-**So that** maps that reference shared terrain libraries (gnomeyland, traveller,
-apocalypse, etc.) compile without error.
+### US-4.6 `include` lines and terrain with the plugin engine
+*(Rewritten 2026-10-27.)*
 
 **Acceptance criteria**
-- When the installed `text-mapper` plugin is the engine, terrain files are
-  resolved from the plugin's own directory
-  (`.obsidian/plugins/text-mapper/`) via Obsidian's `Vault` adapter so that
-  users benefit from any terrain updates bundled with the plugin.
-- When the fallback bundled parser is used, the compiler supplies the terrain
-  files that were bundled alongside the fallback parser source.
-- An `include` that references a file not found in either location logs a
-  warning and continues rendering without that terrain definition.
-- All four standard terrain libraries (`gnomeyland`, `apocalypse`,
-  `traveller`, `default`) are resolvable in both code paths.
+- **AC-1** The block source is passed to the plugin unchanged, `include`
+  lines included.
+- **AC-2** The plugin ignores `include` lines and always provides Gnomeyland and
+  Apocalypse; the `traveller` and `default` libraries are not available.
+  Measured 2026-10-27: none of the 30 text-mapper blocks in the example vault
+  has an `include` line.
 
 ### US-4.7 Deduplicate identical text-mapper renders across files
 **As a** vault owner  
@@ -463,6 +469,68 @@ produce only one PNG in the output
   second render call.
 - The final report (US-6.2) includes the count of deduplicated text-mapper
   renders.
+
+### US-4.8 Map font
+**As a** vault owner  
+**I want** to choose the font of the text in compiled maps, defaulting to the
+font Obsidian draws my maps in  
+**So that** compiled maps match what I see, or my print layout.
+
+*(Added 2026-10-27 in v0.14.0; AC-2 to AC-6 rewritten the same day after
+M14: v0.14.0 put Obsidian's font list `"??", its-Bookerly, Bookerly, Inter` in
+the map, but none of those fonts is installed on the system, so the PNG fell
+back to Times. Inter is defined only inside Obsidian (`@font-face` with
+`url("public/fonts/….woff2")`), and Bookerly has no `@font-face` at all, so
+Obsidian itself draws the maps in Inter. Measured in Obsidian's console.)*
+
+**Acceptance criteria**
+- **AC-1 Setting.** The settings tab has a text field "Map font", empty by
+  default. Its value is read when a compile starts.
+- **AC-2 The font list.** A value is used as written (trimmed); an empty field
+  means the computed `font-family` of a `.markdown-rendered` element, the list
+  the plugin's maps inherit in Obsidian. If the list has no generic family
+  (`serif`, `sans-serif`, `monospace`, `cursive`, `fantasy`, `system-ui`,
+  `ui-serif`, `ui-sans-serif`, `ui-monospace`, `ui-rounded`, `math`, `emoji`,
+  `fangsong`), `, sans-serif` is appended. Nothing readable gives `sans-serif`.
+  - Empty, Obsidian list `"??", its-Bookerly, Bookerly, Inter` →
+    `"??", its-Bookerly, Bookerly, Inter, sans-serif`.
+  - `Georgia, serif` → `Georgia, serif` (has a generic family).
+  - `Georgia` → `Georgia, sans-serif`.
+- **AC-3 Fonts Obsidian defines are embedded.** For every family in the list,
+  every `@font-face` rule in Obsidian's style sheets with that family name
+  (compared without quotes, ignoring case) and a non-empty `src` is copied
+  into a `<style>` element that becomes the first child of the map's root
+  `<svg>`. Its `font-weight`, `font-style`, `font-stretch` and
+  `unicode-range` are kept; each `url(…)` is replaced by a `data:` URL:
+  `data:` sources as they are, other sources read with `fetch` relative to
+  their style sheet (or the document) and encoded as base64 with the type from
+  the file extension (`woff2` → `font/woff2`, `woff` → `font/woff`, `ttf` →
+  `font/ttf`, `otf` → `font/otf`).
+  - Empty field in the example vault: the two `Inter` faces
+    (`public/fonts/c504db5c06caaf7cdfba.woff2`, `public/fonts/01dcbad1bac635f9c9cd.woff2`)
+    are embedded; the PNG shows Inter, like Obsidian. *(Measured 2026-10-27, M14
+    retest of v0.14.1: same sans-serif as in Obsidian, no notice.)*
+  - `Georgia, serif`: no rule has these names, nothing is embedded, and the
+    system's Georgia is used (measured 2026-10-27 with v0.14.0).
+  - The `"??"` rule (empty `src`) is never embedded.
+- **AC-4 A font that cannot be read.** A face whose file cannot be fetched is
+  left out; the map is still drawn with the rest of the list, and one notice
+  per compile names the family:
+  `Vault Compiler: map font "Inter" could not be embedded; maps use the next font in the list.`
+- **AC-5 Once per compile.** The list and the embedded fonts are worked out
+  once when the compile starts and used for every map of that compile.
+- **AC-6 The font is part of the PNG name.** A map PNG is named
+  `<content hash>_<font key>.png`, where the font key is the content hash of
+  the font list of AC-2, so a different font gives new files and an existing
+  PNG is never shown with an old font.
+  - `Georgia, serif` → key `2cb44a0b`, e.g. `assets/textmapper/4df49e48_2cb44a0b.png`.
+  - Empty field in the example vault → key `4c39c34`.
+  - Identical maps in one compile still share one PNG (US-4.7).
+  - Without a font key (the compiler used outside the plugin, e.g. in tests)
+    the name stays `<content hash>_0001.png`.
+  *(Measured 2026-10-27, v0.14.0: a second compile into the same folder with
+  a new font kept all 10 PNGs from the first compile, so the change did not
+  show.)*
 
 ## Epic 5 — Obsidian control commands
 

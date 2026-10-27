@@ -488,3 +488,36 @@ describe('edge cases', () => {
     assert.notEqual(paths[0], paths[1]);
   });
 });
+
+// ---------------------------------------------------------------------------
+// US-4.8 AC-6: the font key in map PNG names (2026-10-27)
+// ---------------------------------------------------------------------------
+
+describe('US-4.8 AC-6: map PNG names carry the font key', () => {
+  const block = '```text-mapper\n0101 grass "Home"\n```';
+
+  it('a font key from the plugin names the PNG <hash>_<key>.png', () => {
+    const files = { 'index.md': `${block}\n\n${block}` };
+    const result = new InMemoryVaultCompiler(files, { enableTextMapper: true, assetFolder: 'assets', mapFontKey: '2cb44a0b' }).compile('index.md');
+    const refs = [...result.content.matchAll(/assets\/textmapper\/([^)]+)\)/g)].map(m => m[1]);
+    assert.equal(refs.length, 2);
+    assert.match(refs[0], /^[0-9a-f]+_2cb44a0b\.png$/);
+    assert.equal(refs[0], refs[1], 'identical maps share one PNG (US-4.7)');
+  });
+
+  it('a different font key gives a different name for the same map', () => {
+    const name = (key: string) => new InMemoryVaultCompiler({ 'index.md': block }, { enableTextMapper: true, assetFolder: 'assets', mapFontKey: key })
+      .compile('index.md').content.match(/assets\/textmapper\/([^)]+)\)/)![1];
+    assert.notEqual(name('2cb44a0b'), name('4c39c34'));
+  });
+
+  it('compileAsync renders a keyed map once and reuses it', async () => {
+    const calls: string[] = [];
+    const renderer = { isAvailable: () => true, render: async (_code: string, asset: string) => { calls.push(asset); } };
+    const files = { 'index.md': `${block}\n\n${block}` };
+    const result = await new InMemoryVaultCompiler(files, { enableTextMapper: true, assetFolder: 'assets', mapFontKey: 'k1', renderer }).compileAsync('index.md');
+    assert.equal(calls.length, 1);
+    assert.match(calls[0], /_k1\.png$/);
+    assert.equal(result.stats.mapsDeduplicated, 1);
+  });
+});

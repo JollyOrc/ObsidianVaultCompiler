@@ -179,7 +179,69 @@ story IDs where possible.
 - **Needs before code:** a licence decision, and a decision whether US-4.2 to
   US-4.4 stand as written or are amended to the npm-package design. Then tests
   per AC (the current unit tests cover only the pure helpers).
-- **Status:** Open; not scheduled.
+- **Status:** Superseded 2026-10-27 by T-4.2-B (the licence question goes away
+  with the npm package; US-4.3 withdrawn, US-4.6 rewritten).
+
+## T-4.2-B — Draw maps with the installed Text Mapper plugin (v0.14.0)
+- **Source:** US-4.2 (rewritten), US-4.3 (withdrawn), US-4.4, US-4.6, US-4.8 (new).
+- **Why:** the user wants compiled maps to look like Obsidian's: transparent
+  background, black hex outlines, the same font. The npm package gave a cream
+  background, no outlines, a serif font and `A|B` labels; the installed plugin
+  (MIT) draws outlines from its Gnomeyland defaults and splits `A|B` labels.
+- **Changes:**
+  - `plugin/src/textmapper.ts`: `getTextMapperPlugin(app)`; `renderMapSvg(plugin,
+    code, deps)` calls `processMarkdown` on a detached div and serialises the
+    `<svg>` with `XMLSerializer`; `prepareMapSvg(svg, font)` removes the
+    background rect and sets the font; `resolveMapFont(setting, reader)`;
+    `renderTextMapperBlock(app, code, destination, writer, mapFont)` ties them
+    together. Remove the Node `fs`/`os`/`path` path, `isDesktopRuntime`, the
+    `text-mapper` import and the `.txt` terrain imports.
+  - `plugin/src/main.ts`: setting `mapFont` (default `''`, "Map font" text
+    field); pass it to the renderer; drop the desktop-only refusal; one notice
+    per compile when the plugin is missing.
+  - `plugin/package.json`: remove the `text-mapper` dependency;
+    delete `plugin/resources/` and `plugin/src/text-files.d.ts` if unused.
+  - Docs: `dependencies.md` §0 and §4, `tests.md`.
+- **Class search (SCAR-017):** every place that reaches the renderer or its
+  inputs — `renderTextMapperBlock` (1 call in `main.ts`), `isDesktopRuntime`
+  (2 uses in `main.ts`), `RESOURCE_FILES` and the four `.txt` imports.
+- **Guard search (SCAR-023):** first recorded as "none" without searching; the
+  run found three guards in `tests/unit/output-writer.test.ts` that allowed
+  exactly the five TextMapper temp-folder writes this ticket removes. They were
+  narrowed to the criterion "no write call outside `output-writer.ts`" (total
+  7, none outside). New guards are in `tests/unit/textmapper-plugin.test.ts`.
+- **Tests:** `tests/unit/textmapper-plugin.test.ts` (red 2026-10-27).
+- **Not measured here:** the plugin's behaviour inside Obsidian and the font of
+  the PNG (US-4.2, US-4.8 AC-5) — manual check M14 after the build.
+
+## T-4.8-B — Embed Obsidian's map fonts; font key in PNG names (v0.14.1)
+- **Source:** US-4.8 AC-2 to AC-6 (rewritten after M14), US-4.1.
+- **Found in M14 (v0.14.0):** with "Map font" empty the PNG was in Times:
+  Obsidian's list `"??", its-Bookerly, Bookerly, Inter` names no installed
+  font and has no generic family; Inter exists only as Obsidian's own
+  `@font-face`. And a second compile into the same folder with `Georgia` kept
+  all 10 PNGs from the first compile (names depended only on the map text).
+- **Changes (`plugin/src/textmapper.ts`):** `parseFontList`; `resolveMapFont`
+  appends `sans-serif` when no generic family is listed; `collectFontFaces`
+  (DOM) and `embedFontFaces(list, faces, fetchBytes)`; `prepareMapFont(setting)`
+  once per compile → `{ family, css, key, failed }`; `prepareMapSvg(svg, font,
+  css)` adds `<style><![CDATA[…]]></style>`; `mapFontKey`, `mapAssetName`,
+  `parseMapAssetRef` as the only builder and parser of map PNG names.
+- **`compiler.ts`:** option `mapFontKey`; names through `mapAssetName`;
+  `compileAsync` parses through `parseMapAssetRef`.
+- **`main.ts`:** `prepareMapFont` before the compiler is created; notice for
+  failed families; refs parsed through `parseMapAssetRef`; renderer gets the
+  prepared font.
+- **Class search (SCAR-017):** map names are built at `compiler.ts:442` and
+  parsed at `compiler.ts:160`, `main.ts:193` and `main.ts:211`; all four go
+  through the new helpers. Test files that use `_0001` names
+  (`output-writer.test.ts`) only pass paths to the writer and stay valid.
+- **Guard search (SCAR-023, done this time):** `grep _0001` over the tests
+  found only the writer tests above; no guard forbids `fetch`.
+- **Tests:** `tests/unit/textmapper-plugin.test.ts`,
+  `tests/integration/textmapper-compiler.test.ts` (red 2026-10-27).
+- **Not measured here:** whether `fetch` may read `public/fonts/*.woff2` inside
+  Obsidian — M14 retest.
 
 ## T-5.1 — Obsidian control command removal
 - **Source:** US-5.1

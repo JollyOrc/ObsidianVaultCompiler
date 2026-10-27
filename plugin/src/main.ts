@@ -12,9 +12,18 @@ import {
 } from './output-location.ts';
 import { OutputWriter, type WriterFs } from './output-writer.ts';
 import {
-  isDesktopRuntime,
+  getTextMapperPlugin,
+  parseMapAssetRef,
+  prepareMapFont,
   renderTextMapperBlock,
 } from './textmapper.ts';
+
+/**
+ * US-0.3 | AC-OL-2: true in the desktop app, where Node's `require` exists.
+ */
+function isDesktopRuntime(): boolean {
+  return typeof (window as any).require === 'function';
+}
 
 interface VaultCompilerSettings {
   startingFile: string;
@@ -22,6 +31,8 @@ interface VaultCompilerSettings {
   outputFile: string;
   enableTextMapper: boolean;
   normaliseHeadings: boolean;
+  /** US-4.8 | AC-1: map font; empty means Obsidian's note font. */
+  mapFont: string;
 }
 
 const DEFAULT_SETTINGS: VaultCompilerSettings = {
@@ -30,6 +41,7 @@ const DEFAULT_SETTINGS: VaultCompilerSettings = {
   outputFile: 'compiledtext.md',
   enableTextMapper: true,
   normaliseHeadings: false,
+  mapFont: '',
 };
 
 export default class VaultCompilerPlugin extends Plugin {
@@ -160,10 +172,19 @@ export default class VaultCompilerPlugin extends Plugin {
         }
       }
 
+      // US-4.8 | AC-5: the map font is worked out once, before the compile.
+      const mapFont = await prepareMapFont(this.settings.mapFont);
+      if (this.settings.enableTextMapper) {
+        for (const family of mapFont.failed) {
+          new Notice(`Vault Compiler: map font "${family}" could not be embedded; maps use the next font in the list.`);
+        }
+      }
+
       const resolver = new ObsidianLinkResolver(this.app);
       const compiler = new InMemoryVaultCompiler(files, {
         enableTextMapper: this.settings.enableTextMapper,
         normaliseHeadings: this.settings.normaliseHeadings,
+        mapFontKey: mapFont.key,
         assetFolder: 'assets',
         resolve: (raw: string, currentFile: string) => resolver.resolve(raw, currentFile),
       });
@@ -183,7 +204,12 @@ export default class VaultCompilerPlugin extends Plugin {
 
       if (this.settings.enableTextMapper) {
         const resultContent = result.content;
-        const refs = new Set([...resultContent.matchAll(/assets\/textmapper\/([0-9a-fA-F]+)_0001\.png/g)].map(match => match[0]));
+        // US-4.8 | AC-6: map PNG names are parsed only by parseMapAssetRef.
+        const refs = new Set(
+          [...resultContent.matchAll(/\]\((assets\/textmapper\/[^)\s]+\.png)\)/g)]
+            .map(match => match[1])
+            .filter(ref => parseMapAssetRef(ref) !== null),
+        );
         const blockMap = new Map<string, string>();
         for (const file of vaultFiles) {
           if (!file.path.toLowerCase().endsWith('.md')) continue;
@@ -196,12 +222,16 @@ export default class VaultCompilerPlugin extends Plugin {
           }
         }
 
+        if (refs.size > 0 && getTextMapperPlugin(this.app) === null) {
+          // US-4.2 | AC-5: one notice per compile; each map gets a placeholder below.
+          new Notice('Vault Compiler: the Text Mapper plugin is not installed or enabled, so maps are left as placeholders.');
+        }
         for (const ref of refs) {
-          const hash = ref.match(/assets\/textmapper\/([0-9a-fA-F]+)_0001\.png/)?.[1]?.toLowerCase();
+          const hash = parseMapAssetRef(ref)?.hash;
           const code = hash ? blockMap.get(hash) : undefined;
           const destinationPath = joinOutputPath(outputDir, ref);
-          if (!isDesktopRuntime() || !code) {
-            const message = !isDesktopRuntime() ? 'desktop runtime required' : 'source block not found';
+          if (!code) {
+            const message = 'source block not found';
             result.content = result.content.replace(
               new RegExp('!\\[[^\\]]*\\]\\(' + this.escapeRegExp(ref) + '\\)', 'g'),
               `<!-- TextMapper Render Failure: ${message} -->`
@@ -209,7 +239,7 @@ export default class VaultCompilerPlugin extends Plugin {
             continue;
           }
           try {
-            await renderTextMapperBlock(this.app, code, destinationPath, writer);
+            await renderTextMapperBlock(this.app, code, destinationPath, writer, mapFont);
           } catch (error) {
             const message = (error as Error).message;
             result.content = result.content.replace(
@@ -424,6 +454,22 @@ class VaultCompilerSettingTab extends PluginSettingTab {
           .setValue(this.plugin.settings.enableTextMapper)
           .onChange(async value => {
             this.plugin.settings.enableTextMapper = value;
+            await this.plugin.saveSettings();
+          })
+      );
+
+    new Setting(containerEl)
+      .setName('Map font')
+      .setDesc(
+        'Font for the text in compiled TextMapper maps, as a CSS font list (e.g. "Georgia, serif"). ' +
+        'Leave empty to use the font Obsidian shows your notes in.'
+      )
+      .addText(text =>
+        text
+          .setPlaceholder('Obsidian note font')
+          .setValue(this.plugin.settings.mapFont)
+          .onChange(async value => {
+            this.plugin.settings.mapFont = value;
             await this.plugin.saveSettings();
           })
       );

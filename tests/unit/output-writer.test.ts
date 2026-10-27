@@ -274,15 +274,6 @@ describe('US-8.1 AC-8.1-W — no write call bypasses the output writer', () => {
   const WRITE_CALL =
     /\b(?:vault|adapter)\s*\.\s*(?:create|createBinary|modify|modifyBinary|createFolder|process|append|rename|delete|trash|copy|write|writeBinary|mkdir|remove|rmdir)\s*\(|\bfs\s*\.\s*(?:writeFileSync|writeFile|appendFileSync|appendFile|mkdirSync|mkdir|copyFileSync|copyFile|renameSync|rename|rmSync|rm|unlinkSync|unlink|createWriteStream)\s*\(/g;
 
-  /** TextMapper's temp-folder writes under `os.tmpdir()`, statement by statement. */
-  const TEXTMAPPER_TEMP_WRITES = [
-    'fs.mkdirSync(resourceDir, { recursive: true });',
-    "fs.writeFileSync(path.join(resourceDir, name), content, 'utf8');",
-    "fs.writeFileSync(codePath, code, 'utf8');",
-    'try { fs.unlinkSync(codePath); } catch { /* ignore */ }',
-    'try { fs.unlinkSync(svgPath); } catch { /* ignore */ }',
-  ];
-
   function lineOf(text: string, index: number): string {
     const start = text.lastIndexOf('\n', index) + 1;
     const end = text.indexOf('\n', index);
@@ -292,12 +283,12 @@ describe('US-8.1 AC-8.1-W — no write call bypasses the output writer', () => {
   it('finds the expected number of write calls in total', () => {
     const count = sources.reduce((n, s) => n + [...s.text.matchAll(WRITE_CALL)].length, 0);
     // 7 in output-writer.ts (create, modify, createBinary, createFolder,
-    // writeFileSync for text and for binary, mkdirSync) + 5 TextMapper
-    // temp-folder writes.
-    assert.equal(count, 12);
+    // writeFileSync for text and for binary, mkdirSync). The 5 TextMapper
+    // temp-folder writes are gone since v0.14.0 (US-4.4 AC-1, T-4.2-B).
+    assert.equal(count, 7);
   });
 
-  it('outside output-writer.ts only the TextMapper temp-folder writes remain', () => {
+  it('outside output-writer.ts there is no write call at all (US-4.4 AC-1 since v0.14.0)', () => {
     const found: string[] = [];
     for (const { name, text } of sources) {
       if (name === 'output-writer.ts') continue;
@@ -305,15 +296,7 @@ describe('US-8.1 AC-8.1-W — no write call bypasses the output writer', () => {
         found.push(`${name}: ${lineOf(text, match.index ?? 0)}`);
       }
     }
-    assert.deepEqual(found.sort(), TEXTMAPPER_TEMP_WRITES.map(s => `textmapper.ts: ${s}`).sort());
-  });
-
-  it('the TextMapper temp paths are built from os.tmpdir()', () => {
-    const text = sources.find(s => s.name === 'textmapper.ts')!.text;
-    assert.match(text, /const tmpDir = os\.tmpdir\(\);/);
-    assert.match(text, /const codePath = path\.join\(tmpDir, `vault-compiler-\$\{hash\}\.txt`\);/);
-    assert.match(text, /const svgPath = path\.join\(tmpDir, `vault-compiler-\$\{hash\}\.svg`\);/);
-    assert.match(text, /const resourceDir = path\.join\(tmpDir, `vault-compiler-resources-\$\{hash\}`\);/);
+    assert.deepEqual(found, []);
   });
 
   it('in output-writer.ts every write call follows this.assertAllowed(...) in the same method', () => {

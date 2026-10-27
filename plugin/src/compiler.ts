@@ -10,7 +10,7 @@ import {
   encodeAssetPath,
   normalizeAssetFilename,
 } from './utils.ts';
-import { altForTextMapper, buildPlaceholder } from './textmapper.ts';
+import { altForTextMapper, buildPlaceholder, mapAssetName, parseMapAssetRef } from './textmapper.ts';
 
 /**
  * Interface for an external renderer that can convert a text-mapper code block
@@ -34,6 +34,8 @@ export interface CompilerOptions {
   renderer?: TextMapperRenderer;
   /** When true, heading levels in embedded files are normalised according to their filename prefixes. */
   normaliseHeadings?: boolean;
+  /** US-4.8 | AC-6: font key for map PNG names; absent → the default key of `mapAssetName`. */
+  mapFontKey?: string;
 }
 
 /** US-6.3 | AC-4: what an embed needs to know about the line it sits on. */
@@ -143,7 +145,7 @@ export class InMemoryVaultCompiler {
     const assembled = this.processMarkdown(root, false);
     const linked = this.convertLinks(assembled);
 
-    // Collect all text-mapper asset references (assets/textmapper/<hash>_0001.png)
+    // Collect all text-mapper asset references (assets/textmapper/<hash>_<key>.png)
     // and optionally render them.
     const renderer = this.options.renderer;
     let mapsRendered = 0;
@@ -156,9 +158,9 @@ export class InMemoryVaultCompiler {
     // Replace each image reference to a textmapper PNG with either the real
     // asset path (after rendering) or a placeholder comment.
     const processed = await this.replaceTextMapperRefs(linked, async (assetRef, code) => {
-      // assetRef is e.g. "assets/textmapper/abc123_0001.png"
-      const hashMatch = assetRef.match(/([^/]+)_0001\.png$/);
-      const hash = hashMatch ? hashMatch[1] : assetRef;
+      // assetRef is e.g. "assets/textmapper/abc123_2cb44a0b.png" (US-4.8 AC-6).
+      const parsed = parseMapAssetRef(assetRef);
+      const hash = parsed ? `${parsed.hash}_${parsed.key}` : assetRef;
 
       if (renderedHashes.has(hash)) {
         mapsDeduplicated += 1;
@@ -204,7 +206,7 @@ export class InMemoryVaultCompiler {
   }
 
   /**
-   * Walk over `content` replacing each `![alt](assets/textmapper/hash_0001.png)`
+   * Walk over `content` replacing each `![alt](assets/textmapper/<hash>_<key>.png)`
    * reference by calling `replacer(assetRef, code)`.  `code` is recovered from
    * the in-memory text-mapper source map built during processMarkdown.
    */
@@ -439,7 +441,7 @@ export class InMemoryVaultCompiler {
       content = this.processTextMapperFences(content, (code) => {
         const alt = altForTextMapper(code);
         const hash = computeContentHash(code);
-        const filename = `${hash}_0001.png`;
+        const filename = mapAssetName(hash, this.options.mapFontKey);
         const assetRef = `${this.options.assetFolder}/textmapper/${filename}`;
         // Record the source so compileAsync can pass it to the renderer.
         this.textMapperSources.set(assetRef, code);
