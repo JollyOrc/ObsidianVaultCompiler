@@ -69,6 +69,26 @@ ToC lists (US-1.3, v0.15.1; `tests/integration/toc-lists.test.ts`):
   anchor-only items, none for the expanded line itself) — tests added, all
   caught.
 
+Empty lines (US-6.6, v0.16.0; `tests/unit/blank-lines.test.ts`,
+`tests/integration/blank-lines.test.ts`):
+- Unit: runs of empty and whitespace-only lines, headings of all levels and
+  with a tab, tag lines, every kind of block after a heading, two headings,
+  code blocks (``` and ~~~, indented, a ``` inside ~~~), start and end.
+- Integration: a rule checker over the whole compiled document, both
+  "Normalise headings" values, `compile()` and `compileAsync()`.
+- Mutation check 2026-10-27: 10 mutants, all caught.
+
+Code blocks are never headings (KD-3, v0.16.1; `tests/integration/code-blocks.test.ts`,
+`tests/unit/code-block-mask.test.ts`):
+- Examples K-1 to K-7 (section embed, heading-first, preamble, headingless,
+  last original heading, section move, toggle off), `~~~` and unclosed
+  blocks; `codeBlockMask` and `matchHeading` on their own; a text check that
+  the heading pattern and the fence pattern exist only in `utils.ts`.
+- Mutation check 2026-10-27: 10 mutants (each site's code-block skip removed,
+  the helpers loosened), all caught.
+- The example book compiles byte-identical to v0.16.0 (it has no code blocks
+  that reach this step).
+
 ### Epic 2 — Asset handling and deduplication
 - Images, PDFs, audio, video and generic files are copied to `assets/`.
 - Asset reference is rewritten to `assets/filename.ext`.

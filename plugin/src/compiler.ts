@@ -1,6 +1,9 @@
 import {
   slugify,
   titleFromBasename,
+  tidyBlankLines,
+  codeBlockMask,
+  matchHeading,
   headingLevel,
   startsWithHeading,
   stripLeadingHeading,
@@ -123,7 +126,7 @@ export class InMemoryVaultCompiler {
     const assembled = this.processMarkdown(root, false);
     const converted = this.sanitizeOutput(this.convertLinks(assembled));
     return {
-      content: this.stripSentinels(converted),
+      content: tidyBlankLines(this.stripSentinels(converted)),
       warnings: this.warnings,
       warningDetails: [...this.warningDetails],
       stats: { ...this.stats },
@@ -196,7 +199,7 @@ export class InMemoryVaultCompiler {
       }
     });
 
-    const sanitized = this.stripSentinels(this.sanitizeOutput(processed));
+    const sanitized = tidyBlankLines(this.stripSentinels(this.sanitizeOutput(processed)));
     return {
       content: sanitized,
       warnings: this.warnings,
@@ -559,11 +562,14 @@ export class InMemoryVaultCompiler {
     {
       let lastOriginal = 0;
       let skipTitle = titleInjected;
-      content = content.split('\n').map((line, index) => {
-        const headingMatch = line.match(/^(#{1,6})\s/);
-        if (headingMatch) {
+      const contentLines = content.split('\n');
+      const inCode = codeBlockMask(contentLines);
+      content = contentLines.map((line, index) => {
+        // KD-3: a line inside a code block is never a heading.
+        const heading = inCode[index] ? null : matchHeading(line);
+        if (heading) {
           if (skipTitle) skipTitle = false;
-          else lastOriginal = headingMatch[1].length;
+          else lastOriginal = heading.level;
         }
         const context: EmbedContext = { depth: effectiveDepth, lastOriginal, line: index + 1 + lineOffset };
         const withWiki = this.processWikiEmbeds(line, path, context);
@@ -897,25 +903,27 @@ export class InMemoryVaultCompiler {
     filePath: string,
   ): { content: string; clamped: boolean; title: string } {
     const lines = content.split('\n');
+    const inCode = codeBlockMask(lines);
     const title = titleFromBasename(this.basename(filePath));
     let clamped = depth > 6;
     const titleHeading = '#'.repeat(Math.min(6, Math.max(1, depth))) + ' ' + title;
-    const shiftLine = (line: string, shift: number): string => {
-      const m = line.match(/^(#{1,6})(\s.+)$/);
-      if (!m) return line;
-      const raw = m[1].length + shift;
+    // KD-3: lines inside code blocks are never headings and never shifted.
+    const headingAt = (i: number) => (inCode[i] ? null : matchHeading(lines[i]));
+    const shiftLine = (i: number, shift: number): string => {
+      const h = headingAt(i);
+      if (!h) return lines[i];
+      const raw = h.level + shift;
       if (raw > 6) clamped = true;
-      return '#'.repeat(Math.min(6, Math.max(1, raw))) + m[2];
+      return '#'.repeat(Math.min(6, Math.max(1, raw))) + h.rest;
     };
 
     const firstNonEmpty = lines.findIndex(l => l.trim() !== '');
-    const firstHeading = lines.findIndex(l => /^#{1,6}\s/.test(l));
+    const firstHeading = lines.findIndex((_, i) => headingAt(i) !== null);
 
     if (firstHeading !== -1 && firstHeading === firstNonEmpty) {
       // Heading-first: the title takes the first heading's place.
-      const firstLevel = lines[firstHeading].match(/^(#{1,6})\s/)![1].length;
-      const shift = depth - firstLevel;
-      const newLines = lines.map((line, i) => (i === firstHeading ? titleHeading : shiftLine(line, shift)));
+      const shift = depth - headingAt(firstHeading)!.level;
+      const newLines = lines.map((_, i) => (i === firstHeading ? titleHeading : shiftLine(i, shift)));
       return { content: newLines.join('\n'), clamped, title };
     }
 
@@ -925,9 +933,8 @@ export class InMemoryVaultCompiler {
     }
 
     // Preamble with internal headings: first internal heading → depth + 1.
-    const firstLevel = lines[firstHeading].match(/^(#{1,6})\s/)![1].length;
-    const shift = depth + 1 - firstLevel;
-    return { content: titleHeading + '\n' + lines.map(l => shiftLine(l, shift)).join('\n'), clamped, title };
+    const shift = depth + 1 - headingAt(firstHeading)!.level;
+    return { content: titleHeading + '\n' + lines.map((_, i) => shiftLine(i, shift)).join('\n'), clamped, title };
   }
 
   /**
@@ -938,19 +945,20 @@ export class InMemoryVaultCompiler {
    */
   private shiftSectionTo(section: string, depth: number, label: string, warnFile: string): string {
     const lines = section.split('\n');
-    const levels = lines
-      .filter(l => /^#{1,6}\s/.test(l))
-      .map(l => l.match(/^(#{1,6})/)![1].length);
+    const inCode = codeBlockMask(lines);
+    // KD-3: lines inside code blocks are never headings and never shifted.
+    const headings = lines.map((l, i) => (inCode[i] ? null : matchHeading(l)));
+    const levels = headings.filter(h => h !== null).map(h => h!.level);
     if (levels.length === 0) return section;
 
     const shift = depth - Math.min(...levels);
     let clamped = false;
-    const shifted = lines.map(line => {
-      const m = line.match(/^(#{1,6})(\s.+)$/);
-      if (!m) return line;
-      const raw = m[1].length + shift;
+    const shifted = lines.map((line, i) => {
+      const h = headings[i];
+      if (!h) return line;
+      const raw = h.level + shift;
       if (raw > 6) clamped = true;
-      return '#'.repeat(Math.min(6, Math.max(1, raw))) + m[2];
+      return '#'.repeat(Math.min(6, Math.max(1, raw))) + h.rest;
     }).join('\n');
     if (clamped) {
       const message = `Heading depth clamped to h6 in ${label}`;
@@ -1008,8 +1016,9 @@ export class InMemoryVaultCompiler {
       this.warningDetails.push({ message, link: pt.rawPath, file: path, line: 0 });
       return '';
     }
-    const shown = section.match(/^#{1,6}\s+(.+)$/m);
-    this.headingMap.set(path, shown ? shown[1].trim() : titleFromBasename(base));
+    // The section starts with its anchor heading (never inside a code block).
+    const shown = section.split('\n').map(l => matchHeading(l)).find(h => h !== null);
+    this.headingMap.set(path, shown ? shown.rest.trim() : titleFromBasename(base));
     return '\n' + this.shiftSectionTo(section, depth, base, path) + '\n';
   }
 
@@ -1041,7 +1050,7 @@ export class InMemoryVaultCompiler {
     const raw = this.readNote(filePath).body;
     const firstNonEmpty = raw.split('\n').find(l => l.trim() !== '');
     if (firstNonEmpty === undefined) return false;
-    if (/^#{1,6}\s/.test(firstNonEmpty)) return true;
+    if (matchHeading(firstNonEmpty) !== null) return true;
 
     // Not heading-first on its own — check if it is a pass-through.
     const trimmed = raw.trim();
@@ -1113,6 +1122,7 @@ export class InMemoryVaultCompiler {
    */
   private extractSection(content: string, anchor: string): string | null {
     const lines = content.split('\n');
+    const inCode = codeBlockMask(lines);
     const normalizedAnchor = anchor.toLowerCase().trim();
 
     let startIdx = -1;
@@ -1122,10 +1132,11 @@ export class InMemoryVaultCompiler {
       // Ignore provenance sentinel comment lines
       if (/<!-- __v[se]__:[^\s>]+ -->/.test(lines[i])) continue;
 
-      const headingMatch = lines[i].match(/^(#{1,6})\s+(.+)$/);
-      if (headingMatch) {
-        const level = headingMatch[1].length;
-        const text = headingMatch[2].trim().toLowerCase();
+      // KD-3: a line inside a code block is never a heading.
+      const heading = inCode[i] ? null : matchHeading(lines[i]);
+      if (heading && heading.rest.trim() !== '') {
+        const level = heading.level;
+        const text = heading.rest.trim().toLowerCase();
         if (startIdx === -1 && text === normalizedAnchor) {
           startIdx = i;
           targetLevel = level;

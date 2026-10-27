@@ -1133,6 +1133,92 @@ marked as not measured.
   (`#grit`). 23 such links in the example vault (2026-10-27). Not decided;
   touches US-2.3 and US-3.1.
 
+### US-6.6 Tidy empty lines in the compiled output
+**As a** reader  
+**I want** the compiled document to have one consistent spacing  
+**So that** there are no gaps of several empty lines and every heading sits
+directly on its content.
+
+*(Added 2026-10-27. Measured in the example book the same day, toggle
+"Normalise headings" on/off: 211/169 runs of two or more empty lines, 283/566
+headings with an empty line before their content, 66/13 headings without an
+empty line before them. After a heading come text 537×, lists 63×, tables
+37×, images 11×, callouts 3×, headings 22×; no code blocks.)*
+
+Definitions:
+- A **heading** is a line starting with 1 to 6 `#` followed by a space or tab
+  (`## Combat`), outside code blocks. `#monster` (a tag) is not a heading.
+- An **empty line** is a line that is empty or holds only spaces or tabs.
+- A **code block** runs from a line starting with ` ``` ` or `~~~` (after
+  optional spaces) to the next line starting with the same fence.
+
+**Acceptance criteria**
+- **AC-1 At most one empty line.** Outside code blocks, a run of two or more
+  empty lines becomes one empty line; a line with only spaces or tabs becomes
+  empty.
+  - `Text.` / `` / `` / `` / `More text.` → `Text.` / `` / `More text.`
+- **AC-2 An empty line before every heading.** A heading that follows any other
+  line gets exactly one empty line before it.
+  - `- last item` / `## Next` → `- last item` / `` / `## Next`
+- **AC-3 No empty line after a heading,** whatever follows (text, list, table,
+  image, callout, comment), unless it is a heading (decided 2026-10-27).
+  - `## Combat` / `` / `Fights are…` → `## Combat` / `Fights are…`
+  - `### Spells` / `` / `| Time | Type |` → `### Spells` / `| Time | Type |`
+- **AC-4 Two headings.** Exactly one empty line between them.
+  - `# Part` / `## Chapter` → `# Part` / `` / `## Chapter`
+  - `# Part` / `` / `` / `## Chapter` → `# Part` / `` / `## Chapter`
+- **AC-5 Code blocks are left alone.** Lines inside a code block, including
+  empty lines and lines starting with `#`, stay as they are; the fence lines
+  themselves follow AC-1 to AC-4 like text.
+  - `## Example` / `` / ` ``` ` / `# not a heading` / `` / `` / `x` / ` ``` ` →
+    `## Example` / ` ``` ` / `# not a heading` / `` / `` / `x` / ` ``` `
+- **AC-6 Start and end.** The document starts with its first non-empty line
+  and ends with that line's text and one line break.
+- **AC-7 Where.** Applied last, to the whole compiled document, with both
+  values of "Normalise headings" and "Tidy map labels"; the source notes are
+  not changed.
+
+**KD-3 — fixed in v0.16.1: heading rules skip code blocks** *(found
+2026-10-27 while testing US-6.6: a section embed ended at a `# …` line inside
+a code block and left an unclosed fence; heading normalisation turned
+`# code` into `### code`.)*
+
+Rule for every step that looks for headings: **a line inside a code block is
+never a heading.** "Inside" means after a line that opens a code block
+(` ``` ` or `~~~` after optional spaces) up to and including the line that
+closes it (the next line starting with the same fence); an unclosed block runs
+to the end of the note. The opening line is not inside. One shared helper
+decides this for all steps, the same one `tidyBlankLines` uses.
+
+Examples (toggle "Normalise headings" on unless said otherwise; ` ``` ` lines
+are shown as ```` ``` ````):
+- **K-1 Section embed (US-1.2).** `Notes.md` = `# Bit` / `- one` / ```` ``` ````
+  / `# code` / ```` ``` ```` / `# Next` / `after`. `![[Notes#Bit]]` embeds
+  `# Bit` / `- one` / ```` ``` ```` / `# code` / ```` ``` ```` and stops before
+  `# Next`. *(Before: it stopped before `# code`, leaving ```` ``` ```` open.)*
+- **K-2 Heading-first note (US-6.3 AC-6).** `1.2 X.md` = `# X` / ```` ``` ````
+  / `# code` / ```` ``` ```` / `## Sub` → `## X` / ```` ``` ```` / `# code` /
+  ```` ``` ```` / `### Sub`. *(Before: `### code`.)*
+- **K-3 Preamble note (US-6.4).** `1.2 Y.md` = `Intro.` / ```` ``` ```` /
+  `# code` / ```` ``` ```` / `# Real` → `## Y`, `Intro.`, the code block
+  unchanged, `### Real`.
+- **K-4 Headingless note.** `1.3.2 H.md` = ```` ``` ```` / `# code` /
+  ```` ``` ```` → `### H` before the unchanged code block.
+- **K-5 Last original heading (US-6.3 AC-4).** Root `# Book` / ```` ``` ```` /
+  `###### not a heading` / ```` ``` ```` / `![[Z]]`, `Z.md` = `Z text.` → `## Z`.
+  *(Before: the code line counted as an h6 above the embed.)*
+- **K-6 Section moved (US-6.3 AC-7).** Root `![[M#Sec]]`, `M.md` = `# M` /
+  `## Sec` / ```` ``` ```` / `# code` / ```` ``` ```` → `# Sec` and the code
+  block with `# code` unchanged.
+- **K-7 Toggle off (US-6.1).** The section embed of K-1 is the same with the
+  toggle off; code blocks are never shifted.
+
+**Known defect KD-4 (found 2026-10-27, class search of KD-3):** other steps do
+not know code blocks either — a list of links inside a code block can be
+expanded as a ToC (US-1.3), `![[…]]` inside a code block is embedded, and
+links inside code are converted (US-2.3). The book has no code blocks
+(measured 2026-10-27). Not fixed.
+
 ## Epic 7 — Obsidian plugin delivery
 
 ### US-7.1 Deliver the compiler as an Obsidian.md plugin

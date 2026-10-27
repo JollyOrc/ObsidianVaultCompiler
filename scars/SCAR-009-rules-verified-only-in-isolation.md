@@ -35,6 +35,14 @@ probe has nothing after it.
   trusting the rules (SCAR-008: verify by program).
 - When deriving a rule from probes, write down the context of each probe and
   list which contexts were not tried.
+- List the literal regions of the input format (code blocks, comments,
+  quoted strings) and test every text rule inside them too; a rule that
+  recognises structure must know where structure cannot occur. Keep "is this
+  inside a literal region" in one helper that every rule uses. Example
+  (2026-10-27, Vault Compiler KD-3): four separate heading checks treated
+  `# code` inside a code block as a heading — a section embed stopped there
+  and left the block unclosed, and normalisation turned it into `### code`;
+  found only when a test for another rule used a code block.
 - When generated text moves into a new container (a content block, a call
   argument, a string), its start is a new block start: re-check the escaping
   options there instead of carrying over the options of the old position.

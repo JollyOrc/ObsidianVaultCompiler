@@ -320,6 +320,52 @@ story IDs where possible.
 - **Deliverables:** statistics tracker and summary notice/UI.
 - **Tests:** US-6.2.
 
+## T-6.6-A — Tidy empty lines in the compiled output (v0.16.0)
+- **Source:** US-6.6 AC-1 to AC-7 (decision 2026-10-27: no empty line after a
+  heading whatever follows, except another heading).
+- **Change:** `tidyBlankLines(text)` in `plugin/src/utils.ts` (transforms
+  listed in its doc comment, SCAR-001), applied as the last step of
+  `compile()` and `compileAsync()` in `plugin/src/compiler.ts`.
+- **Class search (SCAR-017):** the compiled text leaves the compiler through
+  `compile()` and `compileAsync()` only; `main.ts` afterwards replaces single
+  image lines with failure comments (one line for one line), which keeps the
+  spacing.
+- **Guard search (SCAR-023):** the first full run found no existing test that
+  depends on the old spacing (all 635 green).
+- **Found while testing:** KD-3 in US-6.6 — section extraction and heading
+  normalisation do not know code blocks; not fixed here (the book has none).
+- **Tests:** `tests/unit/blank-lines.test.ts`,
+  `tests/integration/blank-lines.test.ts` (red 2026-10-27).
+- **Status:** Done 2026-10-27; mutation check 10/10; example book: 211/169
+  double empty lines, 283/566 empty lines after headings and 66/13 headings
+  without one before → 0, same headings and blocks.
+
+## T-6.6-B — Heading rules skip code blocks (KD-3, v0.16.1)
+- **Source:** US-6.6 "KD-3 — fixed in v0.16.1", examples K-1 to K-7.
+- **Change:** `codeBlockMask(lines)` and `matchHeading(line)` in
+  `plugin/src/utils.ts` as the only definitions of "inside a code block" and
+  "heading"; `tidyBlankLines` uses them; in `compiler.ts` the scanning sites
+  skip masked lines and the first-line sites use `matchHeading`.
+- **Class search (SCAR-017), every heading check in `plugin/src`:**
+  | Site | Scans | Decision |
+  |---|---|---|
+  | `processMarkdown` last-original-heading tracker (`:564`) | all lines | fix: skip code |
+  | `applyHeadingNormalisation` (`:905`–`:929`) | all lines | fix: skip code |
+  | `shiftSectionTo` (`:943`–`:950`) | all lines | fix: skip code |
+  | `extractSection` (`:1126`) | all lines | fix: skip code |
+  | `startsWithHeading`, `stripLeadingHeading` (utils) | first line | not affected; use `matchHeading` |
+  | `isEffectivelyHeadingFirst` (`:1045`) | first non-empty line | not affected; use `matchHeading` |
+  | `expandPassThrough` shown heading (`:1012`) | first line of a section | not affected; use `matchHeading` |
+  | `tidyBlankLines` (utils) | all lines | already correct; use the helpers |
+  Same class outside headings, not fixed: ToC lists, embeds and link
+  conversion inside code blocks — KD-4.
+- **Guard search (SCAR-023):** no test asserts the old behaviour inside code.
+- **Tests:** `tests/integration/code-blocks.test.ts` (K-1 to K-7 and a text
+  check that `#{1,6}` and the fence pattern occur only in `utils.ts`),
+  `tests/unit/code-block-mask.test.ts` (red 2026-10-27).
+- **Status:** Done 2026-10-27; 652/652 tests, mutation check 10/10, example
+  book byte-identical to v0.16.0.
+
 ## T-7.1 — Plugin packaging and release
 - **Source:** US-7.1, AGENTS.md
 - **Description:** Configure TypeScript, esbuild, manifest, versions, linting,
