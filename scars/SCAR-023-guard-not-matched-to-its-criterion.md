@@ -73,5 +73,13 @@ more blocks the next correct change.
   also sets the page fill, and each test asserts it.
 - Prove a guard with a mutation check: switch the rule off and see the guard
   fail.
+- A test can protect a defect: when it describes what the code did instead of
+  what its story says, fixing the code turns it red. Read every test against
+  the criterion it names, and when the two disagree, the story wins. Example
+  (2026-10-27, Vault Compiler US-1.3): "a bullet list of markdown links becomes
+  anchor links (not embeds)" asserted the opposite of US-1.3 ("wiki `[[…]]` or
+  standard `[text](…)` syntax"), so `index2compile.md` silently lost two
+  chapters; a second test wrote a link as a one-item list without meaning a
+  ToC.
 - Applies next to: text checks over source files, guards over generated
   output, wiring tests, fakes of a framework.

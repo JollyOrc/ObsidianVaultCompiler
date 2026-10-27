@@ -268,6 +268,38 @@ story IDs where possible.
 - **Not measured here:** the plugin's SVG inside Obsidian, real text widths,
   and how the result looks — manual check M15.
 
+## T-1.3-B — ToC lists: [text](path) items, whole-list rule (v0.15.1)
+- **Source:** US-1.3 (rewritten 2026-10-27), global rule "both embed syntaxes
+  are treated identically".
+- **Defect:** `index2compile.md` lists `[4 Glossary](…)` and `[5 Back notes](…)`;
+  only `[[…]]` items were turned into embeds, so both chapters were missing
+  from the book (reproduced on the real vault). Also, lists were judged line by
+  line, not as a whole, and `[[A|alias]]` items never expanded (the alias was
+  resolved as part of the name).
+- **Change (`plugin/src/compiler.ts`, ToC expansion in `processMarkdown`):**
+  split the file into runs of list-item lines; classify each item (embed /
+  note link in either syntax / other) with the resolver; expand all link items
+  of a run only when every item is an embed or a note link; embed items always
+  lose their bullet; the explicit-embed exception (AC-5) for both syntaxes.
+- **Class search (SCAR-017):** the expansion is the only place that turns list
+  links into embeds; `processWikiEmbeds`/`processMarkdownEmbeds` only see
+  `!`-prefixed embeds. The explicit-embed pre-scan already covers both syntaxes.
+- **Guard search (SCAR-023):** `tests/integration/compile-basic.test.ts`
+  "a bullet list of markdown links becomes anchor links (not embeds)" pinned
+  the defect; turned around (now asserts the embeds). `output-links.test.ts`
+  has a mixed list of embeds and website links — embed items keep losing their
+  bullet, so it is unaffected. Missed by the search and found by the first run:
+  `output-links.test.ts` "resolves URL-encoded vault links into anchors" wrote
+  its link as a one-item list, which is now a ToC; the link moved into a
+  sentence, keeping the test's purpose.
+- **Measured on the vault (2026-10-27):** 11 link-only lists use `[text](…)`
+  (13 with mixed syntax); in the book they add 4 Glossary and 5 Back notes and
+  expand the glossary entries `Skilltree Branch` (chapters 1.4.1, 1.4.2 a
+  second time) and `Reflex Skills` (two skills a second time) until the user
+  rewrites them as sentences (decision of 2026-10-27). Mixed lists exist only
+  in `News/` (not in the book).
+- **Tests:** `tests/integration/toc-lists.test.ts` (red 2026-10-27).
+
 ## T-5.1 — Obsidian control command removal
 - **Source:** US-5.1
 - **Description:** Remove plugin control command fences and expand

@@ -516,36 +516,7 @@ export class InMemoryVaultCompiler {
     });
     this.stats.missingReferences = _savedMissing; // restore — scan is read-only
 
-    content = content
-      .split('\n')
-      .map(line => {
-        const listMatch = line.match(/^(\s*(?:[-*]|\d+\.)\s+)(.*)$/);
-        if (!listMatch) return line;
-        const prefix = listMatch[1];
-        const rest = listMatch[2].trim();
-        const indentation = (prefix.match(/^\s*/) || [''])[0];
-        const embedWiki = rest.match(/^!\[\[([^\]|]+)(?:\|([^\]]*))?\]\]$/);
-        if (embedWiki) {
-          return `${indentation}![[${embedWiki[1]}]]`;
-        }
-        const embedMd = rest.match(/^!\[([^\]]*)\]\(([^)]+)\)$/);
-        if (embedMd) {
-          return `${indentation}![${embedMd[1]}](${embedMd[2]})`;
-        }
-        const wiki = rest.match(/^\[\[([^\]]+)\]\]$/);
-        if (wiki) {
-          const resolved = this.resolve(wiki[1], path);
-          if (!resolved.missing && this.isMarkdownPath(resolved.path)
-              && !explicitEmbeds.has(resolved.path)) {
-            // Only expand [[link]] → ![[link]] when the file is not already
-            // referenced by an explicit embed earlier in this file.
-            const indentation = prefix.match(/^\s*/)?.[0] ?? '';
-            return `${indentation}![[${wiki[1]}]]`;
-          }
-        }
-        return line;
-      })
-      .join('\n');
+    content = this.expandTocLists(content, path, explicitEmbeds);
 
     // ── Heading normalisation (applied before embed expansion) ──────────────────────
     // When normaliseHeadings is on, compute this file's depth and rewrite its
@@ -621,6 +592,100 @@ export class InMemoryVaultCompiler {
     return this.wrapWithSentinel(content, path);
   }
 
+
+  /**
+   * US-1.3 | AC-2: resolves a link without side effects — the missing-reference
+   * count and the warnings `resolve` may add are put back. Used to classify
+   * list items; the real passes report missing targets themselves.
+   */
+  private probeResolve(raw: string, currentFile: string): ResolvedTarget {
+    const missingBefore = this.stats.missingReferences;
+    const warningsBefore = this.warnings.length;
+    const result = this.resolve(raw, currentFile);
+    this.stats.missingReferences = missingBefore;
+    this.warnings.length = warningsBefore;
+    return result;
+  }
+
+  /**
+   * US-1.3 | Definitions: classifies one list-item line.
+   *
+   * - `embed`: `![[t]]` / `![alt](t)`; `text` is the embed without bullet
+   *   (a wiki alias is dropped, as before 2026-10-27).
+   * - `link`: `[[t]]`, `[[t|alias]]` or `[x](t)` whose target is a note;
+   *   `text` is the link, which becomes an embed with a leading `!`.
+   * - `other`: anything else (text, several links, websites, missing notes,
+   *   non-note files).
+   * `note` is true when the target resolves to a markdown note.
+   */
+  private classifyTocItem(line: string, currentFile: string): {
+    kind: 'embed' | 'link' | 'other'; indent: string; text: string; target: string; note: boolean; line: string;
+  } {
+    const match = line.match(/^(\s*)(?:[-*]|\d+\.)\s+(.*)$/)!;
+    const indent = match[1];
+    const rest = match[2].trim();
+    const isNote = (raw: string) => {
+      const r = this.probeResolve(raw, currentFile);
+      return { note: !r.missing && this.isMarkdownPath(r.path), target: r.path };
+    };
+    const embedWiki = rest.match(/^!\[\[([^\]|]+)(?:\|([^\]]*))?\]\]$/);
+    if (embedWiki) {
+      return { kind: 'embed', indent, text: `![[${embedWiki[1]}]]`, line, ...isNote(embedWiki[1].trim()) };
+    }
+    const embedMd = rest.match(/^!\[([^\]]*)\]\(([^)]+)\)$/);
+    if (embedMd) {
+      return { kind: 'embed', indent, text: `![${embedMd[1]}](${embedMd[2]})`, line, ...isNote(embedMd[2]) };
+    }
+    const wiki = rest.match(/^\[\[([^\]]+)\]\]$/);
+    if (wiki) {
+      const probe = isNote(wiki[1].split('|')[0].trim());
+      return { kind: probe.note ? 'link' : 'other', indent, text: `[[${wiki[1]}]]`, line, ...probe };
+    }
+    const md = rest.match(/^\[([^\]]*)\]\(([^)]+)\)$/);
+    if (md && !/^(?:https?:|mailto:|#)/i.test(md[2].trim())) {
+      const probe = isNote(md[2].trim());
+      return { kind: probe.note ? 'link' : 'other', indent, text: `[${md[1]}](${md[2]})`, line, ...probe };
+    }
+    return { kind: 'other', indent, text: rest, target: '', note: false, line };
+  }
+
+  /**
+   * US-1.3 | AC-1 to AC-5: turns ToC lists into embeds.
+   *
+   * A list is a run of consecutive list-item lines. When every item is an
+   * embed of a note or a link to a note (either syntax), each link item
+   * becomes an embed in place, keeping its indentation and dropping the
+   * bullet — unless this file already embeds that note explicitly (AC-5).
+   * Otherwise link items stay as written. Embed items lose their bullet in any
+   * list.
+   */
+  private expandTocLists(content: string, currentFile: string, explicitEmbeds: Set<string>): string {
+    const ITEM = /^\s*(?:[-*]|\d+\.)\s+/;
+    const lines = content.split('\n');
+    const out: string[] = [];
+    let i = 0;
+    while (i < lines.length) {
+      if (!ITEM.test(lines[i])) {
+        out.push(lines[i]);
+        i += 1;
+        continue;
+      }
+      const run: string[] = [];
+      while (i < lines.length && ITEM.test(lines[i])) run.push(lines[i++]);
+      const items = run.map(line => this.classifyTocItem(line, currentFile));
+      const isToc = items.every(item => item.kind !== 'other' && item.note);
+      for (const item of items) {
+        if (item.kind === 'embed') {
+          out.push(`${item.indent}${item.text}`);
+        } else if (item.kind === 'link' && isToc && !explicitEmbeds.has(item.target)) {
+          out.push(`${item.indent}!${item.text}`);
+        } else {
+          out.push(item.line);
+        }
+      }
+    }
+    return out.join('\n');
+  }
 
   // ── Provenance sentinel helpers ─────────────────────────────────────────────
   // A begin/end sentinel pair is injected around each vault file's content block

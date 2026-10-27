@@ -99,17 +99,18 @@ describe('nested ToC expansion', () => {
     assert.match(result.content, /Second chapter\./);
   });
 
-  it('a bullet list of markdown links becomes anchor links (not embeds)', () => {
+  it('a bullet list of markdown links is expanded as embedded files too (US-1.3 AC-1)', () => {
+    // Until 2026-10-27 this test asserted the opposite (anchor links, no
+    // embeds) and so pinned the defect US-1.3 describes; turned around when
+    // the defect was fixed.
     const files = {
       'index.md': '# TOC\n- [Ch 1](chapter1.md)\n- [Ch 2](chapter2.md)\n',
       'chapter1.md': '# Chapter 1\nMD link chapter one.\n',
       'chapter2.md': '# Chapter 2\nMD link chapter two.\n',
     };
     const result = new InMemoryVaultCompiler(files).compile('index.md');
-    // [text](file.md) list items are converted to anchor links, not embedded.
-    assert.doesNotMatch(result.content, /MD link chapter one\./);
-    assert.match(result.content, /\[Ch 1\]\(#chapter1\)/i);
-    assert.match(result.content, /\[Ch 2\]\(#chapter2\)/i);
+    assert.match(result.content, /MD link chapter one\.[\s\S]*MD link chapter two\./);
+    assert.doesNotMatch(result.content, /\[Ch 1\]\(/);
   });
 
   it('nested ToC expansion recurses into files that themselves contain embedded links', () => {

@@ -27,7 +27,9 @@ describe('compiled output link portability', () => {
 
   it('resolves URL-encoded vault links into anchors', () => {
     const encodedFiles = {
-      'index2compile.md': '# Index\n- [Spell](../Dir%20with%20Space/Target%20Spell.md)\n',
+      // A link in a sentence: a list item alone would be a ToC (US-1.3) and
+      // import the note instead of linking to it (changed 2026-10-27).
+      'index2compile.md': '# Index\nSee [Spell](../Dir%20with%20Space/Target%20Spell.md) here.\n',
       'Dir with Space/Target Spell.md': '# Target Spell\n',
     };
     const result = new InMemoryVaultCompiler(encodedFiles).compile('index2compile.md');

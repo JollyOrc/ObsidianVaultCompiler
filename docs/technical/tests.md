@@ -58,6 +58,17 @@ A change is not complete unless all of the following gates pass:
 - A nested list of markdown links is expanded as a ToC.
 - Nested ToC expansion recurses correctly.
 
+ToC lists (US-1.3, v0.15.1; `tests/integration/toc-lists.test.ts`):
+- Both syntaxes expand (the `index2compile.md` shape of 2026-10-27, URL-encoded
+  paths, numbered and nested lists, aliases); a list with any other item —
+  text, a link with more text, a website, a missing note, a non-note file, an
+  anchor-only link (also with a resolver that maps `#Heading` to the current
+  note, as Obsidian's may) — stays as written; a blank line ends a list; embed
+  items always lose their bullet; nested ToCs; explicit embeds stay links.
+- Mutation check 2026-10-27: 9 mutants; two first survived (no test for
+  anchor-only items, none for the expanded line itself) — tests added, all
+  caught.
+
 ### Epic 2 — Asset handling and deduplication
 - Images, PDFs, audio, video and generic files are copied to `assets/`.
 - Asset reference is rewritten to `assets/filename.ext`.

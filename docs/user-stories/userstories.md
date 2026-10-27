@@ -236,12 +236,59 @@ into the master file at the correct location
 of Contents and imported in order  
 **So that** section-level indexes are expanded automatically.
 
+*(Rewritten 2026-10-27 after a defect: `index2compile.md` lists
+`- [4 Glossary](Rulebook/Texts/4%20Glossary.md)` and
+`- [5 Back notes](Rulebook/Texts/5%20Back%20notes.md)` were not imported,
+because only `[[…]]` items were expanded. Decisions of the same day: both
+syntaxes expand alike; a list is a ToC only when every item is a note link.)*
+
+Definitions:
+- A **list** is a run of consecutive lines that are list items
+  (`- `, `* ` or `1. ` etc., with any indentation); a line that is not a list
+  item, including a blank line, ends it.
+- A **ToC item** is a list item whose whole text (trimmed) is exactly one of
+  `[[target]]`, `[[target|alias]]`, `[text](target)`, `![[target]]` or
+  `![alt](target)`, where the target (with any `#Heading`) resolves to a
+  markdown note in the vault. Links to websites (`https:`, `mailto:`), to
+  other files (images, PDFs) and to notes that do not exist are not ToC items.
+
 **Acceptance criteria**
-- A bullet or numbered list is interpreted as an embed list **only when every item
-  in the list is a markdown link** (wiki `[[…]]` or standard `[text](…)` syntax).
-  A list that contains even one plain-text item is left as-is and is not expanded.
-- Items are processed in listed order.
-- Nested ToCs expand recursively.
+- **AC-1 Both syntaxes.** In a list made only of ToC items, every item becomes
+  an embed in place, keeping its indentation and dropping the bullet:
+  `[[t]]` → `![[t]]`, `[[t|a]]` → `![[t|a]]`, `[x](t)` → `![x](t)`; embed
+  items stay embeds.
+  - `index2compile.md` (2026-10-27):
+    `- [[3 Bestiary]]` → `![[3 Bestiary]]` and
+    `- [4 Glossary](Rulebook/Texts/4%20Glossary.md)` →
+    `![4 Glossary](Rulebook/Texts/4%20Glossary.md)`; 4 Glossary and 5 Back
+    notes appear in the book after 3 Bestiary.
+  - `1. [[A]]` / `2. [B](B.md)` (numbered, mixed syntax) → `![[A]]` / `![B](B.md)`.
+  - `- [[A]]` / `  - [B](B.md)` (nested) → `![[A]]` / `  ![B](B.md)`.
+- **AC-2 Every item must be a ToC item.** A list with any other item is left
+  exactly as written, including its link items.
+  - `- [[A]]` / `- some text` → unchanged.
+  - `- [[A]] is the first` / `- [[B]]` → unchanged (the first item has more
+    than a link).
+  - `- [Inter](https://fonts.google.com/specimen/Inter)` / `- [[A]]` →
+    unchanged.
+  - `- [[Missing Note]]` / `- [[A]]` → unchanged (no note `Missing Note`);
+    the link warnings of US-8.3 report the missing target.
+  - Embed items are the exception: `- ![[A]]` and `- ![x](A.md)` lose their
+    bullet in any list, as before, so the embedded note does not start on a
+    list marker. `- ![[A]]` / `- some text` → `![[A]]` / `- some text`.
+    (Measured 2026-10-27: no list in the book mixes embed items with other
+    items.)
+- **AC-3 Order.** Items are embedded in listed order.
+- **AC-4 Nesting.** Nested ToCs expand recursively (an embedded note's own
+  ToC lists expand when that note is processed).
+- **AC-5 Already embedded.** An item whose note this file already embeds
+  explicitly (`![[…]]` or `![…](…)` anywhere in the file) stays a link, for
+  both syntaxes alike (existing rule for `[[…]]`, now also for `[x](t)`).
+- **AC-6 Same note twice.** A note listed in two ToCs is imported twice, as
+  today (e.g. spells of two schools). Notes that only want to point at other
+  notes write the links in a sentence, not as a list (the user rewrites the
+  glossary entries `Skilltree Branch` and `Reflex Skills`, decided
+  2026-10-27).
 
 ## Epic 2 — Asset handling and deduplication
 ### US-2.1 Copy embedded media to `assets/`
