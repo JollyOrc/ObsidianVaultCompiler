@@ -11,3 +11,5 @@ data.json
 /Example Vault/.obsidian/workspace.json
 # Compiled output of the example vault (rebuilt by every compile)
 /Example Vault/Export/
+# Public copy built by development/scripts/prepare-github-publish.sh (its own repository)
+/github-publish/
