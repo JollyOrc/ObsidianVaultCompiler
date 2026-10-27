@@ -130,7 +130,7 @@ export async function renderMapSvg(
     throw new Error('TextMapper plugin is not installed or enabled');
   }
   const container = dom.createContainer();
-  const ctx = { docId: `vault-compiler-${computeContentHash(code)}`, addChild: () => undefined };
+  const ctx = { docId: mapDocId(code), addChild: () => undefined };
   await plugin.processMarkdown(code, container, ctx);
   const svg = container.querySelector('svg');
   if (!svg) {
@@ -401,14 +401,249 @@ export async function renderTextMapperBlock(
   destinationPath: string,
   writer: OutputWriter,
   mapFont: MapFont,
-): Promise<void> {
-  const svg = await renderMapSvg(getTextMapperPlugin(app), code, {
+  tidyLabels: boolean,
+): Promise<{ skipped: string[]; unbreakable: boolean }> {
+  let svg = await renderMapSvg(getTextMapperPlugin(app), code, {
     createContainer: () => document.createElement('div'),
     serialize: element => new XMLSerializer().serializeToString(element),
   });
+  let report = { skipped: [] as string[], unbreakable: false };
+  if (tidyLabels) {
+    const tidied = tidyMapLabels(svg, mapDocId(code), canvasMeasure(mapFont.family), isHorizontalMap(code));
+    svg = tidied.svg;
+    report = { skipped: tidied.skipped, unbreakable: tidied.unbreakable };
+  }
   const prepared = prepareMapSvg(svg, mapFont.family, mapFont.css);
   const { width, height } = computePngDimensions(...Object.values(parseSvgDimensions(prepared)) as [number, number]);
   await writePngFromSvg(writer, prepared, destinationPath, width, height);
+  return report;
+}
+
+/**
+ * US-4.2 | AC-2; US-4.9: the `docId` given to the plugin for one map; the
+ * plugin suffixes its group ids with it (`labels-<docId>`).
+ */
+export function mapDocId(code: string): string {
+  return `vault-compiler-${computeContentHash(code)}`;
+}
+
+/**
+ * US-4.9 | AC-9: the key in map PNG names — the font key (US-4.8 AC-6), with
+ * `t` appended when labels are tidied.
+ */
+export function mapImageKey(fontKey: string, tidy: boolean): string {
+  return tidy ? `${fontKey}t` : fontKey;
+}
+
+/** US-4.9 | AC-2, AC-3: hex geometry of the plugin (Text Mapper v1.1.0). */
+const FLAT_DY = (100 * Math.sqrt(3)) / 2;
+const HEX = {
+  flat: { labelOffset: FLAT_DY * 0.8, width: 200 },
+  pointy: { labelOffset: 100 * 0.58, width: 2 * FLAT_DY },
+};
+/** US-4.9 | AC-3: share of the hex width a line may use (OD-L3). */
+const LINE_WIDTH_SHARE = 0.8;
+/** US-4.9 | AC-2: line height as a multiple of the font size (OD-L3). */
+const LINE_HEIGHT = 1.2;
+
+/**
+ * US-4.9 | AC-2: true for maps with an `option horizontal` line, which the
+ * plugin draws pointy-top.
+ */
+export function isHorizontalMap(code: string): boolean {
+  return /^\s*option\s+horizontal\b/m.test(code);
+}
+
+/**
+ * US-4.9 | AC-3: an SVG `font-size` in user units: `pt` × 4/3, `px` and plain
+ * numbers as they are; anything else (or nothing) counts as the plugin's
+ * default label size, 20pt.
+ */
+export function fontSizeToUnits(attr: string | undefined): number {
+  const match = attr?.trim().match(/^(\d+(?:\.\d+)?)\s*(pt|px)?$/);
+  if (!match) return (20 * 4) / 3;
+  const value = Number(match[1]);
+  return match[2] === 'pt' ? (value * 4) / 3 : value;
+}
+
+/**
+ * US-4.9 | AC-4: splits one word that is wider than `width` into a first part
+ * that fits and the rest, or null when not even 2 characters fit.
+ *
+ * Prefers the longest part ending in an existing `-` or `&` (no hyphen added);
+ * otherwise the longest prefix that fits with a hyphen. Both parts keep at
+ * least 2 characters.
+ */
+function splitWord(word: string, width: number, measure: (text: string) => number): [string, string] | null {
+  for (let i = word.length - 3; i >= 1; i--) {
+    if ((word[i] === '-' || word[i] === '&') && measure(word.slice(0, i + 1)) <= width) {
+      return [word.slice(0, i + 1), word.slice(i + 1)];
+    }
+  }
+  for (let p = word.length - 2; p >= 2; p--) {
+    const head = `${word.slice(0, p)}-`;
+    if (measure(head) <= width) return [head, word.slice(p)];
+  }
+  return null;
+}
+
+/**
+ * US-4.9 | AC-3, AC-4: breaks a label into lines of at most `width`.
+ *
+ * Words (split at whitespace) fill a line while it fits; a word wider than a
+ * line on its own is split by `splitWord` and its rest carries on as the next
+ * word. A word that cannot be split stays whole and sets `overflow`.
+ */
+export function breakLabel(
+  label: string,
+  width: number,
+  measure: (text: string) => number,
+): { lines: string[]; overflow: boolean } {
+  const pending = label.split(/\s+/).filter(word => word !== '');
+  const lines: string[] = [];
+  let line = '';
+  let overflow = false;
+  while (pending.length > 0) {
+    const word = pending.shift()!;
+    const candidate = line === '' ? word : `${line} ${word}`;
+    if (measure(candidate) <= width) {
+      line = candidate;
+    } else if (line !== '') {
+      lines.push(line);
+      line = '';
+      pending.unshift(word);
+    } else {
+      const parts = splitWord(word, width, measure);
+      if (parts === null) {
+        lines.push(word);
+        overflow = true;
+      } else {
+        lines.push(parts[0]);
+        pending.unshift(parts[1]);
+      }
+    }
+  }
+  if (line !== '') lines.push(line);
+  return { lines, overflow };
+}
+
+const unescapeXml = (text: string) =>
+  text.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
+const escapeXml = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+/**
+ * US-4.9: finds `<g id="<name>-<docId>">` (or `<g id="<name>">` for maps with
+ * `option global`) and the index just after its matching `</g>`.
+ */
+function findGroup(svg: string, name: string, docId: string): { start: number; innerStart: number; innerEnd: number; end: number } | null {
+  const open = new RegExp(`<g id="${name}(?:-${docId.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})?">`).exec(svg);
+  if (!open) return null;
+  let depth = 1;
+  const tags = /<(\/?)g\b[^>]*?(\/?)>/g;
+  tags.lastIndex = open.index + open[0].length;
+  for (let m = tags.exec(svg); m !== null; m = tags.exec(svg)) {
+    if (m[2] === '/') continue;
+    depth += m[1] === '/' ? -1 : 1;
+    if (depth === 0) {
+      return { start: open.index, innerStart: open.index + open[0].length, innerEnd: m.index, end: m.index + m[0].length };
+    }
+  }
+  return null;
+}
+
+/**
+ * US-4.9 | AC-1 to AC-6: tidies the labels of one map drawn by the plugin.
+ *
+ * Applies exactly these transforms (SCAR-001):
+ *   1. removes the `coordinates` group (hex numbers) with everything in it;
+ *   2. for every entry of the `labels` group — `<g>` + glow `<text>` + label
+ *      `<text>` (the latter optionally inside `<a>`) — breaks the label into
+ *      lines (`breakLabel`, width 80 % of the hex) and writes the same lines
+ *      into both texts, centred on the hex: one line keeps the text and moves
+ *      `y` to the centre; several lines become `<tspan x y>` with line height
+ *      1.2 × the label's font size. All other attributes and the `<a>` stay.
+ * A step whose group is missing or does not have this shape is skipped and
+ * named in `skipped`; the labels are then left exactly as drawn.
+ */
+export function tidyMapLabels(
+  svg: string,
+  docId: string,
+  measure: (text: string, fontSize: number) => number,
+  horizontal: boolean,
+): { svg: string; skipped: string[]; unbreakable: boolean } {
+  const skipped: string[] = [];
+  let out = svg;
+  let unbreakable = false;
+
+  const coords = findGroup(out, 'coordinates', docId);
+  if (coords) {
+    out = out.slice(0, coords.start) + out.slice(coords.end);
+  } else {
+    skipped.push('coordinates');
+  }
+
+  const geometry = horizontal ? HEX.pointy : HEX.flat;
+  const lineWidth = geometry.width * LINE_WIDTH_SHARE;
+  const labels = findGroup(out, 'labels', docId);
+  const TEXT = String.raw`<text\b[^>]*>[^<]*<\/text>`;
+  const ENTRY = new RegExp(String.raw`<g>(${TEXT})((?:<a\b[^>]*>)?)(${TEXT})((?:<\/a>)?)<\/g>`, 'y');
+  if (!labels) {
+    skipped.push('labels');
+  } else {
+    const inner = out.slice(labels.innerStart, labels.innerEnd);
+    const rebuilt: string[] = [];
+    let ok = true;
+    ENTRY.lastIndex = 0;
+    while (ENTRY.lastIndex < inner.length) {
+      const m = ENTRY.exec(inner);
+      if (!m || (m[2] === '') !== (m[4] === '')) {
+        ok = false;
+        break;
+      }
+      const [, glow, aOpen, text, aClose] = m;
+      const label = unescapeXml(text.replace(/^<text\b[^>]*>|<\/text>$/g, ''));
+      const attrs = text.match(/^<text\b([^>]*)>/)![1];
+      const x = attrs.match(/\bx="([^"]+)"/)?.[1];
+      const y = Number(attrs.match(/\by="([^"]+)"/)?.[1]);
+      if (x === undefined || Number.isNaN(y)) {
+        ok = false;
+        break;
+      }
+      const size = fontSizeToUnits(attrs.match(/\bfont-size="([^"]+)"/)?.[1]);
+      const centre = y - geometry.labelOffset;
+      const broken = breakLabel(label, lineWidth, t => measure(t, size));
+      unbreakable = unbreakable || broken.overflow;
+      const n = broken.lines.length;
+      const lineY = (k: number) => (centre + (k - (n + 1) / 2) * size * LINE_HEIGHT).toFixed(1);
+      const rewrite = (el: string) => {
+        const open = el.match(/^<text\b[^>]*>/)![0].replace(/\by="[^"]*"/, `y="${lineY(1)}"`);
+        const body = n <= 1
+          ? escapeXml(broken.lines[0] ?? '')
+          : broken.lines.map((l, i) => `<tspan x="${x}" y="${lineY(i + 1)}">${escapeXml(l)}</tspan>`).join('');
+        return `${open}${body}</text>`;
+      };
+      rebuilt.push(`<g>${rewrite(glow)}${aOpen}${rewrite(text)}${aClose}</g>`);
+    }
+    if (ok) {
+      out = out.slice(0, labels.innerStart) + rebuilt.join('') + out.slice(labels.innerEnd);
+    } else {
+      skipped.push('labels');
+    }
+  }
+  return { svg: out, skipped, unbreakable };
+}
+
+/**
+ * US-4.9 | AC-3: measures text with the map font on a canvas that is never
+ * attached to the document (US-4.4 AC-3); sizes are in SVG user units (px).
+ */
+function canvasMeasure(family: string): (text: string, fontSize: number) => number {
+  const context = document.createElement('canvas').getContext('2d');
+  return (text, fontSize) => {
+    if (!context) return text.length * fontSize * 0.5;
+    context.font = `${fontSize}px ${family}`;
+    return context.measureText(text).width;
+  };
 }
 
 /**

@@ -13,6 +13,7 @@ import {
 import { OutputWriter, type WriterFs } from './output-writer.ts';
 import {
   getTextMapperPlugin,
+  mapImageKey,
   parseMapAssetRef,
   prepareMapFont,
   renderTextMapperBlock,
@@ -33,6 +34,8 @@ interface VaultCompilerSettings {
   normaliseHeadings: boolean;
   /** US-4.8 | AC-1: map font; empty means Obsidian's note font. */
   mapFont: string;
+  /** US-4.9 | AC-7: no hex numbers, centred and wrapped labels in compiled maps. */
+  tidyMapLabels: boolean;
 }
 
 const DEFAULT_SETTINGS: VaultCompilerSettings = {
@@ -42,6 +45,7 @@ const DEFAULT_SETTINGS: VaultCompilerSettings = {
   enableTextMapper: true,
   normaliseHeadings: false,
   mapFont: '',
+  tidyMapLabels: true,
 };
 
 export default class VaultCompilerPlugin extends Plugin {
@@ -184,7 +188,7 @@ export default class VaultCompilerPlugin extends Plugin {
       const compiler = new InMemoryVaultCompiler(files, {
         enableTextMapper: this.settings.enableTextMapper,
         normaliseHeadings: this.settings.normaliseHeadings,
-        mapFontKey: mapFont.key,
+        mapFontKey: mapImageKey(mapFont.key, this.settings.tidyMapLabels),
         assetFolder: 'assets',
         resolve: (raw: string, currentFile: string) => resolver.resolve(raw, currentFile),
       });
@@ -226,6 +230,7 @@ export default class VaultCompilerPlugin extends Plugin {
           // US-4.2 | AC-5: one notice per compile; each map gets a placeholder below.
           new Notice('Vault Compiler: the Text Mapper plugin is not installed or enabled, so maps are left as placeholders.');
         }
+        const skippedSteps = new Set<string>();
         for (const ref of refs) {
           const hash = parseMapAssetRef(ref)?.hash;
           const code = hash ? blockMap.get(hash) : undefined;
@@ -239,7 +244,13 @@ export default class VaultCompilerPlugin extends Plugin {
             continue;
           }
           try {
-            await renderTextMapperBlock(this.app, code, destinationPath, writer, mapFont);
+            const tidy = await renderTextMapperBlock(this.app, code, destinationPath, writer, mapFont, this.settings.tidyMapLabels);
+            tidy.skipped.forEach(step => skippedSteps.add(step));
+            if (tidy.unbreakable) {
+              // US-4.9 | AC-4: once per map.
+              const alt = result.content.match(new RegExp('!\\[([^\\]]*)\\]\\(' + this.escapeRegExp(ref) + '\\)'))?.[1] ?? ref;
+              new Notice(`Vault Compiler: a label in map "${alt}" has a word too wide for its hex.`);
+            }
           } catch (error) {
             const message = (error as Error).message;
             result.content = result.content.replace(
@@ -247,6 +258,13 @@ export default class VaultCompilerPlugin extends Plugin {
               `<!-- TextMapper Render Failure: ${message} -->`
             );
           }
+        }
+        if (skippedSteps.size > 0) {
+          // US-4.9 | AC-6: once per compile.
+          new Notice(
+            `Vault Compiler: some maps were not tidied (${[...skippedSteps].join(', ')}): ` +
+            'the Text Mapper plugin drew them differently than expected.',
+          );
         }
       }
 
@@ -470,6 +488,21 @@ class VaultCompilerSettingTab extends PluginSettingTab {
           .setValue(this.plugin.settings.mapFont)
           .onChange(async value => {
             this.plugin.settings.mapFont = value;
+            await this.plugin.saveSettings();
+          })
+      );
+
+    new Setting(containerEl)
+      .setName('Tidy map labels')
+      .setDesc(
+        'In compiled maps, leave out the hex numbers, centre each label in its hex and break ' +
+        'long labels into lines. Maps inside Obsidian are not changed.'
+      )
+      .addToggle(toggle =>
+        toggle
+          .setValue(this.plugin.settings.tidyMapLabels)
+          .onChange(async value => {
+            this.plugin.settings.tidyMapLabels = value;
             await this.plugin.saveSettings();
           })
       );

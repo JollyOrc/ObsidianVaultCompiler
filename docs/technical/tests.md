@@ -171,6 +171,22 @@ Rendering through the installed plugin (v0.14.0; `tests/unit/textmapper-plugin.t
 - Not testable here: the plugin inside Obsidian, reading Obsidian's font files
   and the font of the PNG — manual check M14.
 
+Tidy map labels (US-4.9, v0.15.0; `tests/unit/map-labels.test.ts`):
+- Fixtures reproduce the plugin's SVG (coordinates group, glow + label pairs,
+  `<a>` for linked labels, `option global` ids, pointy-top offsets); text
+  widths come from a stand-in measure (0.48 × size per character) chosen so
+  no example sits on the 160-unit line limit.
+- Covered: hex numbers removed; centring (one and two lines, own label size,
+  pointy-top); breaks at spaces; hyphenation (longest prefix, `-`/`&` first,
+  2 characters each side, repeated splits, unbreakable words reported);
+  escaping of `&` on one and several lines; links kept; unknown structure
+  skipped and reported; the PNG key records tidying (AC-9); the setting.
+- Mutation check 2026-10-27: 16 mutants; two first survived — one was a
+  missing test (escaping in one-line labels, added), one an equivalent mutant
+  (replaced by one that makes the map-id suffix mandatory); all caught.
+- Not testable here: the plugin's SVG inside Obsidian, real text widths and
+  the look — manual check M15 (passed 2026-10-27).
+
 ### Epic 5 — Obsidian control commands
 - `meta-bind-embed`, `leaflet`, `calendarium` and `compressed-json` fences are
   removed from output.
@@ -403,5 +419,26 @@ Example vault `Example Vault`, Text Mapper v1.1.0 enabled.
    `assets/textmapper/` has new files ending `_2cb44a0b.png`. Clear the field
    again.
 5. Look at two other maps (e.g. Body Magic, Combat Skill Branches) at full size.
+6. Is anything missing, odd or ugly that this list did not ask about? Report
+   it even if it seems unrelated.
+
+### M15 — Tidy map labels (v0.15.0)
+
+Result 2026-10-27: all steps passed (reported by the user).
+
+Vault `Example Vault`, Text Mapper v1.1.0 enabled, "Map font" empty.
+
+1. The plugin list shows **0.15.0**.
+2. Settings: "Tidy map labels" is on. Compile into `Export`.
+3. Open the Body Magic map PNG (the one with `Limb Regeneration`). Expected:
+   - no hex numbers (`0402` etc.) anywhere;
+   - every label in the middle of its hex, with the white glow behind it;
+   - `Limb Regeneration` on two lines, both inside the hex;
+   - no label wider than its hex; long single words split with a hyphen.
+4. Look at two more maps (e.g. Elemental Magic, Combat Skill Branches) at
+   full size; note any label that touches the hex edge or overlaps another.
+5. Turn "Tidy map labels" off, compile again into `Export`: the maps look as
+   in v0.14 (numbers on top, labels at the bottom), and `assets/textmapper/`
+   has new files whose names do not end in `t.png`.
 6. Is anything missing, odd or ugly that this list did not ask about? Report
    it even if it seems unrelated.

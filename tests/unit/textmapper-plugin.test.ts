@@ -314,7 +314,8 @@ describe('US-4.8 AC-5, AC-6: one place builds and parses map names; fonts are pr
     const calls = [...main.matchAll(/await prepareMapFont\(this\.settings\.mapFont\)/g)];
     assert.equal(calls.length, 1);
     assert.ok(calls[0].index! < main.indexOf('new InMemoryVaultCompiler('));
-    assert.match(main, /mapFontKey: mapFont\.key/);
-    assert.match(main, /renderTextMapperBlock\(this\.app, code, destinationPath, writer, mapFont\)/);
+    // Narrowed by T-4.9-A: the key now also records tidying (US-4.9 AC-9).
+    assert.match(main, /mapFontKey: mapImageKey\(mapFont\.key, this\.settings\.tidyMapLabels\)/);
+    assert.match(main, /renderTextMapperBlock\(this\.app, code, destinationPath, writer, mapFont, /);
   });
 });

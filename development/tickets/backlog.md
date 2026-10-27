@@ -243,6 +243,31 @@ story IDs where possible.
 - **Not measured here:** whether `fetch` may read `public/fonts/*.woff2` inside
   Obsidian — M14 retest.
 
+## T-4.9-A — Tidy map labels: no hex numbers, centred and wrapped labels (v0.15.0)
+- **Source:** US-4.9 AC-1 to AC-9 (decisions OD-L1 to OD-L3, 2026-10-27).
+- **Changes (`plugin/src/textmapper.ts`):** `isHorizontalMap`, `fontSizeToUnits`,
+  `breakLabel(label, width, measure)` (spaces, then `-`/`&`, then hyphen;
+  at least 2 characters on each side), `tidyMapLabels(svg, docId, measure,
+  horizontal)` working on the plugin's SVG text (removes the coordinates
+  group; rebuilds each glow/label pair with centred `<tspan>` lines; reports
+  skipped steps and unbreakable words), `mapDocId(code)` shared with
+  `renderMapSvg`, `mapImageKey(fontKey, tidy)`, a canvas-based measure with the
+  map font; `renderTextMapperBlock(…, mapFont, tidyLabels)` tidies before
+  `prepareMapSvg` and returns what it skipped.
+- **`plugin/src/main.ts`:** setting `tidyMapLabels` (default `true`, toggle
+  "Tidy map labels"); passed to the renderer; PNG key from `mapImageKey`;
+  one notice per compile for skipped steps, one per map for unbreakable words.
+- **Class search (SCAR-017):** places that decide whether an existing map PNG
+  is reused — the PNG name (`mapAssetName` with the key from `main.ts`) and
+  `writePngFromSvg` (keeps existing files). Every input that changes the
+  drawing must be in the key: font (US-4.8 AC-6) and now tidying (US-4.9 AC-9).
+- **Guard search (SCAR-023):** `tests/unit/textmapper-plugin.test.ts` lines
+  317–318 pin `mapFontKey: mapFont.key` and the five-argument render call;
+  both are updated to the new key and call in this ticket.
+- **Tests:** `tests/unit/map-labels.test.ts` (red 2026-10-27).
+- **Not measured here:** the plugin's SVG inside Obsidian, real text widths,
+  and how the result looks — manual check M15.
+
 ## T-5.1 — Obsidian control command removal
 - **Source:** US-5.1
 - **Description:** Remove plugin control command fences and expand
@@ -297,6 +322,23 @@ story IDs where possible.
   - A failing test, lint error or type error stops `npm run build` before
     `main.js` is bundled, deployed or released (checked by mutation: one test
     made to fail, build exits non-zero and `main.js` is unchanged).
+- **Status:** Done 2026-10-27.
+
+### T-7.1-C — Example vault renamed to `Example Vault` (v0.14.2)
+- **Source:** US-7.1, `CLAUDE.md` (local development workflow).
+- **Found 2026-10-27:** the example vault folder was renamed from
+  `Example Vault` to `Example Vault`. `npm run deploy` copied into
+  the old path, and `plugin/manifest.json` — a symlink to the deployed
+  manifest — pointed into the old folder and was broken, which also breaks
+  `npm version` (`version-bump.mjs`) and `release.mjs`.
+- **Class search (SCAR-017):** `grep "Example Vault"` outside the
+  vault, `releases/` and `project-template/`: `plugin/package.json` (deploy),
+  the `plugin/manifest.json` symlink, `tests/manual-compile.mjs`, `README.md`,
+  `CLAUDE.md`, `AGENTS.md`, `docs/technical/tests.md` — all updated. Two
+  finished tickets below and the release notes keep the old name as history.
+- **Acceptance:** `npm run build` deploys `main.js` and `styles.css` into
+  `Example Vault/.obsidian/plugins/obsidian-vault-compiler/`, and the
+  manifest there shows the new version.
 - **Status:** Done 2026-10-27.
 
 ## T-7.2 — Context-menu compilation

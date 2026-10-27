@@ -374,7 +374,9 @@ from its `main.js` and `src/` on 2026-10-27; **not yet measured in Obsidian**
   stroke-width="3"` draws the black hex outlines.
 - The first child of the `<svg>` after its header is a background
   `<rect … fill="white">` covering the whole `viewBox`.
-- A label `"A|B"` is split on `|`; the map shows `A`.
+- A label `"A|B"` is split on `|`; the map shows `B` and links to `A`
+  (corrected 2026-10-27; it said "shows `A`" before, which only looked right
+  because the vault's labels repeat the same text on both sides).
 - No `font-family` is set anywhere; in Obsidian the text inherits the note font.
 
 **Acceptance criteria**
@@ -531,6 +533,104 @@ Obsidian itself draws the maps in Inter. Measured in Obsidian's console.)*
   *(Measured 2026-10-27, v0.14.0: a second compile into the same folder with
   a new font kept all 10 PNGs from the first compile, so the change did not
   show.)*
+
+### US-4.9 Tidy map labels in compiled maps
+**As a** vault owner  
+**I want** compiled maps without hex numbers, with each label centred in its
+hex and broken into lines where it would not fit  
+**So that** labels like "Limb Regeneration" stay inside their hex in print.
+
+*(Written 2026-10-27; decisions OD-L1 to OD-L3 taken the same day, see the
+end of the story.)*
+
+Only the compiled PNG changes; maps inside Obsidian stay as the plugin draws
+them. The plugin is not modified, forked or copied: the compiler changes the
+SVG the plugin returns, before it becomes a PNG (like US-4.2 AC-4).
+
+What the plugin draws (Text Mapper v1.1.0, read from its source on 2026-10-27;
+confirmed in Obsidian by M15 the same day):
+- Hex centre of hex `XXYY`, default (flat-top) maps: `x = XX × 150`,
+  `y = YY × 173.2 − (XX odd ? 86.6 : 0)`. Hex 0402 → (600, 346.4); hex 0503 →
+  (750, 433.0). The hex is 200 wide at its centre and 173.2 high; its corners
+  are (±100, 0) and (±50, ±86.6) around the centre.
+- With `option horizontal` (pointy-top) the offsets are 58 instead of 69.3 and
+  the hex is 173.2 wide.
+- Hex numbers: one `<g id="coordinates-<map id>">` with one `<text>` per hex at
+  `y = centre − 69.3` (flat-top), e.g. `<text … x="600.0" y="277.1">0402</text>`.
+- Labels: one `<g id="labels-<map id>">`; per labelled hex a `<g>` with two
+  `<text>` elements at `x = centre`, `y = centre + 69.3`: first the glow
+  (`stroke="white" stroke-width="5pt"`), then the label; a label written
+  `"Link|Label"` has its second `<text>` inside an `<a href="Link">`. Both
+  carry `font-size="20pt"` (26.7 units) and `dy="5px"` unless the map sets its
+  own label attributes or a size per label.
+
+**Acceptance criteria**
+- **AC-1 Hex numbers removed.** The `coordinates-<map id>` group is removed
+  with everything in it; nothing else changes.
+  - Hex 0402: `<text … y="277.1">0402</text>` is gone; the hex, its fill, its
+    outline and its label stay.
+- **AC-2 Labels centred.** Each label group (glow and label alike) is moved so
+  its block of lines is centred on the hex centre: with `n` lines of line
+  height `L`, line `k` (from 1) gets `y = centre + (k − (n + 1) / 2) × L`;
+  `x` stays the centre. `dy`, font and size attributes are kept.
+  - One line, hex 0402: `y` 415.7 → 346.4.
+  - Two lines, `L` = 1.2 × font size = 32 at 20pt (OD-L3): `y` 330.4 and 362.4.
+- **AC-3 Line breaks at spaces.** A label wider than the line width `W` is
+  split at spaces: words are added to a line while the line, measured with the
+  map font (US-4.8) and the label's own size, is at most `W`; the next word
+  starts a new line. Lines are written as `<tspan x="<centre>" y="…">` inside
+  both the glow and the label text, so the white glow stays behind every line.
+  - `W` = 80 % of the hex width at its centre: 160 for flat-top hexes, 138.6
+    for pointy-top (OD-L3).
+  - Measured widths (example, at 20pt) `Limb` 55, `Regeneration` 150,
+    `Limb Regeneration` 212: two lines, `Limb` / `Regeneration`.
+  - `Ice Crystal`, 135 wide: one line, unchanged apart from AC-2.
+  - `Above the Elements` with `Above the` 120 and `Above the Elements` 230:
+    `Above the` / `Elements`.
+- **AC-4 A word wider than `W` is hyphenated** (OD-L2). Its first part is the
+  longest prefix that fits on a line of its own — measured with the hyphen it
+  gets — keeping at least 2 characters on each side; the rest of the word
+  carries on as the next word (and is split again if still too wide).
+  - If the word already contains `-` or `&` and the part up to and including
+    it fits, it breaks there instead, without adding a hyphen.
+  - `Inconvenience` with widths `Inconveni-` 150 and `Inconvenie-` 162 →
+    `Inconveni-` / `ence`.
+  - `Repair&Manipulate` with `Repair&` 105 → `Repair&` / `Manipulate`.
+  - `Regeneration` at 150 fits whole and is not hyphenated.
+  - A word whose first 2 characters plus a hyphen are already wider than `W`
+    (only possible with a huge label size) is left whole, and the compile
+    warns once per map.
+  - Text is measured unescaped and written escaped (`&` → `&amp;`).
+- **AC-5 Linked labels.** For `"Link|Label"` the `<a href="Link">` stays
+  around the label's `<text>`; only the text inside is split into lines.
+- **AC-6 Unknown structure.** If a map has no `coordinates-` or `labels-` group
+  of the shape above (a different plugin version), that step is skipped for the
+  map and one notice per compile says so; the map is never drawn half-changed.
+- **AC-7 Setting.** One toggle "Tidy map labels", on by default, switches
+  AC-1 to AC-6 together; off gives the maps of v0.14.2 (OD-L1). Tests and the
+  manual check cover both values.
+- **AC-8** The map in Obsidian (reading and editing view) is unchanged.
+- **AC-9 The PNG name records tidying.** With "Tidy map labels" on, the key in
+  the PNG name (US-4.8 AC-6) gets a `t` appended: `Georgia, serif` →
+  `4df49e48_2cb44a0bt.png`; off → `4df49e48_2cb44a0b.png`, as in v0.14. So a
+  compile never shows an untidied PNG from an earlier compile, or the other
+  way round. *(Added 2026-10-27 while coding: the same kind of stale PNG as
+  the font finding of M14.)*
+
+**Decisions (2026-10-27)**
+- **OD-L1:** one toggle "Tidy map labels", on by default (not three toggles,
+  not always on).
+- **OD-L2:** a word wider than a line is hyphenated (not left as is, not
+  shrunk). The break after an existing `-` or `&` is a refinement added when
+  writing the rule; the vault's longest map words are `Repair&Manipulate`,
+  `Inconvenience`, `Intimidating`, `Amdidextrous`, `Regeneration`.
+- **OD-L3:** `W` = 80 % of the hex width at its centre, line height 1.2 × font
+  size, fixed (not settings); to be checked by eye in M15.
+
+**Not measured yet:** the plugin's SVG structure inside Obsidian, and text
+widths, which depend on the map font — measured with the canvas in Obsidian at
+compile time. The examples' widths are illustrations for the rule, not
+measurements.
 
 ## Epic 5 — Obsidian control commands
 
