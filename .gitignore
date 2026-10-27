@@ -2,3 +2,12 @@
 node_modules/
 main.js
 data.json
+
+# Kept out of the repository on purpose (2026-10-27)
+/project-template/
+/Example Vault/Obsidian2Typst/
+/Example Vault/.obsidian/plugins/Obsidian2Typst/
+# Rewritten by Obsidian on every pane or note switch
+/Example Vault/.obsidian/workspace.json
+# Compiled output of the example vault (rebuilt by every compile)
+/Example Vault/Export/
