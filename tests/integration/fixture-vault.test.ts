@@ -218,7 +218,8 @@ describe('fixture vault — ToC order', () => {
   it('region-map.md content appears after A and B content in the output', () => {
     // region-map.md is the third ToC entry in index2compile.md
     const posB = orderedResult.content.indexOf('Hello from B.');
-    const posMap = orderedResult.content.indexOf('Region Map');
+    // US-6.1 title rule (2026-10-27): hyphens are kept, so `region-map.md` → `Region-map`.
+    const posMap = orderedResult.content.indexOf('## Region-map');
     assert.ok(posMap !== -1, 'region-map.md heading not found in output');
     assert.ok(posB < posMap, `B content (pos ${posB}) should precede region-map (pos ${posMap})`);
   });

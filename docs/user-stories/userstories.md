@@ -430,22 +430,23 @@ Applies when "Normalise headings" (US-6.3) is **off**. When it is on, US-6.3
 to US-6.5 decide the headings instead (decided 2026-10-27, OD-4).
 
 **Acceptance criteria**
-- Every embedded markdown file (not the root file) gets one heading from its
+- **AC-1** Every embedded markdown file (not the root file) gets one heading from its
   filename. Its text follows the **title rule** of US-6.4 (prefix and extension
   removed, first letter upper-cased, everything else as written):
   `2.2.2 Third-Level.md` → `Third-Level`; `notes.md` → `Notes`.
-- The heading level is the **count of dot-separated segments** in the numeric
+- **AC-2** The heading level is the **count of dot-separated segments** in the numeric
   prefix, after trailing `.0` segments are dropped, capped at h6 (decided
   2026-10-27): `1 X.md`, `1.0 X.md`, `10.0 X.md` → h1; `1.1 X.md`, `3.2 X.md` →
   h2; `1.1.1 X.md` → h3; `1.1.1.1 Detail.md` → `#### Detail`.
-- An unnumbered filename receives a level-2 heading.
-- If the first non-empty line of an included file is itself a heading, that line
+- **AC-3** An unnumbered filename receives a level-2 heading.
+- **AC-4** If the first non-empty line of an included file is itself a heading, that line
   is removed and replaced by the filename heading; otherwise the filename heading
   is put before the content.
   - `1.2 Combat.md` = `# Fighting` / `text` → `## Combat` / `text`.
-- The plugin's "off" setting gives this result. *(Measured 2026-10-27: it did
-  not; `false` kept every heading as written and US-6.1 ran only when the option
-  was absent, which only the tests did.)*
+- **AC-5** The plugin's "off" setting gives this result, exactly as when the
+  option is absent. *(Until v0.11.0 it did not: `false` kept every heading as
+  written and US-6.1 ran only when the option was absent, which only the tests
+  did.)*
 
 ### US-6.2 Reporting and statistics
 **As a** vault owner  
@@ -481,9 +482,8 @@ Terms used in US-6.3 to US-6.5:
   earlier embeds and the embedding file's own title do not count. 0 when there
   is none.
 
-Examples marked *(rule)* were derived from the decisions of 2026-10-27 and are
-not yet produced by the compiler; the tests measure them. All others were
-measured with v0.10.0.
+Every example below is checked by the integration tests and was produced by
+the compiler at v0.11.0 (2026-10-27).
 
 **Acceptance criteria**
 
@@ -501,14 +501,14 @@ measured with v0.10.0.
   - `1 Overview.md` = `# Overview` + `![[1.3.2 Magic.md]]`;
     `1.3.2 Magic.md` = `# Magic`. Output: `# Overview`, then `### Magic`.
   - Root `# The Rulebook` / `![[1 Player Section.md]]` → `# The Rulebook`,
-    `# Player Section` *(rule)* (siblings; the root's heading does not count for
+    `# Player Section` (siblings; the root's heading does not count for
     prefixed files).
 - **AC-4 Unprefixed files: one rule for every kind.** Heading-first files,
   preamble files (US-6.4), pass-throughs (US-6.5) and section embeds (AC-7) are
   placed at **last original heading + 1**; when there is no original heading
   above the embed, at **parent depth + 1** (OD-2).
   - Root `# Book` / `## Chapter` / `![[X.md]]` → `### X` for heading-first,
-    preamble and wrapper `X.md`, and `### Sec` for `![[X.md#Sec]]` *(rule)*.
+    preamble and wrapper `X.md`, and `### Sec` for `![[X.md#Sec]]`.
   - `1 Overview.md` = `# Overview` + `![[Details.md]]`; `Details.md` =
     `# Details` → `# Overview`, `## Details`.
   - The same `Details.md` embedded from `1.3.2 Magic.md` (no other heading above
@@ -522,10 +522,10 @@ measured with v0.10.0.
   heading shifts by `depth − level of the replaced heading`, keeping their
   relative levels (OD-1).
   - `1.2 Combat.md` = `# Fighting` / `## Rounds` → `## Combat` / `### Rounds`
-    *(rule)*.
+   .
   - `1.3.2 Magic.md` = `# Magic` / `## Body Magic` / `### Spells` → `### Magic` /
     `#### Body Magic` / `##### Spells`.
-  - `1.2 Multi.md` = `# First` / `# Second` → `## Multi` / `## Second` *(rule)*.
+  - `1.2 Multi.md` = `# First` / `# Second` → `## Multi` / `## Second`.
 - **AC-7 Section embeds.** For `![[file.md#Heading]]` and
   `![alt](file.md#Heading)` the target's prefix is not consulted and the
   section's heading text is kept. The section's shallowest heading lands at the
@@ -533,7 +533,7 @@ measured with v0.10.0.
   - `1.2 Rules.md` = `# Rules` + `![[1.3.2 Magic.md#Body Magic]]` →
     `## Rules`, `### Body Magic`, `#### Spells`.
   - Root `![[M.md#Body Magic]]`, `M.md` = `# Magic` / `## Body Magic` /
-    `### Spells` → `# Body Magic`, `## Spells` *(rule)*.
+    `### Spells` → `# Body Magic`, `## Spells`.
 - **AC-8 Ceiling.** A heading that would go past h6 becomes h6, and a
   `WarningDetail` whose message contains `clamped` is recorded. No comment is
   written into the compiled output; the warning list and the warnings logfile
@@ -554,7 +554,7 @@ measured with v0.10.0.
     `![[1.2.3 Subsection.md]]`; `1.2.3 Subsection.md` = `# Subsection` →
     `# Chapter`, `## Section`, `### Subsection`.
   - `1.2 Sec.md` = `Intro.` / `# Inner` / `![[X.md]]`; `X.md` = `# X head` →
-    `## Sec`, `### Inner`, `#### X` *(rule)*.
+    `## Sec`, `### Inner`, `#### X`.
 
 **Out of scope (for now)**
 - Renumbering or rewriting the numeric prefix text in headings.
@@ -673,13 +673,13 @@ with its heading text kept (US-6.3 AC-7).
   wrapper's depth with the target's title.
   - Root `![[A.md]]`; `A.md` = `![[B.md]]` (also with blank lines, tabs or the
     `![](B.md)` syntax); `B.md` = `# Real Heading` / `Content` → `# B`,
-    `Content`, no `# A` *(rule)*.
+    `Content`, no `# A`.
 - **AC-2 Own content.** Any other non-whitespace text in the wrapper makes it a
   preamble file (US-6.4). `A.md` = `Some intro text.` / `![[B.md]]`, `B.md` =
-  `# B Heading` → `# A`, `## B` *(rule)*.
+  `# B Heading` → `# A`, `## B`.
 - **AC-3 Two or more embeds.** Not a pass-through. `A.md` = `![[B.md]]` /
   `![[C.md]]`, `B.md` = `# B Heading`, `C.md` = `# C Heading` → `# A`, `## B`,
-  `## C` *(rule)*.
+  `## C`.
 - **AC-4 Preamble target.** Not a pass-through. `B.md` = `Not a heading.` /
   `# Internal Heading` → `# A`, `## B`, `### Internal Heading`.
 - **AC-5 Headingless target.** Not a pass-through. `B.md` = `Just some text.`
@@ -691,20 +691,20 @@ with its heading text kept (US-6.3 AC-7).
   - `B.md` = `# Top` / `## Middle` / `### DeepSection` / `Content` with
     `A.md` = `![[B.md#DeepSection]]` → `# DeepSection`.
   - Root `# Book` / `## Chapter` / `![[A.md]]`, `A.md` = `![[B.md#Section]]` →
-    `### Section` *(rule; was `## Section`)*.
+    `### Section` *(was `## Section` before v0.11.0)*.
 - **AC-7 Prefix depth is kept.** `2.3 Overview.md` = `![[B.md]]`; `B.md` =
   `# My Heading` / `## Sub-section` → `## B`, `### Sub-section`, no
-  `## Overview` *(rule)*. `1.2.3 Deep.md` = `![[Target.md]]` → `### Target`;
-  `1 Wrapper.md` → `# Target` *(rule)*.
+  `## Overview`. `1.2.3 Deep.md` = `![[Target.md]]` → `### Target`;
+  `1 Wrapper.md` → `# Target`.
 - **AC-8 Chains.** Root `![[A.md]]`, `A.md` = `![[B.md]]`, `B.md` =
   `   ![[C.md]]   `, `C.md` = `# Deep Heading` / `## Sub` → `# C`, `## Sub`, no
-  title for A or B *(rule)*. With `2.1 Chapter.md` in place of `A.md` → `## C`,
-  `### Section` *(rule)*. The chain stops (and the first file gets a title) when
+  title for A or B. With `2.1 Chapter.md` in place of `A.md` → `## C`,
+  `### Section`. The chain stops (and the first file gets a title) when
   a link in it has two embeds or ends in a preamble file.
 - **AC-9 Not an original heading.** Root `# Own Heading` / `![[A.md]]` /
   `![[NoPrefixPreamble.md]]`, `A.md` = `![[B.md]]`, `B.md` = `# B Heading`,
   `NoPrefixPreamble.md` = `Preamble text.` → `# Own Heading`, `## B`,
-  `## NoPrefixPreamble` *(rule; B was `# B Heading`)*.
+  `## NoPrefixPreamble` *(B was `# B Heading` before v0.11.0)*.
 - **AC-10 Toggle off.** No pass-through; US-6.1 applies to A and B.
 
 ### Decisions on US-6.1 and US-6.3 to US-6.5 (2026-10-27)
@@ -730,14 +730,22 @@ marked as not measured.
 
 ### Known defects (found 2026-10-27)
 
-- **KD-1 Links to normalised files point at anchors that do not exist.** With
+- **KD-1 (fixed in v0.11.0) Links to normalised files pointed at anchors that did not exist.** With
   the toggle on, `[[1.2 Third-Level]]` becomes `[1.2 Third Level](#1.2-third-level)`
   while the heading is `## Third-Level`; `[[1.2 Combat]]` to a file starting with
   `# Fighting` becomes `#1.2-combat` while the heading is `## Fighting`. Link
   labels and anchors use `titleFromFilename` (hyphens to spaces, prefix kept,
   words title-cased); the injected titles use a different derivation
-  (SCAR-001). Violates US-8.3. Fixed by the single title rule (US-6.4), which
-  link labels and anchors must also use.
+  (SCAR-001). Violated US-8.3. Fixed by the single title rule (US-6.4), which
+  link labels and anchors now also use. Measured on the example vault: anchor
+  links without a matching heading went from 68 to 23 (toggle on) and from 146
+  to 22 (toggle off); the rest are KD-2.
+- **KD-2 Links written to a heading inside a note keep their raw target.**
+  Authors' links such as `[Grit](#Grit)` or
+  `[Fighting pool](#The%20Fighting%20and%20Success%20Pools)` are left as
+  written, so they do not match the slugified anchor of the heading
+  (`#grit`). 23 such links in the example vault (2026-10-27). Not decided;
+  touches US-2.3 and US-3.1.
 
 ## Epic 7 — Obsidian plugin delivery
 

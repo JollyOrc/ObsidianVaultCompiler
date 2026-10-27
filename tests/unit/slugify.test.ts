@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { slugify, headingLevel, titleFromFilename, startsWithHeading, stripLeadingHeading } from '../../plugin/src/utils.ts';
+import { slugify, headingLevel, startsWithHeading, stripLeadingHeading } from '../../plugin/src/utils.ts';
 
 describe('slugify', () => {
   it('preserves numeric prefixes', () => {
@@ -21,12 +21,6 @@ describe('headingLevel', () => {
 
   it('defaults unnumbered files to level 2', () => {
     assert.equal(headingLevel('Regular Title.md'), 2);
-  });
-});
-
-describe('titleFromFilename', () => {
-  it('removes the extension', () => {
-    assert.equal(titleFromFilename('2.9 Treasure and Equipment.md'), '2.9 Treasure and Equipment');
   });
 });
 

@@ -1011,3 +1011,66 @@ Once green:
 1. Build and lint: `npm run build && npm run lint`.
 2. Deploy to the example vault (`Example Vault`).
 3. Write `claude/v0.9.0-release.md` in the project.
+
+---
+
+## Heading decisions of 2026-10-27 (v0.11.0)
+
+Implements OD-1 to OD-6 and fixes KD-1 (US-6.1, US-6.3 to US-6.5, US-2.3).
+Tests written first and red on 2026-10-27 (49 integration tests plus
+`tests/unit/title.test.ts`). Class search (SCAR-017): every place that derives
+a title or a heading depth in `plugin/src/compiler.ts` —
+`titleFromFilename` (5 call sites: pass-through `headingMap`, the three
+auto-heading branches, `convertLinks` label/slug), the inline title in
+`applyHeadingNormalisation`, the three `targetDepth` branches, the
+pass-through `ptTargetDepth`, `shiftSectionHeadings` (two callers) and the
+inline section shift of the anchor pass-through.
+
+### T-6.4-G — One title rule
+- **Source:** US-6.4 title rule, US-6.1 AC-1, US-2.3, KD-1.
+- **Change:** add `titleFromBasename` to `utils.ts` with its transforms listed
+  (SCAR-001); use it for every injected or replaced heading, US-6.1 headings,
+  `headingMap`, and link labels and slugs. Remove `titleFromFilename`.
+- **Tests:** `tests/unit/title.test.ts`, `tests/integration/heading-anchors.test.ts`.
+- **Status:** Done 2026-10-27 (v0.11.0).
+
+### T-6.1-B — "Off" means US-6.1
+- **Source:** US-6.1, US-6.3 AC-1 (OD-4).
+- **Change:** normalise only when `normaliseHeadings === true`; otherwise apply
+  US-6.1 (also for `false`, which the plugin passes).
+- **Tests:** `tests/integration/auto-heading.test.ts` (both `false` and absent).
+- **Status:** Done 2026-10-27 (v0.11.0).
+
+### T-6.3-F — The title replaces the first heading
+- **Source:** US-6.3 AC-6 (OD-1).
+- **Change:** in `applyHeadingNormalisation`, the heading-first branch replaces
+  the first heading line with the title at the depth and shifts the rest.
+- **Tests:** heading-normalisation AC-1, AC-6, "multiple headings".
+- **Status:** Done 2026-10-27 (v0.11.0).
+
+### T-6.3-G — One depth rule for unprefixed files, per embed position
+- **Source:** US-6.3 AC-4 (OD-2), US-6.4 AC-2/AC-3/AC-10, US-6.5 depth.
+- **Change:** depth = last original heading + 1, else parent depth + 1, for
+  heading-first, preamble and pass-through files. The heading context is
+  taken at each embed's own line: embeds are expanded line by line while the
+  original headings are tracked, instead of by index into a list that image
+  and section embeds did not consume (they shifted later embeds' context).
+- **Tests:** heading-normalisation AC-4 (six tests), AC-11.
+- **Status:** Done 2026-10-27 (v0.11.0).
+
+### T-6.3-H — Section embeds at the AC-4 depth, both ways
+- **Source:** US-6.3 AC-7 (OD-3), US-6.5 AC-6.
+- **Change:** one helper shifts a section so its shallowest heading lands at a
+  given depth (up or down, h1–h6 clamp with a warning); used by wiki and
+  markdown section embeds and by the anchor pass-through. Remove
+  `shiftSectionHeadings`.
+- **Tests:** heading-normalisation AC-4 section tests, section embed (root).
+- **Status:** Done 2026-10-27 (v0.11.0).
+
+### T-6.5-F — A pass-through shows the target as if embedded at the wrapper depth
+- **Source:** US-6.5 "What the pass-through produces" (OD-6).
+- **Change:** expand a whole-file target with a forced depth (its own prefix
+  and the floor are not consulted); the target's title replaces its first
+  heading; `headingMap` of the wrapper is the heading the pass-through shows.
+- **Tests:** pass-through AC-1 to AC-9 and the three OD-6 tests.
+- **Status:** Done 2026-10-27 (v0.11.0).

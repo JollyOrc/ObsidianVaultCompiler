@@ -55,7 +55,7 @@ describe('pass-through embed: AC-1 whitespace-only wrapper is a pass-through', (
       'B.md': '# Real Heading\nContent',
     };
     const result = compile(files, 'index.md');
-    assert.match(result.content, /^# Real Heading/m);
+    assert.match(result.content, /^# B$/m);
     assert.doesNotMatch(result.content, /^# A/m);
   });
 
@@ -69,7 +69,7 @@ describe('pass-through embed: AC-1 whitespace-only wrapper is a pass-through', (
       'B.md': '# Real Heading\nContent',
     };
     const result = compile(files, 'index.md');
-    assert.match(result.content, /^# Real Heading/m);
+    assert.match(result.content, /^# B$/m);
     assert.doesNotMatch(result.content, /^# A/m);
   });
 
@@ -83,7 +83,7 @@ describe('pass-through embed: AC-1 whitespace-only wrapper is a pass-through', (
       'B.md': '# Real Heading\nContent',
     };
     const result = compile(files, 'index.md');
-    assert.match(result.content, /^# Real Heading/m);
+    assert.match(result.content, /^# B$/m);
     assert.doesNotMatch(result.content, /^# A/m);
   });
 
@@ -97,7 +97,7 @@ describe('pass-through embed: AC-1 whitespace-only wrapper is a pass-through', (
       'B.md': '# Real Heading\nContent',
     };
     const result = compile(files, 'index.md');
-    assert.match(result.content, /^# Real Heading/m);
+    assert.match(result.content, /^# B$/m);
     assert.doesNotMatch(result.content, /^# A/m);
   });
 });
@@ -119,7 +119,7 @@ describe('pass-through embed: AC-2 own content disqualifies pass-through', () =>
     };
     const result = compile(files, 'index.md');
     assert.match(result.content, /^# A/m);
-    assert.match(result.content, /^## B Heading/m);
+    assert.match(result.content, /^## B$/m);
   });
 
   it('file with text after embed gets preamble title, not pass-through', () => {
@@ -154,8 +154,8 @@ describe('pass-through embed: AC-3 multiple embeds disqualify pass-through', () 
     };
     const result = compile(files, 'index.md');
     assert.match(result.content, /^# A/m);
-    assert.match(result.content, /^## B Heading/m);
-    assert.match(result.content, /^## C Heading/m);
+    assert.match(result.content, /^## B$/m);
+    assert.match(result.content, /^## C$/m);
   });
 });
 
@@ -259,8 +259,8 @@ describe('pass-through embed: AC-6 anchor embed is a pass-through', () => {
 
   it('anchor embed at non-root depth places section heading at that depth', () => {
     /**
-     * US-6.5 | AC-6: A.md is embedded at h2 depth (from parent's "## Chapter").
-     * The anchor section heading appears at h2, not h1.
+     * US-6.5 | AC-6 + US-6.3 AC-4 (OD-2): A.md is embedded below "## Chapter",
+     * so the anchor section heading appears at h3 (was h2 before 2026-10-27).
      */
     const files = {
       'index.md': '# Book\n## Chapter\n![[A.md]]',
@@ -269,7 +269,7 @@ describe('pass-through embed: AC-6 anchor embed is a pass-through', () => {
     };
     const result = compile(files, 'index.md');
     assert.doesNotMatch(result.content, /^## A/m);
-    assert.match(result.content, /^## Section/m);
+    assert.match(result.content, /^### Section$/m);
   });
 });
 
@@ -291,7 +291,7 @@ describe('pass-through embed: AC-7 prefix depth preserved through pass-through',
       'B.md': '# My Heading\nSub content\n## Sub-section',
     };
     const result = compile(files, 'index.md');
-    assert.match(result.content, /^## My Heading/m);
+    assert.match(result.content, /^## B$/m);
     assert.match(result.content, /^### Sub-section/m);
     assert.doesNotMatch(result.content, /^## Overview/m);
   });
@@ -307,7 +307,7 @@ describe('pass-through embed: AC-7 prefix depth preserved through pass-through',
       'Target.md': '# Target Heading\n## Sub',
     };
     const result = compile(files, 'index.md');
-    assert.match(result.content, /^### Target Heading/m);
+    assert.match(result.content, /^### Target$/m);
     assert.match(result.content, /^#### Sub/m);
     assert.doesNotMatch(result.content, /^### Deep/m);
   });
@@ -323,7 +323,7 @@ describe('pass-through embed: AC-7 prefix depth preserved through pass-through',
       'Target.md': '# Target Heading\nBody',
     };
     const result = compile(files, 'index.md');
-    assert.match(result.content, /^# Target Heading/m);
+    assert.match(result.content, /^# Target$/m);
     assert.doesNotMatch(result.content, /^# Wrapper/m);
   });
 });
@@ -345,7 +345,7 @@ describe('pass-through embed: AC-8 recursive pass-through chain', () => {
       'C.md': '# Deep Heading\nContent\n## Sub',
     };
     const result = compile(files, 'index.md');
-    assert.match(result.content, /^# Deep Heading/m);
+    assert.match(result.content, /^# C$/m);
     assert.match(result.content, /^## Sub/m);
     assert.doesNotMatch(result.content, /^# A/m);
     assert.doesNotMatch(result.content, /^# B/m);
@@ -363,7 +363,7 @@ describe('pass-through embed: AC-8 recursive pass-through chain', () => {
       'C.md': '# Chapter Heading\n## Section',
     };
     const result = compile(files, 'index.md');
-    assert.match(result.content, /^## Chapter Heading/m);
+    assert.match(result.content, /^## C$/m);
     assert.match(result.content, /^### Section/m);
     assert.doesNotMatch(result.content, /^## Chapter$/m); // no "## Chapter" title from prefix file
   });
@@ -380,8 +380,8 @@ describe('pass-through embed: AC-8 recursive pass-through chain', () => {
     };
     const result = compile(files, 'index.md');
     assert.match(result.content, /^# A/m);
-    assert.match(result.content, /^## B Heading/m);
-    assert.match(result.content, /^## C Heading/m);
+    assert.match(result.content, /^## B$/m);
+    assert.match(result.content, /^## C$/m);
   });
 
   it('chain stops when intermediate file has non-heading target', () => {
@@ -422,6 +422,7 @@ describe('pass-through embed: AC-9 pass-through result does not count as origina
     };
     const result = compile(files, 'index.md');
     assert.match(result.content, /^# Own Heading/m);
+    assert.match(result.content, /^## B$/m); // pass-through below "# Own Heading" (OD-2, OD-6)
     assert.match(result.content, /^## NoPrefixPreamble/m); // lastOriginalHeadingLevel=1 → title h2
   });
 });
@@ -431,10 +432,10 @@ describe('pass-through embed: AC-9 pass-through result does not count as origina
 // ---------------------------------------------------------------------------
 
 describe('pass-through embed: AC-10 pass-through disabled when normaliseHeadings is off', () => {
-  it('single-embed wrapper embeds verbatim without pass-through magic when toggle is off', () => {
+  it('single-embed wrapper gets US-6.1 headings when toggle is off', () => {
     /**
-     * US-6.5 | AC-10: normaliseHeadings=false → no pass-through detection,
-     * no title injection. Embeds are expanded as-is.
+     * US-6.5 | AC-10 (OD-4): normaliseHeadings=false → no pass-through; US-6.1
+     * gives A and B their own h2 filename headings, B's `# Real Heading` replaced.
      */
     const files = {
       'index.md': '![[A.md]]',
@@ -442,9 +443,49 @@ describe('pass-through embed: AC-10 pass-through disabled when normaliseHeadings
       'B.md': '# Real Heading\nContent',
     };
     const result = compile(files, 'index.md', false);
-    // B's heading is present (expanded verbatim)
-    assert.match(result.content, /^# Real Heading/m);
-    // No title injection for A (normaliseHeadings=false means no injection at all)
-    assert.doesNotMatch(result.content, /^#{1,6} A/m);
+    assert.match(result.content, /^## A$/m);
+    assert.match(result.content, /^## B$/m);
+    assert.doesNotMatch(result.content, /Real Heading/);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// What a pass-through shows (OD-6, 2026-10-27)
+// ---------------------------------------------------------------------------
+
+describe('pass-through embed: the target is shown as if embedded directly at the wrapper depth', () => {
+  it('the target\'s own heading text is replaced by the target\'s title, not the wrapper\'s', () => {
+    /** US-6.5 | AC-1 (OD-6): `# Real Heading` in B.md → `# B`; no `A`, no `Real Heading`. */
+    const result = compile({
+      'index.md': '![[A.md]]',
+      'A.md': '![[B.md]]',
+      'B.md': '# Real Heading\nContent',
+    }, 'index.md');
+    assert.match(result.content, /^# B$/m);
+    assert.doesNotMatch(result.content, /Real Heading/);
+    assert.doesNotMatch(result.content, /^#{1,6} A$/m);
+  });
+
+  it('a prefixed target takes the wrapper\'s depth, not its own prefix depth', () => {
+    /** US-6.5 | "What the pass-through produces": `1 W.md` wraps `1.2.3 T.md` → `# T`. */
+    const result = compile({
+      'index.md': '![[1 W.md]]',
+      '1 W.md': '![[1.2.3 T.md]]',
+      '1.2.3 T.md': '# T head\n## T sub',
+    }, 'index.md');
+    assert.match(result.content, /^# T$/m);
+    assert.match(result.content, /^## T sub$/m);
+  });
+
+  it('a link to the wrapper points at the heading the pass-through shows', () => {
+    /** US-6.5 + US-2.3: the wrapper has no heading of its own, so its anchor is the target's. */
+    const result = compile({
+      'index.md': '![[A.md]]\n![[C.md]]',
+      'A.md': '![[B.md]]',
+      'B.md': '# Real Heading\nContent',
+      'C.md': 'See [[A]].',
+    }, 'index.md');
+    assert.match(result.content, /\[B\]\(#b\)/);
+    assert.match(result.content, /^# B$/m);
   });
 });

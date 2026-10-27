@@ -371,31 +371,32 @@ describe('preamble injection: AC-7 h6 ceiling clamping', () => {
 // ---------------------------------------------------------------------------
 
 describe('preamble injection: AC-8 no injection when toggle off', () => {
-  it('preamble prefix file is included as-is when normaliseHeadings is false', () => {
+  it('preamble prefix file gets the US-6.1 heading and unshifted internal headings when off', () => {
     /**
-     * US-6.4 | AC-8: No injection when normaliseHeadings is false.
+     * US-6.4 | AC-8 (OD-4): with the toggle off US-6.1 applies instead —
+     * `### Magic` (3 segments) before the preamble, and `# Internal Heading`
+     * stays h1 (normalised it would be h4).
      */
     const files = {
       'index.md': '![[1.3.2 Magic.md]]',
       '1.3.2 Magic.md': 'Preamble text.\n\n# Internal Heading',
     };
     const result = compile(files, 'index.md', false);
-    assert.match(result.content, /Preamble text\./);
-    assert.match(result.content, /^# Internal Heading/m);
-    assert.doesNotMatch(result.content, /^### Magic/m);
+    assert.match(result.content, /^### Magic\n+Preamble text\./m);
+    assert.match(result.content, /^# Internal Heading$/m);
   });
 
-  it('headingless file has no title injected when toggle is off', () => {
+  it('headingless unprefixed file gets the US-6.1 h2 heading when off', () => {
     /**
-     * US-6.4 | AC-8: No injection when normaliseHeadings is false.
+     * US-6.4 | AC-8 (OD-4): US-6.1 gives an unnumbered file `## Notes`, even
+     * from the root where US-6.4 would give `# Notes`.
      */
     const files = {
       'index.md': '![[Notes.md]]',
       'Notes.md': 'Just notes.',
     };
     const result = compile(files, 'index.md', false);
-    assert.match(result.content, /Just notes\./);
-    assert.doesNotMatch(result.content, /^#{1,6} Notes/m);
+    assert.match(result.content, /^## Notes\n+Just notes\./m);
   });
 });
 
@@ -475,5 +476,29 @@ describe('preamble injection: AC-10 only original headings count', () => {
     };
     const result = compile(files, 'index.md');
     assert.match(result.content, /^### Notes/m);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Title rule (decided 2026-10-27)
+// ---------------------------------------------------------------------------
+
+describe('preamble injection: title rule', () => {
+  it('keeps hyphens and underscores and upper-cases only the first character', () => {
+    /** US-6.4 | Title rule: `1.2 my-file_name.md` → `My-file_name`. */
+    const result = compile({
+      'index.md': '![[1.2 my-file_name.md]]',
+      '1.2 my-file_name.md': 'text',
+    }, 'index.md');
+    assert.match(result.content, /^## My-file_name$/m);
+  });
+
+  it('does not title-case later words', () => {
+    /** US-6.4 | Title rule: `The Songbook (music spells).md` stays as written. */
+    const result = compile({
+      'index.md': '![[The Songbook (music spells).md]]',
+      'The Songbook (music spells).md': 'text',
+    }, 'index.md');
+    assert.match(result.content, /^# The Songbook \(music spells\)$/m);
   });
 });

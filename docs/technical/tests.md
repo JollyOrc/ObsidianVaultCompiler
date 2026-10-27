@@ -161,6 +161,26 @@ Integration tests (`tests/integration/textmapper-compiler.test.ts`):
 - Slugification preserves numeric prefixes, e.g.
   `1.3.1 Combat` -> `1.3.1-combat`.
 
+Heading rules of 2026-10-27 (US-6.1, US-6.3 to US-6.5, US-2.3; v0.11.0):
+- `tests/unit/title.test.ts` — every transform of `titleFromBasename`
+  (prefix and extension removed, first letter upper-cased, hyphens kept).
+- `tests/integration/auto-heading.test.ts` — US-6.1 with `normaliseHeadings:
+  false` **and** with the option absent; both must give the same output.
+- `tests/integration/heading-normalisation.test.ts` — US-6.3 AC-1 to AC-11,
+  including the four kinds of unprefixed file after `## Chapter` (AC-4), the
+  title replacing a first heading whose text differs from the filename (AC-6),
+  section embeds moving up (AC-7) and clamps without output comments (AC-8/9).
+- `tests/integration/preamble-heading-injection.test.ts` — US-6.4 AC-1 to AC-10
+  and the title rule.
+- `tests/integration/pass-through-embed.test.ts` — US-6.5 AC-1 to AC-10 and
+  what a pass-through shows (target's title, wrapper's depth, wrapper's anchor).
+- `tests/integration/heading-anchors.test.ts` — every anchor link in a composed
+  document has a matching heading, toggle on and off (5 links counted).
+- Mutation check (2026-10-27): nine mutants of these rules (old depth rule,
+  keeping the first heading, section depth, down-only shift, ignoring the
+  forced depth, "off" only when absent, hyphens to spaces, keeping the prefix,
+  wrapper anchor) were each caught.
+
 ### Epic 7 — Obsidian plugin delivery
 - Plugin builds and loads in Obsidian without console errors.
 - Command palette contains compile command(s).

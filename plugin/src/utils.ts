@@ -21,22 +21,23 @@ export function splitExtension(name: string): { stem: string; ext: string } {
   return { stem: match[1], ext: match[2] };
 }
 
-// Words that stay lowercase in title case unless they are the first word.
-const TITLE_LOWERCASE = new Set([
-  'a', 'an', 'the', 'and', 'but', 'or', 'nor', 'for',
-  'at', 'by', 'in', 'of', 'on', 'to', 'up', 'as', 'is', 'it',
-]);
-
-export function titleFromFilename(filename: string): string {
-  const base = filename.replace(/\.[^.]+$/, '').replace(/-/g, ' ');
-  return base.split(/\s+/).map((word, i) => {
-    if (!word) return word;
-    // First word is always capitalised.
-    if (i === 0) return word.charAt(0).toUpperCase() + word.slice(1);
-    // Small conjunctions / prepositions / articles stay lowercase.
-    if (TITLE_LOWERCASE.has(word.toLowerCase())) return word.toLowerCase();
-    return word.charAt(0).toUpperCase() + word.slice(1);
-  }).join(' ');
+/**
+ * US-6.4 | Title rule (also US-6.1 AC-1, US-6.3 AC-6, US-6.5, US-2.3).
+ *
+ * Derives the heading title of an embedded file from its basename. Applies
+ * exactly these transforms, in order (SCAR-001):
+ *   1. removes the extension (the last `.xxx`);
+ *   2. removes a numeric prefix — digits and dots followed by whitespace — and
+ *      that whitespace (`1.2 Combat` → `Combat`; `2.1-intro` is not a prefix);
+ *   3. upper-cases the first character.
+ * Nothing else changes: hyphens, underscores, brackets and the case of later
+ * words are kept. Every heading the compiler writes for a file, and every link
+ * label and anchor slug that points at one, must come from this function, so
+ * that links always find their heading.
+ */
+export function titleFromBasename(basename: string): string {
+  const stem = basename.replace(/\.[^.]+$/, '').replace(/^[\d.]+\s+/, '');
+  return stem.charAt(0).toUpperCase() + stem.slice(1);
 }
 
 export function headingLevel(filename: string): number {
