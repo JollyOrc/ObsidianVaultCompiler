@@ -85,6 +85,33 @@ release notes, a **ticket** is a GitHub issue.
 
 ---
 
+## Publishing to GitHub
+
+This root repository is the **only source of truth**. The public repository
+<https://github.com/JollyOrc/ObsidianVaultCompiler> is generated from it and
+is never edited directly (not on github.com, not by hand in `github-publish/`):
+a change made there is overwritten by the next publish. Bring such a change
+into this repository first.
+
+`github-publish/` (ignored here) is a clone of the public repository. To
+publish:
+
+1. Commit the change in this repository.
+2. Run `development/scripts/prepare-github-publish.sh`. It rebuilds everything
+   in `github-publish/` except `.git`, replaces personal names and stops if a
+   forbidden word or a real e-mail address is left (also inside the release
+   zips). Only the account name `JollyOrc`, spelt exactly so, is allowed.
+3. In `github-publish/`: `git status` and `git diff` — every change must come
+   from step 1; a deleted file means something exists only on GitHub (see
+   above).
+4. Commit there with the same message and push to `main`.
+
+If `github-publish/` is missing:
+`git clone --no-checkout https://github.com/JollyOrc/ObsidianVaultCompiler.git github-publish && git -C github-publish reset -q`,
+then step 2.
+
+---
+
 ## Code style
 
 All code must adhere to the **Google Style Guides**: <https://google.github.io/styleguide/>
@@ -325,7 +352,8 @@ Keep all three documents coherent with the implementation.
    bundles, deploys to the example vault, writes
    `releases/obsidian-vault-compiler-v<version>.zip` and updates
    `releases/RELEASES.md` (hand-written notes are kept).
-4. Create a GitHub release tagged with the exact version number.
+4. Publish to the public repository ("Publishing to GitHub" above), then
+   create a GitHub release there tagged with the exact version number.
 5. Attach `manifest.json`, `main.js`, and `styles.css` to the release.
 6. Copy the release notes from step 2 into the GitHub release description.
 7. Close the issues the release resolves, each with a comment naming the

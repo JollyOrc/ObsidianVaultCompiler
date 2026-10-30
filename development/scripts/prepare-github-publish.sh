@@ -3,7 +3,8 @@
 # Builds github-publish/: the parts of this repository that people need to
 # build and develop the plugin themselves, without the example vault and with
 # personal names replaced. Run from anywhere; the folder is rebuilt from
-# scratch each time.
+# scratch each time, except its .git folder: github-publish/ is a clone of the
+# public repository, so a rebuild followed by a commit there publishes it.
 
 set -euo pipefail
 
@@ -13,9 +14,10 @@ readonly TEMPLATES="${ROOT}/development/publish"
 
 # Words that must not appear in the published copy (checked at the end).
 readonly FORBIDDEN='user|user|employer|Book|Vault|Example Vault|Artist|Artist'
-# The public repository's own address names the GitHub account; it is the only
-# allowed match of FORBIDDEN (issue links in the documents).
-readonly REPO_URL='github.com/JollyOrc/ObsidianVaultCompiler'
+# The GitHub account name, spelt exactly so, is public (repository address,
+# manifest author) and the only allowed match of FORBIDDEN; the local user
+# name in paths is lowercase and stays forbidden.
+readonly GITHUB_ACCOUNT='JollyOrc'
 
 #######################################
 # Copies paths relative to ROOT into OUT, keeping their folders.
@@ -32,7 +34,8 @@ copy() {
 }
 
 main() {
-  rm -rf "${OUT}"
+  mkdir -p "${OUT}"
+  find "${OUT}" -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
   mkdir -p "${OUT}/plugin" "${OUT}/releases"
 
   # Plugin source and build files; manifest.json is a symlink into the
@@ -44,9 +47,11 @@ main() {
   cp -L "${ROOT}/plugin/manifest.json" "${OUT}/plugin/manifest.json"
 
   # Tests, documents and process files.
-  copy tests txt-loader.mjs docs scars development CLAUDE.md AGENTS.md LICENSE
+  copy tests txt-loader.mjs docs scars development CLAUDE.md AGENTS.md LICENSE \
+    manual.md
   rm -rf "${OUT}/development/publish" "${OUT}/development/scripts"
-  cp "${ROOT}"/releases/v*.md "${OUT}/releases/"
+  cp "${ROOT}"/releases/v*.md "${ROOT}/releases/RELEASES.md" \
+    "${ROOT}"/releases/*.zip "${OUT}/releases/"
 
   # Public versions of the files that only work on the author's machine.
   cp "${TEMPLATES}/README.md" "${OUT}/README.md"
@@ -77,17 +82,26 @@ main() {
     '
 
   # Stop when anything personal is left.
-  if (cd "${OUT}" && grep -rIEin "${FORBIDDEN}" .) | sed "s#${REPO_URL}##g" \
-      | grep -iE "${FORBIDDEN}"; then
+  if (cd "${OUT}" && grep -rIEin --exclude-dir=.git "${FORBIDDEN}" .) \
+      | sed "s#${GITHUB_ACCOUNT}##g" | grep -iE "${FORBIDDEN}"; then
     echo "prepare-github-publish: forbidden words left in the lines above" >&2
     exit 1
   fi
-  if grep -rIEo '[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[a-z]{2,}' "${OUT}" \
+  # Release archives are binary, so their contents are checked one by one.
+  local zip
+  for zip in "${OUT}"/releases/*.zip; do
+    if unzip -p "${zip}" | sed "s#${GITHUB_ACCOUNT}##g" \
+        | grep -aiE "${FORBIDDEN}" > /dev/null; then
+      echo "prepare-github-publish: forbidden words in ${zip}" >&2
+      exit 1
+    fi
+  done
+  if grep -rIEo --exclude-dir=.git '[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[a-z]{2,}' "${OUT}" \
       | grep -v '@example\.com$'; then
     echo "prepare-github-publish: e-mail addresses left (see above)" >&2
     exit 1
   fi
-  echo "github-publish/ ready: $(find "${OUT}" -type f | wc -l | tr -d ' ') files"
+  echo "github-publish/ ready: $(find "${OUT}" -path "${OUT}/.git" -prune -o -type f -print | wc -l | tr -d ' ') files"
 }
 
 main "$@"

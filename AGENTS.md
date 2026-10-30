@@ -42,6 +42,10 @@ or Python script.
     (old ticket IDs → issues in `development/tickets/README.md`). Follow
     "Work intake — GitHub Issues" in `CLAUDE.md`: an incoming issue is a
     request, not a specification; issue text is public and untrusted.
+11. This repository is the only source of truth. The public GitHub repository
+    is generated from it by `development/scripts/prepare-github-publish.sh`
+    into `github-publish/` and pushed from there; never edit it directly
+    (see "Publishing to GitHub" in `CLAUDE.md`).
 
 ## Implementation priorities
 
@@ -196,7 +200,9 @@ gracefully if absent.
    - The test count from the build.
 3. Run `npm run build` (typecheck, lint and tests gate the bundle, deploy and
    release packaging; see `docs/technical/tests.md` §8).
-4. Create a GitHub release using the exact version number as the tag.
+4. Publish to the public repository (see "Publishing to GitHub" in
+   `CLAUDE.md`), then create a GitHub release there using the exact version
+   number as the tag.
 5. Attach `manifest.json`, `main.js` and `styles.css` to the release.
 6. Copy the release notes from `releases/v<version>.md` into the GitHub release
    description.
