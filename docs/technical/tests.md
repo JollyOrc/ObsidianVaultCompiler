@@ -362,7 +362,7 @@ test reads.
 10. Frontmatter (US-5.2, 2026-10-27): compile with "Normalise headings" on and
    then off. In each output, search for `tags:` and for a line that is only
    `---`: neither may come from a note's frontmatter. Check that a spell note,
-   e.g. *Bonesetter*, shows its title and then its text, with no tag list
+   e.g. *Rootbinder*, shows its title and then its text, with no tag list
    between them.
 
 ## 7. Vault mutation guard
@@ -444,13 +444,13 @@ Text Mapper v1.1.0 enabled.
 2. Settings → Vault Compiler: "Map font" is empty. Output folder inside the
    vault. Compile.
 3. Open `assets/textmapper/` next to the output and open the PNG of the
-   Elemental Magic map (the one with `Ice Armour`, `Fireball`). Compare it with
-   the same map in `Elemental Magic Spells.md` in reading view. Expected:
+   Seasonal Charms map (the one with `Fog Mantle`, `Fireball`). Compare it with
+   the same map in `Seasonal Charms Spells.md` in reading view. Expected:
    - transparent background (in Finder/Preview it shows the checkerboard or
      the window colour, not cream or white);
    - a black outline around every hex;
    - coordinates written `0402`, not `04.02`;
-   - labels `Ice Armour`, not `Ice Armour|Ice Armour`;
+   - labels `Fog Mantle`, not `Fog Mantle|Fog Mantle`;
    - the green, pink and orange path outlines;
    - the text in Inter, the font Obsidian draws the map in (same letter
      shapes as the map in reading view). If instead a notice says
@@ -460,7 +460,7 @@ Text Mapper v1.1.0 enabled.
    and confirm the labels are now in Georgia (old-style digits in `0402`) and
    `assets/textmapper/` has new files ending `_2cb44a0b.png`. Clear the field
    again.
-5. Look at two other maps (e.g. Body Magic, Combat Skill Branches) at full size.
+5. Look at two other maps (e.g. Leaf Craft, Melee Talent Branches) at full size.
 6. Is anything missing, odd or ugly that this list did not ask about? Report
    it even if it seems unrelated.
 
@@ -473,12 +473,12 @@ Text Mapper v1.1.0 enabled, "Map font" empty.
 
 1. The plugin list shows **0.15.0**.
 2. Settings: "Tidy map labels" is on. Compile into `Export`.
-3. Open the Body Magic map PNG (the one with `Limb Regeneration`). Expected:
+3. Open the Leaf Craft map PNG (the one with `Moss Germinations`). Expected:
    - no hex numbers (`0402` etc.) anywhere;
    - every label in the middle of its hex, with the white glow behind it;
-   - `Limb Regeneration` on two lines, both inside the hex;
+   - `Moss Germinations` on two lines, both inside the hex;
    - no label wider than its hex; long single words split with a hyphen.
-4. Look at two more maps (e.g. Elemental Magic, Combat Skill Branches) at
+4. Look at two more maps (e.g. Seasonal Charms, Melee Talent Branches) at
    full size; note any label that touches the hex edge or overlaps another.
 5. Turn "Tidy map labels" off, compile again into `Export`: the maps look as
    in v0.14 (numbers on top, labels at the bottom), and `assets/textmapper/`
