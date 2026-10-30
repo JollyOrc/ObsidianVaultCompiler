@@ -23,7 +23,7 @@ quality gates, and documentation. Implementation should follow `AGENTS.md`.
 src/                 # Plugin source code
 tests/               # Test fixtures and automated tests
 docs/                # Human-facing project documentation
-development/         # Decisions, tickets, and audits
+development/         # Decisions, audits, ticket archive (new work: GitHub Issues)
 Example Vault/  # Example Obsidian vault for development and smoke tests
 ```
 
