@@ -24,7 +24,6 @@ src/                 # Plugin source code
 tests/               # Test fixtures and automated tests
 docs/                # Human-facing project documentation
 development/         # Decisions, audits, ticket archive (new work: GitHub Issues)
-Example Vault/  # Example Obsidian vault for development and smoke tests
 ```
 
 ## Scope
@@ -64,8 +63,9 @@ npm install
 npm run dev
 ```
 
-Then load the plugin from `src/` build output in the example vault under
-`Example Vault/.obsidian/plugins/obsidian-vault-compiler/`.
+`npm run deploy` copies the build into the fixture vault
+`tests/fixtures/basic-vault/.obsidian/plugins/obsidian-vault-compiler/`; open
+that folder as a vault in Obsidian to try the plugin.
 
 ## License
 

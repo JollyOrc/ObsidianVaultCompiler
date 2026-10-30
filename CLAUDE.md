@@ -2,19 +2,17 @@
 
 ## Project context
 
-This repository contains an Obsidian.md vault and planning documents for a
-compiler that converts a vault into one portable markdown file.
+This repository contains the Obsidian community plugin and planning documents
+for a compiler that converts a vault into one portable markdown file.
 
 Important files:
 
 - `docs/user-stories/userstories.md` — authoritative user stories and acceptance criteria.
 - `docs/technical/dependencies.md` — dependencies and build requirements.
 - `docs/technical/tests.md` — quality gates and required tests.
-- `Example Vault/` — the Obsidian vault used for development and
-  smoke testing.
-- `Example Vault/index2compile.md` — default compilation starting point.
-- `Example Vault/Compilation/` — reference material only; the intended
-  implementation is the new Obsidian community plugin, not any prior Python scripts.
+- `tests/fixtures/basic-vault/` — the sample vault for development, manual
+  smoke tests and the fixture integration tests (synthetic data only).
+- `tests/fixtures/basic-vault/index2compile.md` — default compilation starting point.
 
 The intended product is an **Obsidian community plugin**, not a standalone CLI or Python script.
 
@@ -160,15 +158,22 @@ private applyHeadingNormalisation(
 ## Agent rules
 
 1. Treat `userstories.md` as the source of truth for behavior.
-2. Preserve the existing vault. Never modify files under
-   `Example Vault/` except configured compiler output and assets.
-3. Keep generated compiler code in `plugin/`.
-4. Prefer TypeScript and the Obsidian plugin API.
-5. Do not add a separate `--vault` option. The active Obsidian vault is the only vault context.
-6. Use Obsidian's metadata/link database before fallback filesystem search.
-7. Use Obsidian vault and file APIs for all read/write operations.
-8. Run the quality gates from `tests.md` before declaring work complete.
-9. Do not edit Obsidian source files while testing. Always compare hashes.
+2. Preserve the fixture vault. Never modify notes under
+   `tests/fixtures/basic-vault/` except configured compiler output and assets;
+   a fixture change is a test change (steps 1–2 of the process).
+3. **No real data in the repository.** Notes, books, vaults and names from
+   real use never go into this repository, its fixtures or its tests — not
+   even temporarily. Measurements on a real vault are recorded as numbers,
+   not as copied content. The example vault `Example Vault/` was removed on
+   2026-10-30 because it held real data (SCAR-028); leftovers in tests and
+   documents: [#87](https://github.com/JollyOrc/ObsidianVaultCompiler/issues/87).
+4. Keep generated compiler code in `plugin/`.
+5. Prefer TypeScript and the Obsidian plugin API.
+6. Do not add a separate `--vault` option. The active Obsidian vault is the only vault context.
+7. Use Obsidian's metadata/link database before fallback filesystem search.
+8. Use Obsidian vault and file APIs for all read/write operations.
+9. Run the quality gates from `tests.md` before declaring work complete.
+10. Do not edit Obsidian source files while testing. Always compare hashes.
 
 ---
 
@@ -253,10 +258,14 @@ Do not manually edit generated `main.js`; change TypeScript source and rebuild.
 
 ### Local development workflow
 
-1. Symlink or copy the plugin folder to:
-   `Example Vault/.obsidian/plugins/obsidian-vault-compiler/`
-2. Run `npm run dev` in the plugin project.
-3. In Obsidian: Settings → Community plugins → enable the plugin.
+1. `npm run deploy` (also part of `npm run build`) copies `main.js`,
+   `manifest.json` and `styles.css` to
+   `tests/fixtures/basic-vault/.obsidian/plugins/obsidian-vault-compiler/`, or
+   to `OBSIDIAN_PLUGIN_DIR` when set.
+2. Open `tests/fixtures/basic-vault/` as a vault in Obsidian; run `npm run dev`
+   in the plugin project.
+3. In Obsidian: Settings → Community plugins → enable the plugin. Set the
+   output folder to `Export` so compiled files stay out of the fixture notes.
 4. Reload Obsidian after changing plugin code.
 5. Use the developer console and notices for diagnostics.
 
@@ -314,7 +323,8 @@ npm run test:unit
 npm run test:integration
 ```
 
-Also run the manual smoke tests in `docs/technical/tests.md` §6 against the provided vault.
+Also run the manual smoke tests in `docs/technical/tests.md` §6 against the fixture vault
+`tests/fixtures/basic-vault/`.
 Vault file hashes must be unchanged except for configured outputs.
 
 ---
@@ -349,7 +359,7 @@ Keep all three documents coherent with the implementation.
    - Issues (`#n`) and user stories addressed.
    - Test count from the build (e.g. "360/360 tests passing").
 3. Run `npm run build`. It stops on any type, lint or test failure; otherwise it
-   bundles, deploys to the example vault, writes
+   bundles, deploys to the fixture vault, writes
    `releases/obsidian-vault-compiler-v<version>.zip` and updates
    `releases/RELEASES.md` (hand-written notes are kept).
 4. Publish to the public repository ("Publishing to GitHub" above), then

@@ -2,21 +2,18 @@
 
 ## Project context
 
-This repository contains an Obsidian.md vault and planning documents for a
-compiler that converts a vault into one portable markdown file.
+This repository contains the Obsidian community plugin and planning documents
+for a compiler that converts a vault into one portable markdown file.
 
 Important files:
 
 - `docs/user-stories/userstories.md` — authoritative user stories and acceptance criteria.
 - `docs/technical/dependencies.md` — dependencies and build requirements.
 - `docs/technical/tests.md` — quality gates and required tests.
-- `Example Vault/` — the Obsidian vault used for development and
-  smoke testing.
-- `Example Vault/index2compile.md` — default compilation starting
+- `tests/fixtures/basic-vault/` — the sample vault for development, manual
+  smoke tests and the fixture integration tests (synthetic data only).
+- `tests/fixtures/basic-vault/index2compile.md` — default compilation starting
   point.
-- `Example Vault/Compilation/` — historical specs and prior Python
-  implementations. These are reference material only; the intended
-  implementation is the new Obsidian community plugin.
 
 The intended product is an **Obsidian community plugin**, not a standalone CLI
 or Python script.
@@ -24,8 +21,10 @@ or Python script.
 ## Agent rules
 
 1. Treat `userstories.md` as the source of truth for behavior.
-2. Preserve the existing vault. Never modify files under
-   `Example Vault/` except configured compiler output and assets.
+2. Preserve the fixture vault. Never modify notes under
+   `tests/fixtures/basic-vault/` except configured compiler output and assets.
+   No real data (notes, books, vaults, names from real use) goes into this
+   repository, its fixtures or its tests (see `CLAUDE.md`, SCAR-028).
 3. Keep generated compiler code in a dedicated plugin project directory, for
    example `plugin/` or `obsidian-vault-compiler/`, rather than cluttering the
    vault root.
@@ -130,9 +129,11 @@ development.
 
 ### Local development workflow
 
-1. Create or symlink the plugin folder at:
-   `Example Vault/.obsidian/plugins/obsidian-vault-compiler/`
-2. Run `npm run dev` in the plugin project.
+1. `npm run deploy` (also part of `npm run build`) copies the build to
+   `tests/fixtures/basic-vault/.obsidian/plugins/obsidian-vault-compiler/`, or
+   to `OBSIDIAN_PLUGIN_DIR` when set.
+2. Open `tests/fixtures/basic-vault/` as a vault in Obsidian (output folder
+   `Export`); run `npm run dev` in the plugin project.
 3. In Obsidian, enable the plugin in Settings -> Community plugins.
 4. Reload Obsidian after changing plugin code.
 5. Use the developer console and notices for diagnostics.

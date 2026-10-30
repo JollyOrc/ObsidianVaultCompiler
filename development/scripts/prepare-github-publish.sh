@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
 #
 # Builds github-publish/: the parts of this repository that people need to
-# build and develop the plugin themselves, without the example vault and with
-# personal names replaced. Run from anywhere; the folder is rebuilt from
+# build and develop the plugin themselves, with personal names replaced. Run from anywhere; the folder is rebuilt from
 # scratch each time, except its .git folder: github-publish/ is a clone of the
 # public repository, so a rebuild followed by a commit there publishes it.
 
@@ -38,13 +37,11 @@ main() {
   find "${OUT}" -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
   mkdir -p "${OUT}/plugin" "${OUT}/releases"
 
-  # Plugin source and build files; manifest.json is a symlink into the
-  # example vault, so its target is copied.
+  # Plugin source and build files.
   copy plugin/src plugin/package.json plugin/package-lock.json \
     plugin/tsconfig.json plugin/esbuild.config.mjs plugin/eslint.config.mjs \
     plugin/styles.css plugin/versions.json plugin/version-bump.mjs \
-    plugin/release.mjs
-  cp -L "${ROOT}/plugin/manifest.json" "${OUT}/plugin/manifest.json"
+    plugin/release.mjs plugin/deploy.mjs plugin/manifest.json
 
   # Tests, documents and process files.
   copy tests txt-loader.mjs docs scars development CLAUDE.md AGENTS.md LICENSE \
@@ -53,20 +50,11 @@ main() {
   cp "${ROOT}"/releases/v*.md "${ROOT}/releases/RELEASES.md" \
     "${ROOT}"/releases/*.zip "${OUT}/releases/"
 
-  # Public versions of the files that only work on the author's machine.
+  # Public versions of the files that differ from this repository's.
   cp "${TEMPLATES}/README.md" "${OUT}/README.md"
   cp "${TEMPLATES}/gitignore" "${OUT}/.gitignore"
   mkdir -p "${OUT}/.github"
   cp -R "${TEMPLATES}/ISSUE_TEMPLATE" "${OUT}/.github/ISSUE_TEMPLATE"
-  cp "${TEMPLATES}/deploy.mjs" "${OUT}/plugin/deploy.mjs"
-  cp "${TEMPLATES}/manual-compile.mjs" "${OUT}/tests/manual-compile.mjs"
-  node -e '
-    const fs = require("fs");
-    const p = process.argv[1];
-    const pkg = JSON.parse(fs.readFileSync(p, "utf8"));
-    pkg.scripts.deploy = "node deploy.mjs";
-    fs.writeFileSync(p, JSON.stringify(pkg, null, 2) + "\n");
-  ' "${OUT}/plugin/package.json"
 
   # Replace personal names in every text file (longest phrases first).
   find "${OUT}" -type f \( -name '*.md' -o -name '*.ts' -o -name '*.mjs' \
