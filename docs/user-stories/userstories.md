@@ -1567,9 +1567,26 @@ never shown (US-3.1 promises "a warning logged").
   - E: two entries, `{ link: 'dup', file: 'index.md', line: 3 }` (the embed)
     and `{ link: 'dup', file: 'index.md', line: 5 }` (the wiki link).
   - E2: one entry `{ link: 'dup', file: 'Wrapper.md', line: 1 }`, with
-    "Normalise headings" on (pass-through) and off (ordinary embed).
+    "Normalise headings" on (pass-through) and off (ordinary embed). With
+    frontmatter `---` / `tags: [x]` / `---` above the embed, line 4 (source
+    lines, US-5.2 AC-12), on and off.
   - E3: one entry `{ link: 'logo.png', file: 'index.md', line: 3 }`.
   The output text is unchanged (`a/dup.md` and `x/logo.png` are used).
+  - **Ambiguous** means: no file exists at the path as written (absolute, or
+    relative to the note, with or without `.md`), and the bare name matches
+    more than one file of the vault. `![[dup]]` in `a/index.md` with
+    `a/dup.md` and `b/dup.md` finds `a/dup.md` relative to the note: not
+    ambiguous, nothing reported.
+  - **In Obsidian** the file is chosen by Obsidian's link lookup
+    (`getFirstLinkpathDest`), which the plugin consults first; the
+    compiler's own name search never runs there. The ambiguity is therefore
+    checked against the compiler's list of vault files whoever chose, and the
+    message names the path actually used: a lookup that returns `b/dup.md`
+    gives `Ambiguous filename dup.md; using b/dup.md`. A lookup that returns
+    `a/dup.md` for `![[dup]]` in `a/index.md` reports nothing: the name is
+    found next to the note. *(Added 2026-10-31
+    while coding; which file Obsidian picks for an ambiguous name is not
+    measured.)*
 - **AC-4 Composed cases.**
   - A ToC item `- [[dup]]` reports once, from the embed it becomes; the ToC
     classification is a lookup (AC-1).
