@@ -45,6 +45,7 @@ Each SCAR covers:
 | [SCAR-027](SCAR-027-input-classified-before-its-header-is-removed.md) | A file is classified by its first line before its metadata header is removed | Specification / Verification | Medium |
 | [SCAR-028](SCAR-028-real-data-as-test-data.md) | Real user data serves as the development and test data | Process / Data protection | High |
 | [SCAR-029](SCAR-029-licence-fixed-in-the-build-not-in-shipped-artifacts.md) | A licence conflict is fixed in the build, but the artifacts already shipped keep it | Process / Licensing | High |
+| [SCAR-030](SCAR-030-dependency-defaults-applied-after-user-input.md) | A dependency applies its defaults after the user's input, and the user's settings silently do nothing | Requirements / Integration | Medium |
 
 ## Recurring themes
 
@@ -129,7 +130,9 @@ for guards that forbid a call the ticket adds.
 **Statements about tools are measured** (SCAR-024)
 Every sentence in a story about what a dependency does is split into its
 parts, and each part has a test with the real tool, or is marked as not
-measured.
+measured. Where a tool merges the user's input with its own defaults, the
+merge order and which definition of a name wins are measured too; a line that
+parses may still have no effect (SCAR-030).
 
 **Visual output at reading size** (SCAR-025)
 A result judged by looking at it is inspected at its printed or reading size,
