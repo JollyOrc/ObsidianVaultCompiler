@@ -60,7 +60,9 @@ inline wrappers (bold, links) as well as block containers (SCAR-002).
 **Process gaps let failures accumulate** (SCAR-003, SCAR-006)
 Without a gate that enforces "all ACs ticked" before merge and "tests green"
 before release, gaps and regressions compound silently across releases.
-Automation is the only reliable enforcement.
+Automation is the only reliable enforcement. A test that fails before the code
+has only proven the line it failed on; its later assertions are read again
+when the code first passes (SCAR-003).
 
 **Silent failures misread** (SCAR-008)
 An API that accepts the wrong argument without complaint produces empty
@@ -122,7 +124,8 @@ that adds a way to change a value finds every writer by grepping the value.
 **Guards that miss their criterion** (SCAR-023)
 A guard checks exactly its criterion, not less and not more: it counts the
 places it checked, matches the whole statement, uses inputs the real producer
-gives (every option value the real caller passes) and inputs on which the rule
+gives (every option value the real caller passes; fixtures taken from the
+producer's real output, in its serialised form) and inputs on which the rule
 and its rivals give different output, and is proven by a mutation check; a test that one side wins also
 shows the other side was in effect; before tickets, the tests are searched
 for guards that forbid a call the ticket adds.
