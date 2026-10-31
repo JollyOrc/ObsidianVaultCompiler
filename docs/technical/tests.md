@@ -220,9 +220,9 @@ Tidy map labels (US-4.9, v0.15.0; `tests/unit/map-labels.test.ts`):
 - Found 2026-10-31 (SCAR-023): the fixture writes an empty labels group as
   `<g id="labels-…"></g>`; `XMLSerializer` writes `<g id="labels-…"/>`, and
   the code reports such a map as not tidied. Test with the serialiser's form
-  in `tests/unit/map-directives.test.ts` (`todo` until fixed, #91).
+  in `tests/unit/map-directives.test.ts`; fixed in v0.17.0 (#91).
 
-Map directives (US-4.10, #92, planned for v0.17.0; `tests/unit/map-directives.test.ts`,
+Map directives (US-4.10, #92, v0.17.0; `tests/unit/map-directives.test.ts`,
 `tests/integration/map-directives-compiler.test.ts`):
 - Fixtures are the output of Text Mapper v1.1.0's own `main.js`, run in Node
   with a DOM stand-in on 2026-10-31 and written in `XMLSerializer`'s form
@@ -242,9 +242,17 @@ Map directives (US-4.10, #92, planned for v0.17.0; `tests/unit/map-directives.te
   unchanged and leaves the background rect to `prepareMapSvg` (AC-8); PNG
   names (AC-9) and the kept block when maps are off (AC-10) — these two hold
   today and guard it.
-- Every test that needs new code is `todo` until the code step; on
-  2026-10-31 each of them failed for the missing function or the missing
-  warning (checked one by one), none for a fixture error.
+- Written before the code: on 2026-10-31 each test that needed new code
+  failed for the missing function or warning only. With the code, one test
+  turned out wrong (it expected three glows after removing the labels group;
+  one is left) and was corrected.
+- Mutation check 2026-10-31: 13 mutants (self-closed groups, anchored and
+  case-insensitive directive lines, unknown words once, each switch, path
+  labels, the glow check, missing groups, outlines kept, directives only with
+  tidying, the warning's file, the notice text); one first survived —
+  directives applied only with tidying on — because the wiring check matched
+  call positions, not the statement (SCAR-023); it now matches the whole
+  statement at function level, and all 13 are caught.
 - Composed: the smoke book's `Skill tree.md` (see §5) compiles with the two
   other maps into three distinct PNG references.
 - Not testable here: the plugin's SVG inside Obsidian, SVG filters through

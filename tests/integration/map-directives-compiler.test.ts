@@ -1,9 +1,8 @@
 /**
  * Compiler-level tests for map directives (US-4.10, decided 2026-10-31).
  *
- * AC-9 and AC-10 hold with the code of today and guard that they keep
- * holding; AC-2 needs the compiler to read the directive lines and is `todo`
- * until the code step of US-4.10.
+ * AC-9 and AC-10 held before the code of #92 and guard that they keep
+ * holding; AC-2 was written before the code.
  */
 
 import { describe, it } from 'node:test';
@@ -11,7 +10,6 @@ import assert from 'node:assert/strict';
 import { InMemoryVaultCompiler } from '../../plugin/src/compiler.ts';
 import type { CompileResult } from '../../plugin/src/compiler.ts';
 
-const TODO = 'US-4.10: code not written yet (#92)';
 
 /** US-4.10 | Compiles `files` from `index2compile.md` with maps on or off. */
 function compile(files: Record<string, string>, enableTextMapper = true): CompileResult {
@@ -28,7 +26,7 @@ const mapRefs = (content: string) => [...content.matchAll(/\]\((assets\/textmapp
 const directiveWarnings = (r: CompileResult) => r.warningDetails.filter(w => w.message.startsWith('Map directive'));
 
 describe('US-4.10 AC-2: unknown words are reported per map block and file', () => {
-  it('one warning with the agreed fields', { todo: TODO }, () => {
+  it('one warning with the agreed fields', () => {
     const r = compile({ 'index2compile.md': `# Index\n\n${block('# vault-compiler: no-outline\n0101 forest "Peak"')}` });
     assert.deepEqual(directiveWarnings(r), [{
       message: 'Map directive "no-outline" is unknown and was ignored',
@@ -38,12 +36,12 @@ describe('US-4.10 AC-2: unknown words are reported per map block and file', () =
     }]);
   });
 
-  it('the same unknown word on two lines of one block: one warning', { todo: TODO }, () => {
+  it('the same unknown word on two lines of one block: one warning', () => {
     const r = compile({ 'index2compile.md': block('# vault-compiler: no-outline\n0101 forest\n# vault-compiler: no-outline') });
     assert.equal(directiveWarnings(r).length, 1);
   });
 
-  it('the same block in two notes: one warning per note, one map', { todo: TODO }, () => {
+  it('the same block in two notes: one warning per note, one map', () => {
     const map = block('# vault-compiler: no-outline\n0101 forest "Peak"');
     const r = compile({
       'index2compile.md': '- [[a]]\n- [[b]]\n',
