@@ -97,6 +97,17 @@ Code blocks are never headings (KD-3, v0.16.1; `tests/integration/code-blocks.te
 - Copying the same source twice does not create a second file.
 - A log/notice records reuse of an existing asset copy.
 
+
+Images from the web, titles and image lists (US-2.6, US-1.3 AC-2, #94;
+`tests/integration/web-images.test.ts`):
+- Web images kept exactly as written, without warning or copy, in nine
+  forms (both schemes, upper case, no alt, query, encoded space, angle
+  brackets, title, inside a sentence); `![[url]]` and `![[url|200]]`; local
+  images with double and single quoted titles, angle brackets, a missing image
+  with a title; a note embedded with a title; list items with local, wiki-sized,
+  web and missing images, a note and an image in one list.
+- Guards: a local image without a title, and a missing note in a list, are
+  unchanged.
 ### Epic 3 — Link resolution challenge
 - Absolute markdown links become anchor links.
 - Relative markdown links become anchor links.
@@ -367,6 +378,14 @@ Each problem reported once (US-8.5, #88; `tests/integration/warnings-once.test.t
   check, `report` without its warnings entry); two first survived for want of
   an input (frontmatter in a wrapper; Obsidian's lookup with a file next to
   the note), tests added, all 14 caught.
+
+Source lines in warnings (US-8.4 AC-5, #95; `tests/integration/warning-lines.test.ts`):
+- One test per row of the story's table: a link or embed after notes embedded
+  above, a ToC list, a section embed, frontmatter, a map block, a Dataview
+  block, in an embedded note, with a title injected ("Normalise headings" on
+  and off), a link brought along by a section embed, a link in a heading.
+  Each asserts the warning's note and line.
+- Guard: no location marker reaches the compiled text.
 
 ## 4. Property-based and fuzz tests
 
