@@ -337,6 +337,22 @@ Heading rules of 2026-10-27 (US-6.1, US-6.3 to US-6.5, US-2.3; v0.11.0):
   TextMapper temp-folder writes under `os.tmpdir()`. It asserts how many calls
   it found.
 
+Each problem reported once (US-8.5, #88; `tests/integration/warnings-once.test.ts`):
+- Expected values are the story's examples A to F, E2, E3: exact
+  `result.warnings`, `warningDetails` (message, link, note, line) and
+  `missingReferences` for a map block, a missing embed, wiki link and image,
+  an ambiguous embed and wiki link, an ambiguous embed inside a pass-through
+  wrapper ("Normalise headings" on and off) and an ambiguous image.
+- Composed: a ToC item reports once; a note embedded twice reports twice.
+- Text check: the body of `resolve` adds no warning and counts nothing.
+- Guard (passes before and after): the compiled text of `index2compile.md`
+  and the smoke book, both heading settings, equals its hash from v0.17.0
+  (AC-5); the fixture warnings shrink to the real `missing.md`.
+- Guard search: the ambiguity and missing-reference tests in
+  `link-resolution.test.ts`, `output-links.test.ts`, `fixture-vault.test.ts`
+  and `heading-embed.test.ts` need only some warning, which the reporting
+  pass still gives; none forbids the change.
+
 ## 4. Property-based and fuzz tests
 
 - Fuzz slugification with Unicode, spaces, underscores, punctuation and numeric
