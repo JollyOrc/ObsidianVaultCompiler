@@ -356,6 +356,8 @@ Each problem reported once (US-8.5, #88; `tests/integration/warnings-once.test.t
   list also when Obsidian's lookup chose the file (a stand-in lookup returning
   `b/dup.md`, and one returning the file next to the note); a wrapper with
   frontmatter (line 4, heading setting on and off).
+- Checked in Obsidian 2026-10-31 with v0.17.1 (reported by the user): an
+  ambiguous name in a scratch vault is listed in the warnings file. Passed.
 - Found while coding: lines of warnings from link conversion count the lines
   of notes embedded above (`See [[dup]].` on line 5 reported as 10, same in
   v0.17.0) — one `todo` test, #95.
