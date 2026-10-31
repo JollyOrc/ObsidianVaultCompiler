@@ -581,7 +581,8 @@ v1.1.0 enabled, "Map font" empty, "Tidy map labels" on.
    - no white halo behind any label; `Thorn-weaving Hands` on more than one
      line, broken after `Thorn-`; `Lantern Lore` and `Old Road` (along the
      path at the bottom) readable;
-   - a small hex in the top-right corner of every hex, checkmarks on
+   - a small white hex in the top-right corner of every hex, covering the
+     green outline where they meet; checkmarks on
      `Root Grip` and `Feats of Moss`, a green wash with drips behind
      `Feats of Moss`, the word `Dice` under it;
    - zoomed in: the edges of the wash and the outlines look rough, not
