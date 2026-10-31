@@ -108,6 +108,12 @@ Images from the web, titles and image lists (US-2.6, US-1.3 AC-2, #94;
   web and missing images, a note and an image in one list.
 - Guards: a local image without a title, and a missing note in a list, are
   unchanged.
+- Mutation check 2026-10-31 (#96): 7 mutants; two first survived for want of
+  an input (a web image without an extension; a note embedded with a title
+  above a ToC listing it), tests added, all caught.
+- The compiled `index2compile.md` changed once on purpose: its
+  `- ![[media.png]]` item keeps the bullet; the output-hash guards of US-8.5
+  were updated and the line is asserted.
 ### Epic 3 — Link resolution challenge
 - Absolute markdown links become anchor links.
 - Relative markdown links become anchor links.
@@ -386,6 +392,16 @@ Source lines in warnings (US-8.4 AC-5, #95; `tests/integration/warning-lines.tes
   and off), a link brought along by a section embed, a link in a heading.
   Each asserts the warning's note and line.
 - Guard: no location marker reaches the compiled text.
+- Guard: a section embed whose heading holds a link is still found. Its first
+  run found a regression in the new code (a marker inside the embed's own
+  anchor); embeds are now left unmarked.
+- One story example was wrong (a link below frontmatter is on line 8, not 7);
+  corrected with its test (SCAR-003).
+- Mutation check 2026-10-31 (#97): 10 mutants (line map through map and
+  control fences and the injected title, links and markdown links marked,
+  embeds left unmarked, marker read and stripped, section headings, embed
+  lines); one first survived (section headings with markers), test added,
+  all caught.
 
 ## 4. Property-based and fuzz tests
 

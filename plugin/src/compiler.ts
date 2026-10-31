@@ -28,6 +28,44 @@ export function parseEmbedDestination(raw: string): { path: string; title: strin
   return { path: match[1] ?? match[2], title: match[3] ?? '' };
 }
 
+/** US-8.4 | AC-5: the location markers of `markLinks`. */
+const LINE_MARKER = /<!-- __vl__:\d+:.*? -->/g;
+
+/**
+ * US-8.4 | AC-5: replaces every match of `pattern` in `content` (default: by
+ * nothing) and keeps `lineMap` — the source line of each line — in step: the
+ * lines a match spans become the lines of its replacement, all mapped to the
+ * line the match starts on.
+ */
+function replaceKeepingLines(
+  content: string,
+  lineMap: number[],
+  pattern: RegExp,
+  replacement = '',
+): { content: string; lineMap: number[] } {
+  const newlines = (text: string) => (text.match(/\n/g) ?? []).length;
+  const pieces: string[] = [];
+  const map = [lineMap[0]];
+  let inputLine = 0;
+  let last = 0;
+  // Text kept as it is: each newline starts the next input line.
+  const copy = (text: string) => {
+    pieces.push(text);
+    for (let k = newlines(text); k > 0; k--) map.push(lineMap[++inputLine]);
+  };
+  for (const match of content.matchAll(pattern)) {
+    copy(content.slice(last, match.index));
+    const startLine = inputLine;
+    pieces.push(replacement);
+    for (let k = newlines(replacement); k > 0; k--) map.push(lineMap[startLine]);
+    // The text after the match continues the line the match started on.
+    inputLine += newlines(match[0]);
+    last = (match.index ?? 0) + match[0].length;
+  }
+  copy(content.slice(last));
+  return { content: pieces.join(''), lineMap: map };
+}
+
 /** US-2.6 | AC-1, AC-2: true for `http://` and `https://` addresses, in any case. */
 export function isWebAddress(target: string): boolean {
   return /^https?:\/\//i.test(target.trim());
@@ -496,8 +534,9 @@ export class InMemoryVaultCompiler {
 
     const note = this.readNote(path);
     let content = note.body;
-    // US-5.2 AC-12: added to embed warning lines so they count source lines.
-    let lineOffset = note.lines;
+    // US-5.2 AC-12; US-8.4 AC-5: the source line of every line of `content`,
+    // kept through every step below that changes the number of lines.
+    let lineMap = content.split('\n').map((_line, index) => index + 1 + note.lines);
     try {
       // Basic readability check.
       // eslint-disable-next-line no-control-regex
@@ -514,7 +553,7 @@ export class InMemoryVaultCompiler {
 
     // TextMapper rendering.
     if (this.options.enableTextMapper) {
-      content = this.processTextMapperFences(content, (code) => {
+      const fenced = this.processTextMapperFences(content, (code) => {
         const alt = altForTextMapper(code);
         const hash = computeContentHash(code);
         const filename = mapAssetName(hash, this.options.mapFontKey);
@@ -529,11 +568,15 @@ export class InMemoryVaultCompiler {
         }
         return `![${alt}](${assetRef})`;
       });
+      content = fenced.text;
+      lineMap = fenced.from.map(index => lineMap[index]);
     } else {
       // Keep the raw fence but add a warning comment so readers know rendering is disabled.
-      content = this.processTextMapperFences(content, (code) => {
+      const fenced = this.processTextMapperFences(content, (code) => {
         return `\`\`\`text-mapper\n${code}\n\`\`\`\n<!-- Warning: TextMapper rendering is disabled -->`;
       });
+      content = fenced.text;
+      lineMap = fenced.from.map(index => lineMap[index]);
     }
 
     // Remove Obsidian control command fences.
@@ -547,18 +590,18 @@ export class InMemoryVaultCompiler {
     ];
     for (const lang of controlLanguages) {
       const fence = new RegExp('```' + lang.replace(/-/g, '\\-') + '[\\s\\S]*?```', 'g');
-      content = content.replace(fence, '');
+      ({ content, lineMap } = replaceKeepingLines(content, lineMap, fence));
     }
 
     // Remove SerializedQuery comment delimiters while preserving their listed
     // embeds for expansion.
     // Remove Dataview Serializer command markers.
-    content = content.replace(/<!--\s*QueryToSerialize:[\s\S]*?-->/g, '');
+    ({ content, lineMap } = replaceKeepingLines(content, lineMap, /<!--\s*QueryToSerialize:[\s\S]*?-->/g));
 
     // Remove SerializedQuery and Dataview Serializer markers while keeping
     // their nested list entries available for ToC expansion.
-    content = content.replace(/<!--\s*QueryToSerialize:[\s\S]*?-->/g, '');
-    content = content.replace(/<!--\s*SerializedQuery:[\s\S]*?-->/g, '');
+    ({ content, lineMap } = replaceKeepingLines(content, lineMap, /<!--\s*QueryToSerialize:[\s\S]*?-->/g));
+    ({ content, lineMap } = replaceKeepingLines(content, lineMap, /<!--\s*SerializedQuery:[\s\S]*?-->/g));
 
     let inSerializedQuery = false;
     content = content
@@ -614,7 +657,7 @@ export class InMemoryVaultCompiler {
       if (passThrough !== null) {
         if (passThrough.ambiguity !== null) {
           // US-8.5 | AC-3: the wrapper's only embed, on its first non-empty line.
-          const line = content.split('\n').findIndex(l => l.trim() !== '') + 1 + lineOffset;
+          const line = lineMap[content.split('\n').findIndex(l => l.trim() !== '')];
           this.report(passThrough.ambiguity, passThrough.rawPath, path, line);
         }
         const expanded = this.expandPassThrough(passThrough, path, depth);
@@ -623,8 +666,9 @@ export class InMemoryVaultCompiler {
       }
 
       const { content: normContent, clamped, title } = this.applyHeadingNormalisation(content, depth, path);
-      // An injected (not replacing) title adds a line above the source text.
-      lineOffset -= normContent.split('\n').length - content.split('\n').length;
+      // An injected (not replacing) title adds lines above the source text.
+      const added = normContent.split('\n').length - content.split('\n').length;
+      if (added > 0) lineMap = [...Array<number>(added).fill(lineMap[0]), ...lineMap];
       content = normContent;
       this.headingMap.set(path, title);
       effectiveDepth = Math.min(6, depth);
@@ -652,8 +696,10 @@ export class InMemoryVaultCompiler {
           if (skipTitle) skipTitle = false;
           else lastOriginal = heading.level;
         }
-        const context: EmbedContext = { depth: effectiveDepth, lastOriginal, line: index + 1 + lineOffset };
-        const withWiki = this.processWikiEmbeds(line, path, context);
+        const context: EmbedContext = { depth: effectiveDepth, lastOriginal, line: lineMap[index] };
+        // US-8.4 | AC-5: links carry their note and source line to link conversion.
+        const marked = this.markLinks(line, path, lineMap[index]);
+        const withWiki = this.processWikiEmbeds(marked, path, context);
         return this.processMarkdownEmbeds(withWiki, path, context);
       }).join('\n');
     }
@@ -791,6 +837,12 @@ export class InMemoryVaultCompiler {
    * consulting the nearest enclosing provenance sentinel pair.
    */
   private findSourceLocation(content: string, offset: number): { file: string; line: number } {
+    // US-8.4 | AC-5: a link carries its location in the marker right before it.
+    const marked = content.slice(Math.max(0, offset - 1024), offset).match(/<!-- __vl__:(\d+):(.*?) -->$/);
+    if (marked) {
+      return { file: marked[2], line: Number(marked[1]) };
+    }
+
     const beginRe = /<!-- __vs__:(.*?) -->/g;
     const endRe   = /<!-- __ve__:(.*?) -->/g;
 
@@ -845,7 +897,29 @@ export class InMemoryVaultCompiler {
   private stripSentinels(content: string): string {
     return content
       .replace(/<!-- __vs__:.*? -->\n?/g, '')
-      .replace(/\n?<!-- __ve__:.*? -->/g, '');
+      .replace(/\n?<!-- __ve__:.*? -->/g, '')
+      .replace(LINE_MARKER, '');
+  }
+
+  /**
+   * US-8.4 | AC-5: puts a location marker (`<!-- __vl__:<line>:<note> -->`)
+   * in front of every link that `convertLinks` will read — wiki links and
+   * markdown links, not embeds — so its warnings name the note and source
+   * line however the document is assembled. `stripSentinels` removes them.
+   */
+  private markLinks(line: string, path: string, sourceLine: number): string {
+    const marker = `<!-- __vl__:${sourceLine}:${path} -->`;
+    const mark = (text: string) =>
+      text.replace(/(?<!!)(?:\[\[[^\]|]+(?:\|[^\]]*)?\]\]|\[[^\]]*\]\([^)]+\))/g, link => marker + link);
+    // Embeds are left whole: their targets are read by the embed passes.
+    const EMBED = /!\[\[[^\]|]+(?:\|[^\]]*)?\]\]|!\[[^\]]*\]\([^)]+\)/g;
+    let out = '';
+    let last = 0;
+    for (const embed of line.matchAll(EMBED)) {
+      out += mark(line.slice(last, embed.index)) + embed[0];
+      last = (embed.index ?? 0) + embed[0].length;
+    }
+    return out + mark(line.slice(last));
   }
 
 
@@ -853,26 +927,34 @@ export class InMemoryVaultCompiler {
    * Process text-mapper fenced code blocks line by line.
    * Handles CRLF endings, empty blocks, and blocks nested inside other fences.
    * Calls `onBlock(code)` for each block and replaces the whole fence with the result.
+   * US-8.4 | AC-5: `from` gives, for each output line, the input line (0-based)
+   * it comes from; every line of a replaced block comes from its opening line.
    */
   private processTextMapperFences(
     content: string,
     onBlock: (code: string) => string
-  ): string {
+  ): { text: string; from: number[] } {
     const rawLines = content.split('\n');
     const result: string[] = [];
+    const from: number[] = [];
+    let blockStart = 0;
+    const push = (text: string, index: number) => {
+      result.push(text);
+      for (let k = text.split('\n').length; k > 0; k--) from.push(index);
+    };
     let outerFenceLen = 0;  // >0 means we are inside a non-text-mapper fence
     let outerFenceChar = '';
     let inTm = false;
     let tmLines: string[] = [];
 
-    for (const rawLine of rawLines) {
+    for (const [index, rawLine] of rawLines.entries()) {
       const line = rawLine.replace(/\r$/, '');  // strip CRLF \r
 
       if (inTm) {
         const closeMatch = line.match(/^(`{3,})\s*$/);
         if (closeMatch && closeMatch[1].length === 3) {
           inTm = false;
-          result.push(onBlock(tmLines.join('\n')));
+          push(onBlock(tmLines.join('\n')), blockStart);
           tmLines = [];
         } else {
           tmLines.push(line);
@@ -891,7 +973,7 @@ export class InMemoryVaultCompiler {
             outerFenceChar = '';
           }
         }
-        result.push(rawLine);
+        push(rawLine, index);
         continue;
       }
 
@@ -904,25 +986,26 @@ export class InMemoryVaultCompiler {
           // Start of a text-mapper block — consume the opening line
           inTm = true;
           tmLines = [];
+          blockStart = index;
         } else {
           // Start of a non-text-mapper outer fence
           outerFenceLen = backticks.length;
           outerFenceChar = backticks[0];
-          result.push(rawLine);
+          push(rawLine, index);
         }
         continue;
       }
 
-      result.push(rawLine);
+      push(rawLine, index);
     }
 
     // Unclosed text-mapper fence at EOF — pass through unchanged
     if (inTm) {
-      result.push('```text-mapper');
-      result.push(...tmLines);
+      push('```text-mapper', blockStart);
+      tmLines.forEach((tmLine, k) => push(tmLine, blockStart + 1 + k));
     }
 
-    return result.join('\n');
+    return { text: result.join('\n'), from };
   }
 
   /**
@@ -1093,7 +1176,7 @@ export class InMemoryVaultCompiler {
       return '';
     }
     // The section starts with its anchor heading (never inside a code block).
-    const shown = section.split('\n').map(l => matchHeading(l)).find(h => h !== null);
+    const shown = section.split('\n').map(l => matchHeading(l.replace(LINE_MARKER, ''))).find(h => h !== null);
     this.headingMap.set(path, shown ? shown.rest.trim() : titleFromBasename(base));
     return '\n' + this.shiftSectionTo(section, depth, base, path) + '\n';
   }
@@ -1214,7 +1297,7 @@ export class InMemoryVaultCompiler {
       if (/<!-- __v[se]__:[^\s>]+ -->/.test(lines[i])) continue;
 
       // KD-3: a line inside a code block is never a heading.
-      const heading = inCode[i] ? null : matchHeading(lines[i]);
+      const heading = inCode[i] ? null : matchHeading(lines[i].replace(LINE_MARKER, ''));
       if (heading && heading.rest.trim() !== '') {
         const level = heading.level;
         const text = heading.rest.trim().toLowerCase();

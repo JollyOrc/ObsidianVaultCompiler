@@ -82,7 +82,7 @@ describe('US-8.5 AC-3: ambiguous names are reported per link', () => {
     assert.doesNotMatch(r.content, /from b/);
   });
 
-  it('E: the wiki link reports its own line, 5', { todo: 'US-8.4: link-conversion lines count embedded lines (#95)' }, () => {
+  it('E: the wiki link reports its own line, 5 (#95)', () => {
     assert.equal(compile(E).warningDetails[1].line, 5);
   });
 

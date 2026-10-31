@@ -286,7 +286,8 @@ Definitions:
     - `- ![a](pic.png)` / `- ![b](pic.png)` → `- ![a](assets/pic.png)` /
       `- ![b](assets/pic.png)`;
     - `- ![[pic.png|200]]` → `- ![200](assets/pic.png)`;
-    - `- ![logo](https://example.com/x.png)` → unchanged;
+    - `- ![logo](https://example.com/x.png)` → unchanged; also a web image
+      without an extension, `- ![chart](https://example.com/render?id=3)`;
     - `- ![](gone.png)` → `- <!-- Warning: Missing asset -->`;
     - `- ![[A]]` / `- ![a](pic.png)` → the note `A`, then `- ![a](assets/pic.png)`;
     - a missing note keeps today's form: `- ![[Gone]]` →
@@ -416,6 +417,10 @@ Definitions:
   scan for explicit embeds, the ToC classification (US-1.3) and the embedding —
   uses the same rule, so a title or angle brackets never make a note or file
   unrecognised in one step and recognised in another.
+  - `![A](A.md "the note")` embeds note `A`.
+  - The same embed above the list `- [[A]]` / `- [[B]]`: `A` counts as
+    already embedded (US-1.3 AC-5), so it appears once and the item stays a
+    link.
 - **AC-5 In lists** see US-1.3 AC-2: a list item that embeds an image keeps
   its bullet.
 
@@ -1594,7 +1599,7 @@ external websites, or anchor targets in the compiled output
   | two embeds above (`![[Here]]`, `![[Here2]]`), link on line 7 | 18 | 7 |
   | ToC list `- [[Here]]` / `- [[Here2]]` above, link on line 6 | 16 | 6 |
   | section embed `![[Here#Here]]` above, link on line 5 | 11 | 5 |
-  | frontmatter `---` / `tags: [x]` / `---` above `# Index`, link on line 7 | 5 | 7 |
+  | frontmatter `---` / `tags: [x]` / `---` above `# Index` / `` / `text` / ``, link on line 8 | 5 | 8 |
   | ` ```text-mapper ` block of 4 lines above, link on line 8 | 5 | 8 |
   | ` ```dataview ` block of 4 lines above, link on line 8 | 5 | 8 |
   | the same two with `![[Gone]]` (embed warning) on line 8 | 5 | 8 |
@@ -1605,7 +1610,10 @@ external websites, or anchor targets in the compiled output
   A link brought along by a section embed is reported in the note it is
   written in: `Here.md` = `# Here` / `` / `from here [[Gone]]`, embedded as
   `![[Here#Here]]` → `Here.md`, line 3. A link inside a heading reports the
-  heading's line: `## See [[Gone]]` on line 3 → line 3.
+  heading's line: `## See [[Gone]]` on line 3 → line 3. The markers that carry
+  the location never change which section a section embed finds:
+  `![x](Here.md#Notes on [[Other]])` with `Here.md` = `# Here` / `` /
+  `## Notes on [[Other]]` / `` / `body` embeds that section.
 
 ### US-8.5 Each problem is reported once, where it was written
 **As a** vault owner  

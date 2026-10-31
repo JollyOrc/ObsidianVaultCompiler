@@ -87,10 +87,20 @@ describe('US-2.6 AC-3: titles are kept', () => {
 });
 
 describe('US-2.6 AC-4: one parser for every step', () => {
-  it('a note embedded with a title is recognised as a note, also by the ToC rule', () => {
+  it('a note embedded with a title is recognised as a note', () => {
     const r = compile('![A](A.md "the note")');
     assert.match(r.content, /Note A\./);
     assert.deepEqual(r.warningDetails, []);
+  });
+
+  it('a note embedded with a title counts as already embedded for a ToC (US-1.3 AC-5)', () => {
+    const r = new InMemoryVaultCompiler({
+      'index.md': '# Index\n\n![A](A.md "the note")\n\n- [[A]]\n- [[B]]\n',
+      'A.md': '# A\n\nNote A.\n',
+      'B.md': '# B\n\nNote B.\n',
+    }, { enableTextMapper: true, assetFolder: 'assets' }).compile('index.md');
+    assert.equal((r.content.match(/Note A\./g) ?? []).length, 1);
+    assert.match(r.content, /Note B\./);
   });
 });
 
@@ -105,6 +115,11 @@ describe('US-1.3 AC-2: list items that embed a file that is not a note keep thei
 
   it('a web image', () => {
     assert.equal(body(compile('- ![logo](https://example.com/x.png)')), '- ![logo](https://example.com/x.png)');
+  });
+
+  it('a web image without an extension', () => {
+    const item = '- ![chart](https://example.com/render?id=3)';
+    assert.equal(body(compile(item)), item);
   });
 
   it('a missing image', () => {
