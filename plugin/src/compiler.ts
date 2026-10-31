@@ -16,6 +16,24 @@ import {
 import { altForTextMapper, buildPlaceholder, mapAssetName, parseMapAssetRef, parseMapDirectives } from './textmapper.ts';
 
 /**
+ * US-2.6 | AC-3, AC-4: the destination of `![alt](…)` — `<…>` or the text up to
+ * the first space — and the title written after it (`"…"` or `'…'`), with the
+ * spaces in front of it, so it can be written back as it was. Every step that
+ * reads an image's destination uses this.
+ */
+export function parseEmbedDestination(raw: string): { path: string; title: string } {
+  const text = raw.trim();
+  const match = text.match(/^(?:<([^>]*)>|(\S+))(\s+(?:"[^"]*"|'[^']*'))?$/);
+  if (!match) return { path: text, title: '' };
+  return { path: match[1] ?? match[2], title: match[3] ?? '' };
+}
+
+/** US-2.6 | AC-1, AC-2: true for `http://` and `https://` addresses, in any case. */
+export function isWebAddress(target: string): boolean {
+  return /^https?:\/\//i.test(target.trim());
+}
+
+/**
  * Interface for an external renderer that can convert a text-mapper code block
  * into a PNG asset in the vault.
  */
@@ -572,7 +590,7 @@ export class InMemoryVaultCompiler {
       return '';
     });
     content.replace(/!\[([^\]]*)\]\(([^)]+)\)/g, (_: string, _alt: string, rawPath: string) => {
-      const r = this.resolve(rawPath, path);
+      const r = this.resolve(parseEmbedDestination(rawPath).path, path);
       if (!r.missing && this.isMarkdownPath(r.path)) explicitEmbeds.add(r.path);
       return '';
     });
@@ -675,13 +693,19 @@ export class InMemoryVaultCompiler {
    */
   private classifyTocItem(line: string, currentFile: string): {
     kind: 'embed' | 'link' | 'other'; indent: string; text: string; target: string; note: boolean; line: string;
+    file: boolean;
   } {
     const match = line.match(/^(\s*)(?:[-*]|\d+\.)\s+(.*)$/)!;
     const indent = match[1];
     const rest = match[2].trim();
     const isNote = (raw: string) => {
       const r = this.resolve(raw, currentFile);
-      return { note: !r.missing && this.isMarkdownPath(r.path), target: r.path };
+      const note = !r.missing && this.isMarkdownPath(r.path);
+      // US-1.3 | AC-2: a file that is not a note — on the web, or with an
+      // extension other than `.md` — keeps its list item.
+      const local = raw.split('#')[0].trim();
+      const file = !note && (isWebAddress(local) || (/\.[A-Za-z0-9]+$/.test(local) && !this.isMarkdownPath(local)));
+      return { note, target: r.path, file };
     };
     const embedWiki = rest.match(/^!\[\[([^\]|]+)(?:\|([^\]]*))?\]\]$/);
     if (embedWiki) {
@@ -689,7 +713,7 @@ export class InMemoryVaultCompiler {
     }
     const embedMd = rest.match(/^!\[([^\]]*)\]\(([^)]+)\)$/);
     if (embedMd) {
-      return { kind: 'embed', indent, text: `![${embedMd[1]}](${embedMd[2]})`, line, ...isNote(embedMd[2]) };
+      return { kind: 'embed', indent, text: `![${embedMd[1]}](${embedMd[2]})`, line, ...isNote(parseEmbedDestination(embedMd[2]).path) };
     }
     const wiki = rest.match(/^\[\[([^\]]+)\]\]$/);
     if (wiki) {
@@ -701,7 +725,7 @@ export class InMemoryVaultCompiler {
       const probe = isNote(md[2].trim());
       return { kind: probe.note ? 'link' : 'other', indent, text: `[${md[1]}](${md[2]})`, line, ...probe };
     }
-    return { kind: 'other', indent, text: rest, target: '', note: false, line };
+    return { kind: 'other', indent, text: rest, target: '', note: false, line, file: false };
   }
 
   /**
@@ -711,8 +735,9 @@ export class InMemoryVaultCompiler {
    * embed of a note or a link to a note (either syntax), each link item
    * becomes an embed in place, keeping its indentation and dropping the
    * bullet — unless this file already embeds that note explicitly (AC-5).
-   * Otherwise link items stay as written. Embed items lose their bullet in any
-   * list.
+   * Otherwise link items stay as written. Embed items of notes lose their
+   * bullet in any list; an item that embeds a file that is not a note stays as
+   * written (US-1.3 AC-2, decided 2026-10-31).
    */
   private expandTocLists(content: string, currentFile: string, explicitEmbeds: Set<string>): string {
     const ITEM = /^\s*(?:[-*]|\d+\.)\s+/;
@@ -730,7 +755,9 @@ export class InMemoryVaultCompiler {
       const items = run.map(line => this.classifyTocItem(line, currentFile));
       const isToc = items.every(item => item.kind !== 'other' && item.note);
       for (const item of items) {
-        if (item.kind === 'embed') {
+        if (item.kind === 'embed' && item.file) {
+          out.push(item.line);
+        } else if (item.kind === 'embed') {
           out.push(`${item.indent}${item.text}`);
         } else if (item.kind === 'link' && isToc && !explicitEmbeds.has(item.target)) {
           out.push(`${item.indent}!${item.text}`);
@@ -1128,6 +1155,10 @@ export class InMemoryVaultCompiler {
   private processWikiEmbeds(content: string, currentFile: string, context: EmbedContext): string {
     return content.replace(/!\[\[([^\]|]+)(?:\|([^\]]*))?\]\]/g, (_m, rawLink, display) => {
       const link = rawLink.trim();
+      if (isWebAddress(link)) {
+        // US-2.6 | AC-2: the alias becomes the alt text, as for local images.
+        return `![${display ? display.trim() : ''}](${link})`;
+      }
       const resolved = this.resolve(link, currentFile);
       if (resolved.missing) {
         this.stats.missingReferences += 1;
@@ -1212,17 +1243,22 @@ export class InMemoryVaultCompiler {
       if (/^(?:\.\.\/|\.\/)?assets\//.test(rawPath)) {
         return _m;
       }
-      const resolved = this.resolve(rawPath, currentFile);
+      const destination = parseEmbedDestination(rawPath);
+      // US-2.6 | AC-1: images from the web stay as written.
+      if (isWebAddress(destination.path)) {
+        return _m;
+      }
+      const resolved = this.resolve(destination.path, currentFile);
       if (resolved.missing) {
-        if (this.usedAssetNames.has(this.basename(rawPath))) {
+        if (this.usedAssetNames.has(this.basename(destination.path))) {
           return _m;
         }
         this.stats.missingReferences += 1;
-        this.report('Missing asset', rawPath, currentFile, context.line);
+        this.report('Missing asset', destination.path, currentFile, context.line);
         return `<!-- Warning: Missing asset -->`;
       }
       if (resolved.ambiguity !== null) {
-        this.report(resolved.ambiguity, rawPath, currentFile, context.line);
+        this.report(resolved.ambiguity, destination.path, currentFile, context.line);
       }
       if (this.isMarkdownPath(resolved.path)) {
         if (resolved.anchor !== null) {
@@ -1244,7 +1280,9 @@ export class InMemoryVaultCompiler {
         }
         return this.processMarkdown(resolved.path, true, context.depth, context.lastOriginal);
       }
-      return this.assetTag(resolved.path, alt);
+      const tag = this.assetTag(resolved.path, alt);
+      // US-2.6 | AC-3: an image keeps its title after the new path.
+      return destination.title !== '' && tag.startsWith('![') ? `${tag.slice(0, -1)}${destination.title})` : tag;
     });
   }
 
