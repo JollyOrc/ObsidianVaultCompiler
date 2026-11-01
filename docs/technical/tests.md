@@ -454,7 +454,21 @@ AC-3 to AC-6; #81, #82; written 2026-11-01 before the code):
   three switches and Browse save at once, closing the settings window and
   switching the plugin off flush.
 - Behaviour in Obsidian: M19.
-- Before the code: 19 `todo` tests, all failing on v0.20.0.
+- Before the code: 19 `todo` tests, all failing on v0.20.0. Added while
+  coding: the settings' path-affecting fields refresh both resolved-path
+  places (AC-S2), Enter wired to compiling in both prompt fields (the whole
+  statement), a compile reads its run, not the stored values — 21 tests.
+- Mutation check 2026-11-01 (#104): 17 mutants (the saver keeping its old
+  timer, flush keeping it, flush saving with nothing waiting; Enter while
+  composing and keyCode 229; the path text; the file menu saving again; the
+  prompt compiling from or showing the settings, or without Enter; no flush
+  on hide or unload; a field saving directly; no live path; the row not
+  refreshed; Browse in the settings not saving; a compile starting from the
+  stored file). Two first survived — Enter's wiring and the compile's
+  starting file — for want of a check matching the whole statement; checks
+  strengthened, all 17 caught.
+- The manual described the old behaviour (the prompt's values saved in the
+  settings) as intended; corrected with the stories.
 
 ### Epic 8 — Data safety and failsafes
 - Source vault file hashes are unchanged after compilation.
