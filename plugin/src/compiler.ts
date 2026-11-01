@@ -838,7 +838,9 @@ export class InMemoryVaultCompiler {
    */
   private findSourceLocation(content: string, offset: number): { file: string; line: number } {
     // US-8.4 | AC-5: a link carries its location in the marker right before it.
-    const marked = content.slice(Math.max(0, offset - 1024), offset).match(/<!-- __vl__:(\d+):(.*?) -->$/);
+    // The note part may not run past a ` -->`, so only the last marker on the
+    // line is read, not the first one up to the last's end (#98).
+    const marked = content.slice(Math.max(0, offset - 1024), offset).match(/<!-- __vl__:(\d+):((?:(?! -->).)*) -->$/);
     if (marked) {
       return { file: marked[2], line: Number(marked[1]) };
     }

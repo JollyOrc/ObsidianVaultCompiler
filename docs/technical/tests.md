@@ -439,7 +439,11 @@ Source lines in warnings (US-8.4 AC-5, #95; `tests/integration/warning-lines.tes
 - Several links with warnings on one line (added 2026-11-01, found with
   v0.18.0): every warning names its own note and line; the exact warning
   list is asserted. Before the fix the second and third name a file that
-  contains marker text.
+  contains marker text. A second test puts a link with a marker on an earlier
+  line of the same note, so that reading any marker but the last one gives
+  a wrong line. Mutation check 2026-11-01 (#98): 2 mutants (the old pattern;
+  the pattern without its end anchor); the second first survived for want of
+  that input, test added, both caught.
 
 ## 4. Property-based and fuzz tests
 
