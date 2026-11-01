@@ -14,7 +14,6 @@ import { InMemoryVaultCompiler } from '../../plugin/src/compiler.ts';
 import type { CompileResult } from '../../plugin/src/compiler.ts';
 
 const TODO = 'US-2.3: code not written yet (#99)';
-const PENDING = 'US-2.3: waits for Anchor check 4 in Obsidian';
 
 interface Heading { level: number; text: string; }
 
@@ -36,9 +35,18 @@ function headingsOf(content: string): Heading[] {
   return found;
 }
 
-/** US-2.3 | Heading text as Obsidian compares it (A9, D7–D10). */
+/** US-2.3 | Text as Obsidian compares it (A9, D7–D10). */
 function comparable(text: string): string {
   return text.replace(/\*\*/g, '').replace(/\[\[|\]\]/g, '').replace(/\s+/g, ' ').trim().toLowerCase();
+}
+
+/**
+ * US-2.3 | A heading's text as Obsidian compares it: `#`, `:`, `|`, `^`
+ * become spaces in the heading only, not in the link (F1–F6; G7 `%3A` is
+ * not found).
+ */
+function comparableHeading(text: string): string {
+  return comparable(text.replace(/[#:|^]/g, ' '));
 }
 
 /**
@@ -51,12 +59,12 @@ function findInObsidian(content: string, anchor: string): number {
   const parts = anchor.split('#').filter(p => p !== '').map(p => comparable(decodeURIComponent(p)));
   const all = headingsOf(content);
   for (let i = 0; i < all.length; i++) {
-    if (comparable(all[i].text) !== parts[parts.length - 1]) continue;
+    if (comparableHeading(all[i].text) !== parts[parts.length - 1]) continue;
     const parents: string[] = [];
     let level = all[i].level;
     for (let j = i - 1; j >= 0; j--) {
       if (all[j].level < level) {
-        parents.push(comparable(all[j].text));
+        parents.push(comparableHeading(all[j].text));
         level = all[j].level;
       }
     }
@@ -138,6 +146,20 @@ describe('US-2.3: the Obsidian model reproduces the measurement (guard for the t
     assert.equal(findInObsidian(more, 'Book#Intro'), 2);
     assert.equal(findInObsidian(more, 'chapter%20two#intro'), 7);
   });
+  it('F1–F6, G1–G9: # : | ^ as spaces; a converted link in a heading', () => {
+    const more = '# C# basics\n\n# Done :)\n\n# Time: noon\n\n## See [Pools](#Pools)\n\n# A | B\n\n# Up ^ down';
+    const text = (a: string) => headingsOf(more)[findInObsidian(more, a)]?.text ?? 'not found';
+    assert.equal(text('C%20basics'), 'C# basics');
+    assert.equal(text('C%20%20basics'), 'C# basics');
+    assert.equal(text('Done%20%29'), 'Done :)');
+    assert.equal(text('Done%20%20%29'), 'Done :)');
+    assert.equal(text('Time%20noon'), 'Time: noon');
+    assert.equal(text('Time%3A%20noon'), 'not found');
+    assert.equal(text('See%20[Pools]%28%20Pools%29'), 'See [Pools](#Pools)');
+    assert.equal(text('See%20Pools'), 'not found');
+    assert.equal(text('A%20B'), 'A | B');
+    assert.equal(text('Up%20down'), 'Up ^ down');
+  });
   it('D1–D10: characters', () => {
     assert.equal(at('Rules%20(optional)'), 'Rules (optional)');
     assert.equal(at('Rules%20%28optional%29'), 'Rules (optional)');
@@ -161,6 +183,11 @@ describe('US-2.3 AC-2: the anchor is the heading text with space and brackets en
     ['Café Rules', 'Café%20Rules'],
     ['The **bold** rule', 'The%20**bold**%20rule'],
     ['50% off', '50%25%20off'],
+    ['C# basics', 'C%20basics'],
+    ['Done :)', 'Done%20%29'],
+    ['Time: noon', 'Time%20noon'],
+    ['A | B', 'A%20B'],
+    ['Up ^ down', 'Up%20down'],
   ];
   for (const [heading, anchor] of ROWS) {
     it(`## ${heading} → #${anchor}`, { todo: TODO }, () => {
@@ -173,9 +200,26 @@ describe('US-2.3 AC-2: the anchor is the heading text with space and brackets en
       assertAllFound(r);
     });
   }
-  it.todo('## C# basics (E1–E2 not found; pending check 4)', PENDING);
-  it.todo('## See [Pools](#Pools), a converted link in a heading (E5–E6 not found; pending check 4)', PENDING);
-  it.todo('## Done :) and ## Time: noon (E9 not found; pending check 4)', PENDING);
+  it('a converted link in a heading (F4, G8)', { todo: TODO }, () => {
+    const r = compile({
+      'index.md': '# Book\n\n![[Pools]]\n\n![[Note]]\n\nSee [[Note#See [[Pools]]]].\n',
+      'Pools.md': '# Pools\n\np\n',
+      'Note.md': '# Note\n\n## See [[Pools]]\n\ntext\n',
+    });
+    assert.match(r.content, /^## See \[Pools\]\(#Pools\)$/m);
+    assert.ok(r.content.includes('](#See%20[Pools]%28%20Pools%29)'), r.content);
+    assertAllFound(r);
+  });
+
+  it('headings that differ only in # : | ^ are duplicates (AC-6)', { todo: TODO }, () => {
+    const r = compile({
+      'index.md': '# Book\n\n![[A]]\n\n![[B]]\n\nSee [[B#C basics]].\n',
+      'A.md': '# A\n\n## C# basics\n\na\n',
+      'B.md': '# B\n\n## C basics\n\nb\n',
+    }, true);
+    assert.ok(r.content.includes('\nSee [C basics](#B#C%20basics).\n'), r.content);
+    assert.equal(findInObsidian(r.content, 'B#C%20basics'), nth(r.content, 'C basics', 0));
+  });
 });
 
 describe('US-2.3 AC-3: links to a note point at its title in the output', () => {

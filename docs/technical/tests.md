@@ -121,13 +121,14 @@ code):
 - `findInObsidian` models the lookup measured in Obsidian (the table in
   US-2.3): heading text compared case-insensitively, `%` escapes decoded, a
   path `A#B#C` matched against the target's parents nearest first, parents
-  skippable. A guard test replays the measured rows A1–A9, B1–B4, C1–C4,
-  D1–D10, E3, E7 and E8 against the model, so the model cannot drift from the
-  measurement.
-- AC-2: one test per row of the anchor table (eight rows); each also checks
-  that the model finds every anchor. Headings with `#`, `:` or a converted
-  link were not found in any form tried (E1, E2, E5, E6, E9); three bodiless
-  `todo` rows wait for Anchor check 4 (the form Obsidian inserts itself).
+  skippable; in the heading (not in the link) `#`, `:`, `|`, `^` count as
+  spaces. A guard test replays the measured rows A1–A9, B1–B4, C1–C4,
+  D1–D10, E3, E7, E8, F1–F6 and G1–G9 against the model, so the model cannot
+  drift from the measurement. Its first run with G7 (`%3A`) caught the model
+  replacing `:` in the link as well; fixed.
+- AC-2: one test per row of the anchor table (thirteen rows); each also
+  checks that the model finds every anchor. A converted link in a heading;
+  headings that differ only in `#`, `:`, `|`, `^` are duplicates.
 - AC-3: title rule with and without "Normalise headings", own label, a note
   embedded twice, a note of which only a section is embedded.
 - AC-4: five link forms, a missing heading, a heading not embedded (exact
@@ -146,8 +147,7 @@ code):
 - Existing tests that stated the slug rule were changed to the new
   expectation (`output-links`, `pass-through-embed`, `heading-anchors`: the
   invariant now compares decoded heading text, as Obsidian does).
-- Before the code: 35 of these tests fail on v0.18.0; the 3 bodiless rows wait
-  for the measurement.
+- Before the code: all 42 `todo` tests fail on v0.18.0.
 ### Epic 3 — Link resolution challenge
 - Absolute markdown links become anchor links.
 - Relative markdown links become anchor links.

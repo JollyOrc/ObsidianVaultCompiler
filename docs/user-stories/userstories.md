@@ -363,7 +363,13 @@ written the way Obsidian finds headings, not as GitHub or Pandoc slugs.
 | `(#C%23%20basics)`, `(#C#%20basics)` | not found (`# C# basics`) |
 | `(#See%20Pools)`, `(#See%20[Pools]%28#Pools%29)` | not found (`## See [Pools](#Pools)`) |
 | `(#Done%20:%29)` | "cannot open location" (`# Done :)`) |
-| the form Obsidian inserts itself for headings with `#`, `:`, `\|`, `^` or a link | *pending check 4* |
+| Obsidian's own `[[#` completion for `C# basics`, `Done :)`, `Time: noon`, `See [Pools](#Pools)`, `A \| B`, `Up ^ down` | inserts `[[#C basics]]`, `[[#Done )]]`, `[[#Time noon]]`, `[[#See [Pools]( Pools)]]`, `[[#A B]]`, `[[#Up down]]`; each lands on its heading |
+| `(#C%20basics)`, `(#C%20%20basics)` | `# C# basics` |
+| `(#Done%20%29)`, `(#Done%20%20%29)` | `# Done :)` |
+| `(#Time%20noon)`, `(#Time%20%20noon)` | `# Time: noon` |
+| `(#Time%3A%20noon)` | not found |
+| `(#See%20[Pools]%28%20Pools%29)` | `## See [Pools](#Pools)` |
+| `(#See%20Pools)` | not found |
 
 Obsidian's own PDF export has no clickable links, so the anchor form does not
 matter there.
@@ -376,7 +382,9 @@ matter there.
   `[text](Note.md#Heading)`, `[[#Heading]]`, `[text](#Heading)`. Spaces in a
   markdown target may be written `%20` (`Note.md#Fighting%20Pools`).
 - **AC-2 Anchor form.** The anchor is the text of the target heading as it
-  stands in the compiled output, with four characters encoded: space →
+  stands in the compiled output, written the way Obsidian writes it itself
+  (check 4): `#`, `:`, `|` and `^` become a space, runs of spaces become one,
+  and the ends are trimmed. Then four characters are encoded: space →
   `%20`, `(` → `%28`, `)` → `%29` (so that a `)` in a heading cannot end the
   link), `%` → `%25`. Everything else is written as it is, case included:
 
@@ -390,7 +398,16 @@ matter there.
   | `## Café Rules` | `#Café%20Rules` |
   | `## The **bold** rule` | `#The%20**bold**%20rule` |
   | `## 50% off` | `#50%25%20off` |
-  | `## C# basics`, `## Done :)`, `## Time: noon`, `## See [Pools](#Pools)` | *pending check 4* (the forms tried so far are not found) |
+  | `## C# basics` | `#C%20basics` |
+  | `## Done :)` | `#Done%20%29` |
+  | `## Time: noon` | `#Time%20noon` |
+  | `## A \| B`, `## Up ^ down` | `#A%20B`, `#Up%20down` |
+  | `## See [[Pools]]` in a note, `## See [Pools](#Pools)` in the output | `#See%20[Pools]%28%20Pools%29` |
+
+  Two headings that differ only in these characters (`C# basics`,
+  `C basics`) have the same text for Obsidian and count as duplicates
+  (AC-6). Not measured: a heading whose converted link has a `%20` in its
+  own anchor, and `%%` in a heading.
 
   This replaces the slug form (`#the-brawling-and-fortune-pools`,
   `#1.3.1-combat`), which Obsidian does not find (breaking change,
