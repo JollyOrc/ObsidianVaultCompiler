@@ -89,6 +89,30 @@ Code blocks are never headings (KD-3, v0.16.1; `tests/integration/code-blocks.te
 - The example book compiles byte-identical to v0.16.0 (it has no code blocks
   that reach this step).
 
+Code is copied as written (US-1.4, #84, #102; `tests/integration/code-as-written.test.ts`,
+written 2026-11-01 before the code):
+- AC-1/AC-2: each case measured with v0.19.0 inside a fence (ToC list,
+  embed with ``` and ~~~, picture, wiki link, missing link, same-note link,
+  markdown note link, a Dataview block shown in a ```` fence) comes out as
+  written, with nothing embedded, copied or reported; a map shown in a ````
+  fence (already right: guard). A ```` fence with an inner ``` holds a
+  `# heading` line (KD-3 helper; unit case in `code-block-mask.test.ts`).
+- Inline code: single and double backticks, over two lines of a paragraph
+  (H7); guards: a backtick never closed, a blank line ending the paragraph.
+- Indented code: the measured rows H1–H6 plus numbered items (seven spaces
+  code, six not) and a nested ToC with blank lines; each row checks that the
+  embed in it happens or not.
+- AC-3 text beside inline code; AC-4 an embed in code for a ToC, a list item
+  with inline code (guard), code in an embedded note and a section embed with
+  both heading settings, a pass-through target.
+- AC-6 (#102): the closing fence at the end of the note with its warning,
+  ```` and ~~~ closed with their own fence, a section embed, the root note;
+  guard: closed fences unchanged.
+- Guard search: the KD-3 text check allows the fence pattern only in
+  `utils.ts`; the KD-3 test of an unclosed block checks only that the block's
+  start is kept, which AC-6 keeps.
+- Before the code: 28 `todo` tests (27 here, 1 unit), all failing on v0.19.0.
+
 ### Epic 2 — Asset handling and deduplication
 - Images, PDFs, audio, video and generic files are copied to `assets/`.
 - Asset reference is rewritten to `assets/filename.ext`.
