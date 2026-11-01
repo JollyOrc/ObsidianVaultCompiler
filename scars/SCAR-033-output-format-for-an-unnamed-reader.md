@@ -1,7 +1,7 @@
 # SCAR-033 — An output format is specified without naming the program that reads it
 
 **Area:** Requirements / Integration
-**Severity:** High — every converted link to a heading of more than one word was broken for the real reader, through eighteen releases; found only when the decision for two other issues forced a click-through
+**Severity:** High — every converted link to a heading of more than one word was broken for the real reader from the first build (2026-10-14) to v0.18.0; found only when the decision for two other issues forced a click-through
 
 ---
 
