@@ -361,13 +361,24 @@ fence is deleted.
     | `- [[X]]` / `    - [[X]]` (H4, a nested item) | no |
     | `- an item` / `` / `    [[X]]` (H5) | no — the item goes on |
     | `- an item` / `` / `        [[X]]` (H6, eight spaces) | yes |
+    | `- an item` / `` / `Text.` / `` / `    [[X]]` (a paragraph ended the list) | yes |
 
     So a nested ToC (`- [[1 Basics]]` / `    - [[1.1 Moving]]`, also with blank
-    lines between the items) is never code. Not measured: four spaces right
-    under a heading line; treated as not code.
+    lines between the items) is never code. A heading or a fenced block is
+    no paragraph, so four spaces right under one are code, as in standard
+    markdown (not measured in Obsidian). This matters because the compiler
+    writes each note's title directly above its first line: `G.md` =
+    `    See [[A]].` (code: the note starts with it) → `## G` /
+    `    See [[A]].`, still code, and stays as written — with "Normalise
+    headings" off too, where the indentation used to be trimmed away. A note
+    starts fresh, so the root note may start with indented code; after an
+    embed line, four spaces continue the paragraph as they do in the note
+    (`![[A]]` / `    See [[B]].` → `See [B](#B).`).
 - **AC-2 Nothing happens inside code.** No step changes text inside code or
   reports anything for it: no embed, no ToC expansion, no link conversion, no
-  copied asset, no map or Dataview block removed or drawn, no warning. Each
+  copied asset, no map or Dataview block removed or drawn, no Dataview
+  Serializer marker removed (`<!-- SerializedQuery: LIST -->` in a fence),
+  no warning. Each
   case of the measurement above comes out exactly as written, with no
   warning and no copied file. The map and control rules (US-4, US-5) apply to
   their own fences, not to fences shown inside another code block:

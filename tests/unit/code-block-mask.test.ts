@@ -25,7 +25,7 @@ describe('KD-3: codeBlockMask', () => {
     assert.deepEqual(codeBlockMask(['```', 'a', '```', '```', 'b', '```']), [false, true, true, false, true, true]);
   });
 
-  it('a longer fence is closed only by one at least as long (US-1.4 AC-1)', { todo: 'US-1.4: code not written yet (#103)' }, () => {
+  it('a longer fence is closed only by one at least as long (US-1.4 AC-1)', () => {
     assert.deepEqual(
       codeBlockMask(['````md', '```dataview', 'LIST', '```', '````', 'after']),
       [false, true, true, true, true, false],

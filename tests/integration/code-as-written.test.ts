@@ -4,8 +4,8 @@
  * `code-blocks.test.ts`.
  *
  * Expected values are the story's examples; the indented-code rows are the
- * cases measured in Obsidian (code check H1–H7). Written before the code;
- * tests that need it are `todo` until the code step.
+ * cases measured in Obsidian (code check H1–H7). Written before the code
+ * (#103); all but the guards failed on v0.19.0.
  */
 
 import { describe, it } from 'node:test';
@@ -13,7 +13,6 @@ import assert from 'node:assert/strict';
 import { InMemoryVaultCompiler } from '../../plugin/src/compiler.ts';
 import type { CompileResult } from '../../plugin/src/compiler.ts';
 
-const TODO = 'US-1.4: code not written yet (#103)';
 
 const NOTES = {
   'A.md': '# A\n\nAAA text\n',
@@ -48,12 +47,14 @@ describe('US-1.4 AC-1/AC-2: nothing happens inside a fenced block', () => {
     ['a missing link', '```\n[[Nope]]\n```'],
     ['a same-note heading link', '```\n[x](#Gone)\n```'],
     ['a markdown note link', '```\n[x](A.md)\n```'],
+    ['an HTML link', '```\n<a href="notes">x</a>\n```'],
+    ['a link to another scheme', '```\n[x](ftp://example.com/x)\n```'],
+    ['a Dataview Serializer marker', '```\n<!-- SerializedQuery: LIST -->\n```'],
     ['a Dataview block shown in a longer fence', '````md\n```dataview\nLIST\n```\n````'],
     ['a map block shown in a longer fence', '````md\n```text-mapper\n0101 grass\n```\n````'],
   ];
   for (const [name, code] of CASES) {
-    // The map row already holds today (text-mapper fences know nesting): a guard.
-    it(name, { todo: name.startsWith('a map') ? undefined : TODO }, () => {
+    it(name, () => {
       assertCopied(compile(code), code);
     });
   }
@@ -63,7 +64,7 @@ describe('US-1.4 AC-1/AC-2: nothing happens inside a fenced block', () => {
 });
 
 describe('US-1.4 AC-1: a longer fence is closed only by one at least as long', () => {
-  it('a heading after the inner fence is still inside the block (KD-3 helper)', { todo: TODO }, () => {
+  it('a heading after the inner fence is still inside the block (KD-3 helper)', () => {
     const code = '````md\n```\n# not a heading\n````';
     assertCopied(compile(code, true), code);
   });
@@ -77,7 +78,7 @@ describe('US-1.4 AC-1/AC-2: inline code', () => {
     ['over two lines of one paragraph (H7)', 'A sentence with `code that starts here\n![[A]] and ends here` in it.'],
   ];
   for (const [name, text] of CASES) {
-    it(name, { todo: TODO }, () => {
+    it(name, () => {
       assertCopied(compile(text), text);
     });
   }
@@ -94,7 +95,7 @@ describe('US-1.4 AC-1/AC-2: inline code', () => {
 });
 
 describe('US-1.4 AC-3: text beside code on the same line is handled as before', () => {
-  it('Write `[[A]]`, see [[B]].', { todo: TODO }, () => {
+  it('Write `[[A]]`, see [[B]].', () => {
     const r = compile('![[B]]\n\nWrite `[[A]]`, see [[B]].');
     assert.ok(r.content.includes('\nWrite `[[A]]`, see [B](#B).'), r.content);
     assert.deepEqual(r.warningDetails, []);
@@ -113,9 +114,11 @@ describe('US-1.4 AC-1: indented code, as measured in Obsidian', () => {
     ['a numbered item needs seven', '1. an item\n\n       ![[A]]', true],
     ['a numbered item, six spaces', '1. an item\n\n      ![[A]]', false],
     ['a nested ToC with blank lines between the items', '- [[B]]\n\n    - [[A]]', false],
+    ['after a list that a paragraph ended', '- an item\n\nText.\n\n    ![[A]]', true],
+    ['right under a heading (standard markdown)', '## Notes\n    ![[A]]', true],
   ];
   for (const [name, body, isCode] of CASES) {
-    it(`${name}: ${isCode ? 'code' : 'not code'}`, { todo: isCode ? TODO : undefined }, () => {
+    it(`${name}: ${isCode ? 'code' : 'not code'}`, () => {
       const r = compile(body);
       if (isCode) assertCopied(r, body.split('\n').pop()!);
       else assert.match(r.content, /AAA text/);
@@ -124,11 +127,27 @@ describe('US-1.4 AC-1: indented code, as measured in Obsidian', () => {
 });
 
 describe('US-1.4 AC-4: composed cases', () => {
-  it('an embed in code does not count as already embedded for a ToC', { todo: TODO }, () => {
+  it('an embed in code does not count as already embedded for a ToC', () => {
     const r = compile('```\n![[A]]\n```\n- [[A]]\n- [[B]]');
     assert.ok(r.content.includes('```\n![[A]]\n```'), r.content);
     assert.match(r.content, /AAA text/);
     assert.match(r.content, /BBB text/);
+  });
+
+  it('a markdown embed in code does not count as already embedded either', () => {
+    const r = compile('```\n![a](A.md)\n```\n- [[A]]\n- [[B]]');
+    assert.ok(r.content.includes('```\n![a](A.md)\n```'), r.content);
+    assert.match(r.content, /AAA text/);
+  });
+
+  it('the root note may start with indented code', () => {
+    const r = new InMemoryVaultCompiler({ 'index.md': '    See [[A]].\n\n![[A]]\n', ...NOTES }, { assetFolder: 'assets' }).compile('index.md');
+    assert.ok(r.content.startsWith('    See [[A]].'), r.content);
+  });
+
+  it('after an embed line, four spaces continue the paragraph (not code)', () => {
+    const r = compile('![[A]]\n    See [[B]].\n\n![[B]]');
+    assert.ok(r.content.includes('See [B](#B).'), r.content);
   });
 
   it('a list item holding inline code keeps the list from being a ToC (guard)', () => {
@@ -137,7 +156,7 @@ describe('US-1.4 AC-4: composed cases', () => {
   });
 
   for (const normalise of [false, true]) {
-    it(`code in an embedded note and in a section embed (normalise ${normalise})`, { todo: TODO }, () => {
+    it(`code in an embedded note and in a section embed (normalise ${normalise})`, () => {
       const r = compile('![[C]]\n\n![[D#Part]]', normalise, {
         'C.md': '# C\n\n```\n![[A]]\n```\n',
         'D.md': '# D\n\n## Part\n\nWrite `![[B]]` here.\n',
@@ -149,7 +168,19 @@ describe('US-1.4 AC-4: composed cases', () => {
     });
   }
 
-  it('code in a pass-through target (US-6.5)', { todo: TODO }, () => {
+  it('indented code in a note that gets an injected title (normalise on)', () => {
+    const r = compile('![[1 P]]', true, { '1 P.md': 'Intro.\n\n    ![[A]]\n' });
+    assert.ok(r.content.includes('    ![[A]]'), r.content);
+    assert.doesNotMatch(r.content, /AAA text/);
+  });
+
+  it('indented code at the very start of an embedded note', () => {
+    const r = compile('![[A]]\n\n![[G]]', false, { 'G.md': '    See [[A]].\n' });
+    assert.ok(r.content.includes('    See [[A]].'), r.content);
+    assert.deepEqual(r.warningDetails, []);
+  });
+
+  it('code in a pass-through target (US-6.5)', () => {
     const r = compile('![[Wrap]]', true, { 'Wrap.md': '![[E]]\n', 'E.md': '# E\n\n```\n![[A]]\n```\n' });
     assert.ok(r.content.includes('```\n![[A]]\n```'), r.content);
     assert.doesNotMatch(r.content, /AAA text/);
@@ -159,7 +190,7 @@ describe('US-1.4 AC-4: composed cases', () => {
 describe('US-1.4 AC-6: an unclosed code block ends with its note (#102)', () => {
   const U = { 'U.md': '# U\n\n```\n![[A]]\n' };
 
-  it('the closing fence is added at the end of the note; what follows is not code', { todo: TODO }, () => {
+  it('the closing fence is added at the end of the note; what follows is not code', () => {
     const r = compile('![[U]]\n\nSee [[B]].\n\n![[B]]', false, U);
     assert.ok(r.content.includes('```\n![[A]]\n```\n'), r.content);
     assert.ok(r.content.includes('\nSee [B](#B).'), r.content);
@@ -170,20 +201,26 @@ describe('US-1.4 AC-6: an unclosed code block ends with its note (#102)', () => 
     ]);
   });
 
-  it('a longer fence and a tilde fence are closed with their own fence', { todo: TODO }, () => {
+  it('a longer fence and a tilde fence are closed with their own fence', () => {
     const four = compile('![[F]]\n\nafter', false, { 'F.md': '# F\n\n````md\n![[A]]\n' });
     assert.ok(four.content.includes('````md\n![[A]]\n````\n'), four.content);
     const tilde = compile('![[T]]\n\nafter', false, { 'T.md': '# T\n\n~~~\n![[A]]\n' });
     assert.ok(tilde.content.includes('~~~\n![[A]]\n~~~\n'), tilde.content);
   });
 
-  it('a section embed is closed at the end of the copied part', { todo: TODO }, () => {
+  it('a note embedded twice reports its unclosed block once', () => {
+    const r = compile('![[U]]\n\n![[U]]', false, U);
+    assert.equal((r.content.match(/```\n!\[\[A\]\]\n```/g) ?? []).length, 2, r.content);
+    assert.equal(r.warningDetails.length, 1, JSON.stringify(r.warningDetails));
+  });
+
+  it('a section embed is closed at the end of the copied part', () => {
     const r = compile('![[U#U]]\n\nafter [[B]]\n\n![[B]]', true, U);
     assert.ok(r.content.includes('```\n![[A]]\n```\n'), r.content);
     assert.ok(r.content.includes('after [B](#B)'), r.content);
   });
 
-  it('the root note is closed at the end of the document', { todo: TODO }, () => {
+  it('the root note is closed at the end of the document', () => {
     const r = compile('```\n![[A]]');
     assert.ok(r.content.trimEnd().endsWith('```\n![[A]]\n```'), r.content);
   });
