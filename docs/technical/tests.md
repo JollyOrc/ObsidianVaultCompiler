@@ -861,6 +861,8 @@ No step edits a note (CLAUDE.md agent rule 10). On the fixture vault, from
 
 ### M19 — Settings and the export prompt (US-7.1, US-7.2, US-7.3, #81, #82)
 
+Result 2026-11-01 with v0.20.1: passed (reported by the user).
+
 On the fixture vault. No step edits a note (CLAUDE.md agent rule 10); every
 compile writes below `Export/`, which git ignores.
 
