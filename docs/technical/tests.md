@@ -731,6 +731,8 @@ v1.1.0 enabled, "Map font" empty, "Tidy map labels" on.
 
 ### M17 — Links to headings in Obsidian (US-2.3, #83, #85)
 
+Result 2026-11-01 with v0.19.0: passed (reported by the user).
+
 No step edits a note (CLAUDE.md agent rule 10). On the fixture vault, from
 `Smoke/Smoke book.md`, output folder `Export`.
 
