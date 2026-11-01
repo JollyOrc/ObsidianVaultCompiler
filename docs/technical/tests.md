@@ -121,11 +121,13 @@ code):
 - `findInObsidian` models the lookup measured in Obsidian (the table in
   US-2.3): heading text compared case-insensitively, `%` escapes decoded, a
   path `A#B#C` matched against the target's parents nearest first, parents
-  skippable. A guard test replays the measured rows A1–A9, B1–B4, C1–C4 and
-  D1–D10 against the model, so the model cannot drift from the measurement.
-- AC-2: one test per row of the anchor table (seven rows); each also checks
-  that the model finds every anchor. Four rows wait for Anchor check 3 (`#`,
-  `%`, a converted link in a heading, a lone `)`) as bodiless `todo`.
+  skippable. A guard test replays the measured rows A1–A9, B1–B4, C1–C4,
+  D1–D10, E3, E7 and E8 against the model, so the model cannot drift from the
+  measurement.
+- AC-2: one test per row of the anchor table (eight rows); each also checks
+  that the model finds every anchor. Headings with `#`, `:` or a converted
+  link were not found in any form tried (E1, E2, E5, E6, E9); three bodiless
+  `todo` rows wait for Anchor check 4 (the form Obsidian inserts itself).
 - AC-3: title rule with and without "Normalise headings", own label, a note
   embedded twice, a note of which only a section is embedded.
 - AC-4: five link forms, a missing heading, a heading not embedded (exact
@@ -137,14 +139,14 @@ code):
 - AC-6: the story's table, every row with its warning list and, where a path
   is written, the model's answer compared with the intended heading; the
   row with "Normalise headings" off (no parent, warning W) and the two
-  sibling notes with the same title in both modes. E7 and E8 wait for
-  Anchor check 3.
+  sibling notes with the same title in both modes; parents that differ only
+  in case (E8).
 - AC-7: a heading-like line in a code fence; the composed book with both
   heading modes, five anchors, all found.
 - Existing tests that stated the slug rule were changed to the new
   expectation (`output-links`, `pass-through-embed`, `heading-anchors`: the
   invariant now compares decoded heading text, as Obsidian does).
-- Before the code: 33 of these tests fail on v0.18.0; the 6 bodiless rows wait
+- Before the code: 35 of these tests fail on v0.18.0; the 3 bodiless rows wait
   for the measurement.
 ### Epic 3 — Link resolution challenge
 - Absolute markdown links become anchor links.

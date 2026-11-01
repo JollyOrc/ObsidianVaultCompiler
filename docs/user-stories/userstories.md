@@ -356,7 +356,14 @@ written the way Obsidian finds headings, not as GitHub or Pandoc slugs.
 | `(#Why?%20Because,%20it's%20fine)` | `# Why? Because, it's fine` |
 | `(#The%20bold%20rule)`, `(#The%20**bold**%20rule)` | `# The **bold** rule` |
 | `(#Notes%20on%20Other)`, `(#Notes%20on%20[[Other]])` | `# Notes on [[Other]]` |
-| E1–E9 (`#`, `%`, a markdown link in a heading, an ambiguous path, a path in lower case, an unbalanced `)`) | *pending check 3* |
+| `(#50%25%20off)` | `# 50% off` |
+| `(#50%%20off)` | "cannot open location" |
+| `(#Book#Intro)`, where `# Book` has two `## Intro` | the first Intro |
+| `(#chapter%20two#intro)` | `## Intro` under `# Chapter Two` (path parts ignore case) |
+| `(#C%23%20basics)`, `(#C#%20basics)` | not found (`# C# basics`) |
+| `(#See%20Pools)`, `(#See%20[Pools]%28#Pools%29)` | not found (`## See [Pools](#Pools)`) |
+| `(#Done%20:%29)` | "cannot open location" (`# Done :)`) |
+| the form Obsidian inserts itself for headings with `#`, `:`, `\|`, `^` or a link | *pending check 4* |
 
 Obsidian's own PDF export has no clickable links, so the anchor form does not
 matter there.
@@ -369,9 +376,9 @@ matter there.
   `[text](Note.md#Heading)`, `[[#Heading]]`, `[text](#Heading)`. Spaces in a
   markdown target may be written `%20` (`Note.md#Fighting%20Pools`).
 - **AC-2 Anchor form.** The anchor is the text of the target heading as it
-  stands in the compiled output, with three characters encoded: space →
+  stands in the compiled output, with four characters encoded: space →
   `%20`, `(` → `%28`, `)` → `%29` (so that a `)` in a heading cannot end the
-  link). Everything else is written as it is, case included:
+  link), `%` → `%25`. Everything else is written as it is, case included:
 
   | Heading in the output | Anchor |
   | --- | --- |
@@ -382,7 +389,8 @@ matter there.
   | `## Rules (optional)` | `#Rules%20%28optional%29` |
   | `## Café Rules` | `#Café%20Rules` |
   | `## The **bold** rule` | `#The%20**bold**%20rule` |
-  | `## C# basics`, `## 50% off`, `## See [Pools](#Pools)` | *pending check 3* |
+  | `## 50% off` | `#50%25%20off` |
+  | `## C# basics`, `## Done :)`, `## Time: noon`, `## See [Pools](#Pools)` | *pending check 4* (the forms tried so far are not found) |
 
   This replaces the slug form (`#the-brawling-and-fortune-pools`,
   `#1.3.1-combat`), which Obsidian does not find (breaking change,
@@ -469,9 +477,10 @@ matter there.
 
   Warning W: `Heading "Intro" occurs 2 times and no heading path tells them
   apart; the link goes to the first`, with the link's note and line. A path
-  is never written when the plain text already finds the target. Which
-  heading Obsidian opens for a path that fits several: *pending check 3,
-  E7*; whether path parts ignore case: *pending check 3, E8*.
+  is never written when the plain text already finds the target. A path
+  that fits several headings opens the first (measured E7); path parts
+  ignore case (E8), so parents that differ only in case do not tell headings
+  apart.
 - **AC-7 Which headings count.** The headings of the compiled output, after
   normalisation and title injection (US-6.3, US-6.4), at any level. Lines
   inside code fences and frontmatter are not headings. The same notes give

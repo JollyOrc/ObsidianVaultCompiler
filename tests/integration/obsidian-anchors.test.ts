@@ -14,7 +14,7 @@ import { InMemoryVaultCompiler } from '../../plugin/src/compiler.ts';
 import type { CompileResult } from '../../plugin/src/compiler.ts';
 
 const TODO = 'US-2.3: code not written yet (#99)';
-const PENDING = 'US-2.3: waits for Anchor check 3 in Obsidian';
+const PENDING = 'US-2.3: waits for Anchor check 4 in Obsidian';
 
 interface Heading { level: number; text: string; }
 
@@ -132,6 +132,12 @@ describe('US-2.3: the Obsidian model reproduces the measurement (guard for the t
     assert.equal(under('Chapter%20Four#Intro'), 'Chapter Four');
     assert.equal(under('Part%20B#Chapter%20Four#Intro'), 'Chapter Four');
   });
+  it('E3, E7, E8: percent, ambiguous path, path case', () => {
+    const more = '# 50% off\n\n# Book\n\n## Intro\n\n## Intro\n\n# Chapter One\n\n## Intro\n\n# Chapter Two\n\n## Intro';
+    assert.equal(headingsOf(more)[findInObsidian(more, '50%25%20off')].text, '50% off');
+    assert.equal(findInObsidian(more, 'Book#Intro'), 2);
+    assert.equal(findInObsidian(more, 'chapter%20two#intro'), 7);
+  });
   it('D1–D10: characters', () => {
     assert.equal(at('Rules%20(optional)'), 'Rules (optional)');
     assert.equal(at('Rules%20%28optional%29'), 'Rules (optional)');
@@ -154,6 +160,7 @@ describe('US-2.3 AC-2: the anchor is the heading text with space and brackets en
     ['Rules (optional)', 'Rules%20%28optional%29'],
     ['Café Rules', 'Café%20Rules'],
     ['The **bold** rule', 'The%20**bold**%20rule'],
+    ['50% off', '50%25%20off'],
   ];
   for (const [heading, anchor] of ROWS) {
     it(`## ${heading} → #${anchor}`, { todo: TODO }, () => {
@@ -166,10 +173,9 @@ describe('US-2.3 AC-2: the anchor is the heading text with space and brackets en
       assertAllFound(r);
     });
   }
-  it.todo('## C# basics (pending E1–E2)', PENDING);
-  it.todo('## 50% off (pending E3–E4)', PENDING);
-  it.todo('## See [Pools](#Pools), a converted link in a heading (pending E5–E6)', PENDING);
-  it.todo('## Done :) (pending E9)', PENDING);
+  it.todo('## C# basics (E1–E2 not found; pending check 4)', PENDING);
+  it.todo('## See [Pools](#Pools), a converted link in a heading (E5–E6 not found; pending check 4)', PENDING);
+  it.todo('## Done :) and ## Time: noon (E9 not found; pending check 4)', PENDING);
 });
 
 describe('US-2.3 AC-3: links to a note point at its title in the output', () => {
@@ -361,8 +367,15 @@ describe('US-2.3 AC-6: headings with the same text (#85)', () => {
     });
   }
 
-  it.todo('which heading Obsidian opens for a path that fits several (pending E7)', PENDING);
-  it.todo('path parts in another case (pending E8)', PENDING);
+  it('parents that differ only in case do not tell headings apart (E8)', { todo: TODO }, () => {
+    const r = compile({
+      'index.md': '# Book\n\n![[A]]\n\n![[B]]\n\nSee [[B#Intro]].\n',
+      'A.md': '# A\n\n## Part\n\n### Intro\n\na\n',
+      'B.md': '# B\n\n## part\n\n### Intro\n\nb\n',
+    }, true);
+    assert.ok(r.content.includes('\nSee [Intro](#B#part#Intro).\n') || r.content.includes('\nSee [Intro](#B#Intro).\n'), r.content);
+    assert.equal(findInObsidian(r.content, anchorsOf(r.content)[0]), nth(r.content, 'Intro', 1));
+  });
 });
 
 describe('US-2.3 AC-7: which headings count', () => {
