@@ -370,7 +370,10 @@ fence is deleted.
     writes each note's title directly above its first line: `G.md` =
     `    See [[A]].` (code: the note starts with it) → `## G` /
     `    See [[A]].`, still code, and stays as written — with "Normalise
-    headings" off too, where the indentation used to be trimmed away. A note
+    headings" off too, where the indentation used to be trimmed away.
+    Observed in M18 (2026-11-01): Obsidian draws an indented line that holds
+    only a wiki link or embed oddly, in the source note as in the compiled
+    book; the compiler copies it as written either way. A note
     starts fresh, so the root note may start with indented code; after an
     embed line, four spaces continue the paragraph as they do in the note
     (`![[A]]` / `    See [[B]].` → `See [B](#B).`).

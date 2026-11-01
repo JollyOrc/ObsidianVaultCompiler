@@ -797,6 +797,13 @@ No step edits a note (CLAUDE.md agent rule 10). On the fixture vault, from
 
 ### M18 — Code in the compiled book (US-1.4, #84, #102)
 
+Result 2026-11-01 with v0.20.0: passed (reported by the user), "Normalise
+headings" on and off. Observed: Obsidian draws an indented line that holds
+only a wiki link or embed oddly (`![[ 1.1 Moving]]`, `Appendix]]`, the
+heading above and the next line restyled) — the same in the source note, so
+it is Obsidian's drawing, not the compiler's output, which is the note as
+written. The warnings table shows the ```` ``` ```` cell normally.
+
 No step edits a note (CLAUDE.md agent rule 10). On the fixture vault, from
 `Smoke/Smoke book.md`, output folder `Export`.
 
