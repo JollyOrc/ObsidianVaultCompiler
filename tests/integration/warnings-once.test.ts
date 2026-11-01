@@ -184,15 +184,18 @@ const sha = (text: string) => createHash('sha256').update(text).digest('hex').sl
 describe('US-8.5 AC-5: the compiled text does not change', () => {
   // Measured 2026-10-31 with v0.17.0, before the change. The index2compile.md
   // hashes changed once on purpose with #96 (v0.18.0): its `- ![[media.png]]`
-  // keeps the bullet (US-1.3 AC-2); asserted below.
-  const BEFORE: Array<[string, boolean, string]> = [
+  // keeps the bullet (US-1.3 AC-2); asserted below. The smoke book gained
+  // `3 Heading links.md` for M17 (#99); its hashes are measured
+  // again in the code step, after a diff shows only that note and anchors.
+  const SMOKE = 'smoke book gained a note; re-measured in the code step (#99)';
+  const BEFORE: Array<[string, boolean, string, string?]> = [
     ['index2compile.md', false, '261974b48defb467'],
     ['index2compile.md', true, '365c5b4ea395d465'],
-    ['Smoke/Smoke book.md', false, '9ad1f566a7dc74d0'],
-    ['Smoke/Smoke book.md', true, 'e6c94dc2f6fd2957'],
+    ['Smoke/Smoke book.md', false, '9ad1f566a7dc74d0', SMOKE],
+    ['Smoke/Smoke book.md', true, 'e6c94dc2f6fd2957', SMOKE],
   ];
-  for (const [start, normaliseHeadings, hash] of BEFORE) {
-    it(`${start}, "Normalise headings" ${normaliseHeadings ? 'on' : 'off'}: byte-identical`, () => {
+  for (const [start, normaliseHeadings, hash, todo] of BEFORE) {
+    it(`${start}, "Normalise headings" ${normaliseHeadings ? 'on' : 'off'}: byte-identical`, { todo }, () => {
       assert.equal(sha(compileFixture(start, normaliseHeadings).content), hash);
     });
   }
@@ -205,10 +208,13 @@ describe('US-8.5 AC-5: the compiled text does not change', () => {
     }
   });
 
-  it('fixture warnings: index2compile.md has only its real missing note; the smoke book none', () => {
+  it('fixture warnings: index2compile.md has only its real missing note', () => {
     const index = compileFixture('index2compile.md', false);
     assert.deepEqual(index.warnings, ['Warning: Missing include']);
     assert.deepEqual(index.warningDetails, [{ message: 'Missing include', link: 'missing.md', file: 'index2compile.md', line: 6 }]);
+  });
+
+  it('fixture warnings: the smoke book none', { todo: 'US-2.3 AC-5: same-note links are dropped today (#99)' }, () => {
     const smoke = compileFixture('Smoke/Smoke book.md', false);
     assert.deepEqual(smoke.warnings, []);
     assert.deepEqual(smoke.warningDetails, []);
