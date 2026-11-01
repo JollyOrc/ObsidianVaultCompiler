@@ -148,6 +148,31 @@ code):
   expectation (`output-links`, `pass-through-embed`, `heading-anchors`: the
   invariant now compares decoded heading text, as Obsidian does).
 - Before the code: all 42 `todo` tests fail on v0.18.0.
+- Found while coding (v0.19.0): the AC-2 rows first used the raw heading in
+  the link (`[[Note#C# basics]]`), which Obsidian reads as a path; they now
+  use Obsidian's own form (F1–F6). Warnings of one note now come in the order
+  of its links (one scan for both link kinds). Section embeds are wrapped in
+  their note's sentinels so links find where a section-only note is.
+- `slugify` and its unit and fuzz tests were removed; nothing calls it.
+- Mutation check 2026-11-01 (#99, #101): 17 mutants (`%` not encoded,
+  `# : | ^` kept, no parent path, only the top parent, `find` ignoring
+  parents, alignment plain only / titled only, one phase, same-note links
+  in any copy, sections not wrapped — wiki, markdown, pass-through —, no
+  warning W, `decodeLink` without its fallback, no balanced brackets, a
+  missing same-note markdown link converted). Six first survived for want
+  of an input: a link to the only section embedded; a note embedded twice
+  with a same-note link; a lone `%` before an escape; a missing heading with
+  a space (`#Gone%20Away`); a section embedded in markdown syntax and through
+  a pass-through wrapper. Tests and story examples added; all 17 caught.
+- Output-hash guards: a line diff of both fixture books against v0.18.0
+  showed only `[B](#b)` → `[B](#B)` and the six links of `3 Heading links`;
+  hashes updated, the change asserted.
+
+`%` in links (US-3.1, #101; `tests/integration/percent-links.test.ts`,
+written before the code):
+- The story's five examples (a note and a heading named with `%`, a valid
+  escape, a picture, a missing note); each aborted the compilation in
+  v0.18.0. A text check keeps `decodeLink` the only decoder.
 ### Epic 3 — Link resolution challenge
 - Absolute markdown links become anchor links.
 - Relative markdown links become anchor links.
@@ -337,8 +362,8 @@ Frontmatter (US-5.2, v0.13.0):
 - Missing links emit `<!-- Warning: Missing include: filename.md -->`.
 - Unreadable files emit `<!-- Warning: Unreadable file: filename.md -->`.
 - Statistics report all required totals.
-- Slugification preserves numeric prefixes, e.g.
-  `1.3.1 Combat` -> `1.3.1-combat`.
+- Anchors are the heading text as Obsidian finds it (US-2.3 AC-2, since
+  v0.19.0), e.g. `1.3.1 Combat` -> `#1.3.1%20Combat`; see Epic 2.
 
 Heading rules of 2026-10-27 (US-6.1, US-6.3 to US-6.5, US-2.3; v0.11.0):
 - `tests/unit/title.test.ts` — every transform of `titleFromBasename`
@@ -447,8 +472,8 @@ Source lines in warnings (US-8.4 AC-5, #95; `tests/integration/warning-lines.tes
 
 ## 4. Property-based and fuzz tests
 
-- Fuzz slugification with Unicode, spaces, underscores, punctuation and numeric
-  prefixes.
+- (Slug fuzzing removed with `slugify` in v0.19.0, #99; anchors are tested
+  against the measured Obsidian model in `obsidian-anchors.test.ts`.)
 - Fuzz path resolution with absolute, relative, encoded and bare filenames.
 - Fuzz asset collision handling with many files of the same basename.
 - Fuzz TextMapper block parsing with empty blocks, comments, and invalid
@@ -473,7 +498,7 @@ Required assertions:
 1. The compiled output contains all included files in order.
 2. Embedded markdown appears inline.
 3. Assets are copied once and referenced correctly.
-4. Anchor links point to generated slugs.
+4. Anchor links point to headings Obsidian finds (US-2.3).
 5. Warnings for missing/unreadable/circular files are present.
 6. TextMapper output contains either a PNG reference or placeholder warning.
 7. Control command fences are absent.

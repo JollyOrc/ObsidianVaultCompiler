@@ -3,9 +3,8 @@
  *
  * Expected values are the story's examples. `findInObsidian` models the
  * lookup measured in Obsidian on 2026-11-01 (the table in US-2.3); every
- * anchor written is checked against it as well as against the example. Tests
- * that need the code are `todo` until the code step; rows that wait for the
- * third measurement are `todo` without a body.
+ * anchor written is checked against it as well as against the example.
+ * Written before the code (#99); all failed on v0.18.0.
  */
 
 import { describe, it } from 'node:test';
@@ -13,7 +12,6 @@ import assert from 'node:assert/strict';
 import { InMemoryVaultCompiler } from '../../plugin/src/compiler.ts';
 import type { CompileResult } from '../../plugin/src/compiler.ts';
 
-const TODO = 'US-2.3: code not written yet (#99)';
 
 interface Heading { level: number; text: string; }
 
@@ -174,25 +172,26 @@ describe('US-2.3: the Obsidian model reproduces the measurement (guard for the t
 });
 
 describe('US-2.3 AC-2: the anchor is the heading text with space and brackets encoded', () => {
-  const ROWS: Array<[string, string]> = [
-    ['Zeal', 'Zeal'],
-    ['The Brawling and Fortune Pools', 'The%20Brawling%20and%20Fortune%20Pools'],
-    ['1.3.1 Combat', '1.3.1%20Combat'],
-    ['Grit & Zeal', 'Grit%20&%20Zeal'],
-    ['Rules (optional)', 'Rules%20%28optional%29'],
-    ['Café Rules', 'Café%20Rules'],
-    ['The **bold** rule', 'The%20**bold**%20rule'],
-    ['50% off', '50%25%20off'],
-    ['C# basics', 'C%20basics'],
-    ['Done :)', 'Done%20%29'],
-    ['Time: noon', 'Time%20noon'],
-    ['A | B', 'A%20B'],
-    ['Up ^ down', 'Up%20down'],
+  // [heading in the note, the link as Obsidian writes it (F1–F6), anchor]
+  const ROWS: Array<[string, string, string]> = [
+    ['Zeal', 'Zeal', 'Zeal'],
+    ['The Brawling and Fortune Pools', 'The Brawling and Fortune Pools', 'The%20Brawling%20and%20Fortune%20Pools'],
+    ['1.3.1 Combat', '1.3.1 Combat', '1.3.1%20Combat'],
+    ['Grit & Zeal', 'Grit & Zeal', 'Grit%20&%20Zeal'],
+    ['Rules (optional)', 'Rules (optional)', 'Rules%20%28optional%29'],
+    ['Café Rules', 'Café Rules', 'Café%20Rules'],
+    ['The **bold** rule', 'The **bold** rule', 'The%20**bold**%20rule'],
+    ['50% off', '50% off', '50%25%20off'],
+    ['C# basics', 'C basics', 'C%20basics'],
+    ['Done :)', 'Done )', 'Done%20%29'],
+    ['Time: noon', 'Time noon', 'Time%20noon'],
+    ['A | B', 'A B', 'A%20B'],
+    ['Up ^ down', 'Up down', 'Up%20down'],
   ];
-  for (const [heading, anchor] of ROWS) {
-    it(`## ${heading} → #${anchor}`, { todo: TODO }, () => {
+  for (const [heading, link, anchor] of ROWS) {
+    it(`## ${heading} → #${anchor}`, () => {
       const r = compile({
-        'index.md': `# Book\n\n![[Note]]\n\nSee [[Note#${heading}]].\n`,
+        'index.md': `# Book\n\n![[Note]]\n\nSee [[Note#${link}]].\n`,
         'Note.md': `# Note\n\n## ${heading}\n\ntext\n`,
       });
       assert.ok(r.content.includes(`\nSee [${heading}](#${anchor}).\n`), r.content);
@@ -200,7 +199,7 @@ describe('US-2.3 AC-2: the anchor is the heading text with space and brackets en
       assertAllFound(r);
     });
   }
-  it('a converted link in a heading (F4, G8)', { todo: TODO }, () => {
+  it('a converted link in a heading (F4, G8)', () => {
     const r = compile({
       'index.md': '# Book\n\n![[Pools]]\n\n![[Note]]\n\nSee [[Note#See [[Pools]]]].\n',
       'Pools.md': '# Pools\n\np\n',
@@ -211,7 +210,7 @@ describe('US-2.3 AC-2: the anchor is the heading text with space and brackets en
     assertAllFound(r);
   });
 
-  it('headings that differ only in # : | ^ are duplicates (AC-6)', { todo: TODO }, () => {
+  it('headings that differ only in # : | ^ are duplicates (AC-6)', () => {
     const r = compile({
       'index.md': '# Book\n\n![[A]]\n\n![[B]]\n\nSee [[B#C basics]].\n',
       'A.md': '# A\n\n## C# basics\n\na\n',
@@ -229,7 +228,7 @@ describe('US-2.3 AC-3: links to a note point at its title in the output', () => 
     '1.3 Grit & Zeal.md': '# Grit\n\ng\n',
   };
   for (const normalise of [false, true]) {
-    it(`title rule, own label (normalise ${normalise})`, { todo: TODO }, () => {
+    it(`title rule, own label (normalise ${normalise})`, () => {
       const r = compile(FILES, normalise);
       assert.match(r.content, /\nSee \[Third-Level\]\(#Third-Level\), \[x\]\(#Third-Level\), \[Grit & Zeal\]\(#Grit%20&%20Zeal\)\.\n/);
       assert.deepEqual(r.warningDetails, []);
@@ -237,7 +236,7 @@ describe('US-2.3 AC-3: links to a note point at its title in the output', () => 
     });
   }
 
-  it('a note embedded twice: the first place, no path, no warning', { todo: TODO }, () => {
+  it('a note embedded twice: the first place, no path, no warning', () => {
     const r = compile({
       'index.md': '# Book\n\n![[1.2 Third-Level]]\n\n![[1.2 Third-Level]]\n\nSee [[1.2 Third-Level]].\n',
       '1.2 Third-Level.md': 'intro\n',
@@ -246,14 +245,18 @@ describe('US-2.3 AC-3: links to a note point at its title in the output', () => 
     assert.deepEqual(r.warningDetails, []);
   });
 
-  it('a note of which only a section is in the output: that section\'s heading', { todo: TODO }, () => {
-    const r = compile({
-      'index.md': '# Book\n\n![[Pools#Other]]\n\nSee [[Pools]].\n',
-      'Pools.md': '# The Fighting Pools\n\n## Fighting Pools\n\ntext\n\n## Other\n\no\n',
+  const SECTION_FORMS: Array<[string, Record<string, string>, boolean]> = [
+    ['wiki embed', { 'index.md': '# Book\n\n![[Pools#Other]]\n\nSee [[Pools]].\n' }, false],
+    ['markdown embed', { 'index.md': '# Book\n\n![o](Pools.md#Other)\n\nSee [[Pools]].\n' }, false],
+    ['pass-through wrapper (US-6.5)', { 'index.md': '# Book\n\n![[Wrap]]\n\nSee [[Pools]].\n', 'Wrap.md': '![[Pools#Other]]\n' }, true],
+  ];
+  for (const [form, files, normalise] of SECTION_FORMS) {
+    it(`a note of which only a section is in the output: that section's heading (${form})`, () => {
+      const r = compile({ ...files, 'Pools.md': '# The Fighting Pools\n\n## Fighting Pools\n\ntext\n\n## Other\n\no\n' }, normalise);
+      assert.ok(r.content.includes('\nSee [Pools](#Other).\n'), r.content);
+      assert.deepEqual(r.warningDetails, []);
     });
-    assert.match(r.content, /\nSee \[Pools\]\(#Other\)\.\n/);
-    assert.deepEqual(r.warningDetails, []);
-  });
+  }
 });
 
 describe('US-2.3 AC-4: links to a heading in another note', () => {
@@ -268,7 +271,7 @@ describe('US-2.3 AC-4: links to a heading in another note', () => {
     ['[[Pools#The Fighting Pools]]', '[The Fighting Pools](#Pools)'],
   ];
   for (const [link, out] of ROWS) {
-    it(`${link} → ${out}`, { todo: TODO }, () => {
+    it(`${link} → ${out}`, () => {
       const r = withLink(link);
       assert.ok(r.content.includes(`\nSee ${out}.\n`), r.content);
       assert.deepEqual(r.warningDetails, []);
@@ -276,18 +279,24 @@ describe('US-2.3 AC-4: links to a heading in another note', () => {
     });
   }
 
-  it('a heading the note does not have: the note\'s title and a warning', { todo: TODO }, () => {
+  it('a heading the note does not have: the note\'s title and a warning', () => {
     const r = withLink('[[Pools#Nope]]');
     assert.ok(r.content.includes('\nSee [Nope](#Pools).\n'), r.content);
     assert.deepEqual(r.warningDetails, [{ message: 'Missing heading anchor: Pools#Nope', link: 'Pools#Nope', file: 'index.md', line: 5 }]);
   });
 
-  it('a heading of the note that is not in the output: where the note starts, and a warning', { todo: TODO }, () => {
+  it('a heading of the note that is not in the output: where the note starts, and a warning', () => {
     const r = compile({ 'index.md': '# Book\n\n![[Pools#Other]]\n\nSee [[Pools#Fighting Pools]].\n', 'Pools.md': POOLS });
     assert.ok(r.content.includes('\nSee [Fighting Pools](#Other).\n'), r.content);
     assert.deepEqual(r.warningDetails, [{
       message: "heading 'Pools#Fighting Pools' not embedded in compiled output", link: 'Pools#Fighting Pools', file: 'index.md', line: 5,
     }]);
+  });
+
+  it('the heading of the only section embedded: found, no warning', () => {
+    const r = compile({ 'index.md': '# Book\n\n![[Pools#Other]]\n\nSee [[Pools#Other]].\n', 'Pools.md': POOLS });
+    assert.ok(r.content.includes('\nSee [Other](#Other).\n'), r.content);
+    assert.deepEqual(r.warningDetails, []);
   });
 
   it('a note that is not in the output: US-8.3 as today (guard)', () => {
@@ -299,7 +308,7 @@ describe('US-2.3 AC-4: links to a heading in another note', () => {
 describe('US-2.3 AC-5: links to a heading in the same note (#83)', () => {
   const GRIT = '# Grit\n\nSee [[#Rolling]], [r](#Rolling), [r](#rolling), [[#Two#Intro]].\n\n## Rolling\n\nx\n\n## One\n\n### Intro\n\n## Two\n\n### Intro\n\ny\n';
   for (const normalise of [false, true]) {
-    it(`heading, case, author's path (normalise ${normalise})`, { todo: TODO }, () => {
+    it(`heading, case, author's path (normalise ${normalise})`, () => {
       const r = compile({ 'index.md': '# Book\n\n![[Grit]]\n', 'Grit.md': GRIT }, normalise);
       assert.ok(r.content.includes('\nSee [Rolling](#Rolling), [r](#Rolling), [r](#Rolling), [Intro](#Two#Intro).\n'), r.content);
       assert.deepEqual(r.warningDetails, []);
@@ -307,7 +316,7 @@ describe('US-2.3 AC-5: links to a heading in the same note (#83)', () => {
     });
   }
 
-  it('a link to the note\'s own first heading, replaced by the title', { todo: TODO }, () => {
+  it('a link to the note\'s own first heading, replaced by the title', () => {
     const r = compile({
       'index.md': '# Book\n\n![[Pools]]\n',
       'Pools.md': '# The Fighting Pools\n\nSee [r](#The%20Fighting%20Pools).\n',
@@ -316,9 +325,11 @@ describe('US-2.3 AC-5: links to a heading in the same note (#83)', () => {
     assert.deepEqual(r.warningDetails, []);
   });
 
-  it('a heading the note does not have: markdown kept, wiki written as markdown, both warned', { todo: TODO }, () => {
+  it('a heading the note does not have: markdown kept, wiki written as markdown, both warned', () => {
     const r = compile({ 'index.md': '# Book\n\n![[Grit]]\n', 'Grit.md': '# Grit\n\nSee [p](#Gone).\n\nSee [[#Gone]].\n' });
     assert.ok(r.content.includes('\nSee [p](#Gone).\n'), r.content);
+    const spaced = compile({ 'index.md': '# Book\n\n![[Grit]]\n', 'Grit.md': '# Grit\n\nSee [p](#Gone%20Away).\n' });
+    assert.ok(spaced.content.includes('\nSee [p](#Gone%20Away).\n'), spaced.content);
     assert.ok(r.content.includes('\nSee [Gone](#Gone).\n'), r.content);
     assert.deepEqual(r.warningDetails, [
       { message: 'Missing heading anchor: #Gone', link: '#Gone', file: 'Grit.md', line: 3 },
@@ -326,7 +337,7 @@ describe('US-2.3 AC-5: links to a heading in the same note (#83)', () => {
     ]);
   });
 
-  it('the same heading text in another note: the link stays in its own note', { todo: TODO }, () => {
+  it('the same heading text in another note: the link stays in its own note', () => {
     const r = compile({
       'index.md': '# Book\n\n![[A]]\n\n![[B]]\n',
       'A.md': '# A\n\n## Rolling\n\na\n',
@@ -336,7 +347,17 @@ describe('US-2.3 AC-5: links to a heading in the same note (#83)', () => {
     assert.equal(findInObsidian(r.content, 'B#Rolling'), nth(r.content, 'Rolling', 1));
   });
 
-  it('a link brought along by a section embed belongs to the note it is written in', { todo: TODO }, () => {
+  it('a note embedded twice: each copy\'s links stay in that copy', () => {
+    const r = compile({
+      'index.md': '# Book\n\n## One\n\n![[G]]\n\n## Two\n\n![[G]]\n',
+      'G.md': '# G\n\nSee [[#Rolling]].\n\n## Rolling\n\nx\n',
+    }, true);
+    const sees = r.content.split('\n').filter(l => l.startsWith('See '));
+    assert.deepEqual(sees, ['See [Rolling](#Rolling).', 'See [Rolling](#Two#G#Rolling).']);
+    assert.equal(findInObsidian(r.content, 'Two#G#Rolling'), nth(r.content, 'Rolling', 1));
+  });
+
+  it('a link brought along by a section embed belongs to the note it is written in', () => {
     const r = compile({
       'index.md': '# Book\n\n## Rolling\n\nbook\n\n![[Grit#Part]]\n',
       'Grit.md': '# Grit\n\n## Part\n\nSee [[#Rolling]].\n\n## Rolling\n\nx\n',
@@ -359,26 +380,26 @@ describe('US-2.3 AC-6: headings with the same text (#85)', () => {
     link, file, line,
   });
 
-  it('the first Intro: plain text (normalise on)', { todo: TODO }, () => {
+  it('the first Intro: plain text (normalise on)', () => {
     const r = compile({ 'index.md': '# Book\n\n![[One]]\n\n![[Two]]\n\nSee [[One#Intro]].\n', ...ONE_TWO }, true);
     assert.ok(r.content.includes('\nSee [Intro](#Intro).\n'), r.content);
     assert.deepEqual(r.warningDetails, []);
   });
 
-  it('the second Intro: the parent in front (normalise on)', { todo: TODO }, () => {
+  it('the second Intro: the parent in front (normalise on)', () => {
     const r = compile({ 'index.md': '# Book\n\n![[One]]\n\n![[Two]]\n\nSee [[Two#Intro]].\n', ...ONE_TWO }, true);
     assert.ok(r.content.includes('\nSee [Intro](#Two#Intro).\n'), r.content);
     assert.equal(findInObsidian(r.content, 'Two#Intro'), nth(r.content, 'Intro', 1));
     assert.deepEqual(r.warningDetails, []);
   });
 
-  it('the second Intro with normalise off: Two is no parent, first match and W', { todo: TODO }, () => {
+  it('the second Intro with normalise off: Two is no parent, first match and W', () => {
     const r = compile({ 'index.md': '# Book\n\n![[One]]\n\n![[Two]]\n\nSee [[Two#Intro]].\n', ...ONE_TWO }, false);
     assert.ok(r.content.includes('\nSee [Intro](#Intro).\n'), r.content);
     assert.deepEqual(r.warningDetails, [W('Two#Intro', 'index.md', 7)]);
   });
 
-  it('a parent with spaces', { todo: TODO }, () => {
+  it('a parent with spaces', () => {
     const r = compile({
       'index.md': '# Book\n\n![[Chapter One]]\n\n![[Chapter Two]]\n\nSee [[Chapter Two#Intro]].\n',
       'Chapter One.md': '# Chapter One\n\n## Intro\n\nfirst\n',
@@ -388,7 +409,7 @@ describe('US-2.3 AC-6: headings with the same text (#85)', () => {
     assert.equal(findInObsidian(r.content, 'Chapter%20Two#Intro'), nth(r.content, 'Intro', 1));
   });
 
-  it('two parents needed', { todo: TODO }, () => {
+  it('two parents needed', () => {
     const r = compile({
       'index.md': '# Book\n\n![[Part A]]\n\n![[Part B]]\n\nSee [[Part B#Intro]].\n',
       'Part A.md': '# Part A\n\n## Ch\n\n### Intro\n\na\n',
@@ -400,7 +421,7 @@ describe('US-2.3 AC-6: headings with the same text (#85)', () => {
   });
 
   for (const normalise of [false, true]) {
-    it(`two notes with the same title side by side: first match and W (normalise ${normalise})`, { todo: TODO }, () => {
+    it(`two notes with the same title side by side: first match and W (normalise ${normalise})`, () => {
       const r = compile({
         'index.md': '# Book\n\n![[1 Intro]]\n\n![[2 Intro]]\n\nSee [[2 Intro]].\n',
         '1 Intro.md': 'one\n',
@@ -411,7 +432,7 @@ describe('US-2.3 AC-6: headings with the same text (#85)', () => {
     });
   }
 
-  it('parents that differ only in case do not tell headings apart (E8)', { todo: TODO }, () => {
+  it('parents that differ only in case do not tell headings apart (E8)', () => {
     const r = compile({
       'index.md': '# Book\n\n![[A]]\n\n![[B]]\n\nSee [[B#Intro]].\n',
       'A.md': '# A\n\n## Part\n\n### Intro\n\na\n',
@@ -423,7 +444,7 @@ describe('US-2.3 AC-6: headings with the same text (#85)', () => {
 });
 
 describe('US-2.3 AC-7: which headings count', () => {
-  it('a heading-like line in a code fence is not a duplicate', { todo: TODO }, () => {
+  it('a heading-like line in a code fence is not a duplicate', () => {
     const r = compile({
       'index.md': '# Book\n\n```\n## Intro\n```\n\n## Intro\n\n![[A]]\n',
       'A.md': '# A\n\nSee [[index#Intro]].\n',
@@ -432,7 +453,7 @@ describe('US-2.3 AC-7: which headings count', () => {
     assert.deepEqual(r.warningDetails, []);
   });
 
-  it('the composed book: every anchor is found, normalise on and off', { todo: TODO }, () => {
+  it('the composed book: every anchor is found, normalise on and off', () => {
     const files = {
       'index.md': '# Book\n\n![[1.2 Third-Level]]\n\n![[Pools]]\n\n![[One]]\n\n![[Two]]\n\nSee [[1.2 Third-Level]], [[Pools#Fighting Pools]], [[Two#Intro]], [[One]].\n',
       '1.2 Third-Level.md': 'intro\n',

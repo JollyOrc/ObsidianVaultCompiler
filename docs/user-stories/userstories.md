@@ -380,7 +380,9 @@ matter there.
   heading in the same note become `[label](#anchor)`, in both syntaxes:
   `[[Note]]`, `[text](Note.md)`, `[[Note#Heading]]`,
   `[text](Note.md#Heading)`, `[[#Heading]]`, `[text](#Heading)`. Spaces in a
-  markdown target may be written `%20` (`Note.md#Fighting%20Pools`).
+  markdown target may be written `%20` (`Note.md#Fighting%20Pools`), brackets
+  as they are (`[r](#Rules%20(optional))`, measured D1). Warnings of one
+  note come in the order of its links.
 - **AC-2 Anchor form.** The anchor is the text of the target heading as it
   stands in the compiled output, written the way Obsidian writes it itself
   (check 4): `#`, `:`, `|` and `^` become a space, runs of spaces become one,
@@ -442,7 +444,9 @@ matter there.
   - The heading is in the note but not in the output (only `![[Pools#Other]]`
     is embedded): `[[Pools#Fighting Pools]]` → `[Fighting Pools](#Other)`,
     where the note starts in the output (AC-3), and the warning
-    `heading 'Pools#Fighting Pools' not embedded in compiled output`.
+    `heading 'Pools#Fighting Pools' not embedded in compiled output`. A link
+    to the section that is embedded, `[[Pools#Other]]`, →
+    `[Other](#Other)`, no warning.
   - The note is not in the output at all: US-8.3 as today (the
     `not embedded in compiled output` comment).
 - **AC-5 Links to a heading in the same note** (#83) point at that heading in
@@ -462,7 +466,11 @@ matter there.
     `## Part` / `See [[#Rolling]].` / `## Rolling` → `[Rolling](#Part)`, not
     the book's own Rolling, and the warning
     `heading 'Grit#Rolling' not embedded in compiled output` (Grit.md, line 5).
-  - No such heading in the note: `[p](#Gone)` stays as written,
+  - A note embedded twice: each copy's links stay in that copy. `index.md` =
+    `# Book` / `## One` / `![[G]]` / `## Two` / `![[G]]`, `G.md` = `# G` /
+    `See [[#Rolling]].` / `## Rolling`, "Normalise headings" on → the first
+    copy `[Rolling](#Rolling)`, the second `[Rolling](#Two#G#Rolling)`.
+  - No such heading in the note: `[p](#Gone)` and `[p](#Gone%20Away)` stay as written,
     `[[#Gone]]` → `[Gone](#Gone)`; both with the warning
     `Missing heading anchor: #Gone` and the link's note and line.
   - A heading path written by the author (`[[#Two#Intro]]`, `[x](#Two#Intro)`,
@@ -617,6 +625,14 @@ filenames
   leading `#` characters and collapsing whitespace. A heading anchor that does
   not match any heading in the target file is reported as a missing reference.
   How links to a heading are written in the output: US-2.3 AC-4 and AC-5.
+- A `%` in a link or embed is decoded only where it starts an escape
+  (`%20`, `%25`, `%C3%A9`); any other `%` is taken as written *(added
+  2026-11-01, [#101](https://github.com/JollyOrc/ObsidianVaultCompiler/issues/101); v0.18.0 aborted the whole compilation with
+  "URI malformed")*:
+  `[[50% off]]`, `![[50% off]]` and `[x](50%25%20off.md)` find `50% off.md`;
+  `[[Note#50% off]]` finds `## 50% off`; `[x](50%%20off.md)` (a lone `%`
+  before an escape) finds `50% off.md`; `![x](50%.png)` finds `50%.png`
+  and becomes `![x](assets/50.png)` (the name rule of US-2.5).
 
 ## Epic 4 — TextMapper diagrams
 

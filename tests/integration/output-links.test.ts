@@ -25,7 +25,7 @@ describe('compiled output link portability', () => {
     }
   });
 
-  it('resolves URL-encoded vault links into anchors', { todo: 'US-2.3 AC-2: code not written yet (#99)' }, () => {
+  it('resolves URL-encoded vault links into anchors', () => {
     const encodedFiles = {
       // A link in a sentence: a list item alone would be a ToC (US-1.3) and
       // import the note instead of linking to it (changed 2026-10-27).

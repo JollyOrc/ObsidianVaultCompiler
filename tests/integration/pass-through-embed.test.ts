@@ -477,7 +477,7 @@ describe('pass-through embed: the target is shown as if embedded directly at the
     assert.match(result.content, /^## T sub$/m);
   });
 
-  it('a link to the wrapper points at the heading the pass-through shows', { todo: 'US-2.3 AC-3: code not written yet (#99)' }, () => {
+  it('a link to the wrapper points at the heading the pass-through shows', () => {
     /** US-6.5 + US-2.3: the wrapper has no heading of its own, so its anchor is the target's. */
     const result = compile({
       'index.md': '![[A.md]]\n![[C.md]]',

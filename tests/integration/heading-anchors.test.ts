@@ -12,7 +12,6 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { InMemoryVaultCompiler } from '../../plugin/src/compiler.ts';
 
-const TODO = 'US-2.3 AC-2/AC-3: code not written yet (#99)';
 
 /** US-2.3 | AC-2: all heading texts in the output, as Obsidian compares them. */
 function headingTexts(content: string): Set<string> {
@@ -53,7 +52,7 @@ for (const normalise of [true, false]) {
       }
     });
 
-    it('labels and anchors follow the title rule', { todo: TODO }, () => {
+    it('labels and anchors follow the title rule', () => {
       /** US-2.3 AC-3: `[[1.2 Third-Level]]` → `[Third-Level](#Third-Level)`. */
       assert.match(result.content, /\[Third-Level\]\(#Third-Level\)/);
       assert.match(result.content, /\[Combat\]\(#Combat\)/);

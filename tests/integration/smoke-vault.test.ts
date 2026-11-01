@@ -137,7 +137,7 @@ for (const normaliseHeadings of [true, false]) {
       assert.match(result.content, /!\[\]\(assets\/media\.png\)/);
     });
 
-    it('US-2.3: the links of `3 Heading links` (M17)', { todo: 'US-2.3: code not written yet (#99)' }, () => {
+    it('US-2.3: the links of `3 Heading links` (M17)', () => {
       for (const link of [
         '[Dueling](#Dueling)',
         '[Zeal](#Zeal)',
