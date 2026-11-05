@@ -27,7 +27,7 @@ copy() {
   local path
   for path in "$@"; do
     mkdir -p "${OUT}/$(dirname "${path}")"
-    rsync -a --exclude node_modules --exclude .DS_Store --exclude main.js \
+    rsync -a --exclude .git --exclude node_modules --exclude .DS_Store --exclude main.js \
       --exclude data.json "${ROOT}/${path}" "${OUT}/$(dirname "${path}")/"
   done
 }
