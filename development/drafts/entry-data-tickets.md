@@ -13,7 +13,7 @@ The **block format** is owned by its reader, Obsidian2Typst (its story "Entry da
 
 ## Decisions applied (2026-11-05)
 
-- **Trigger setting (G0-B1):** `entryMarkerKeys`, default **empty (off)**. The vault sets `grit, attacks, illustration, layout`.
+- **Trigger setting (G0-B1):** `entryMarkerKeys`, default **empty (off)**. A vault that uses it sets its own keys, e.g. `vigour, attacks, illustration, layout`.
 - **Which notes (G0-B2):** only **whole-note embeds** get a block. The root file, section embeds, pass-through wrappers, quoted embeds and callouts get none.
 - **What is written (G0-A1, A2, A3):** every property **except** the keys in `entryExcludeKeys` (default: Obsidian housekeeping keys such as `aliases`, `cssclasses`, `publish`), **`tags` included**. This plugin doesn't know which keys are printed; that list lives only in the Obsidian2Typst preset. This amends US-5.2 ("no field, not even tags") for marked notes.
 - **Key case (G0-A8):** keys are matched case-insensitively and written in lowercase.
@@ -79,7 +79,7 @@ The **block format** is owned by its reader, Obsidian2Typst (its story "Entry da
 - **Change:**
   - serialise in a fixed form: one key per line, lists in block style, two-space indent, strings quoted only when YAML needs it (G0-A4; tentative until the YAML spike). Key order: see the open point.
   - the fence is one backtick longer than the longest backtick run in the content, three at least (G0-A5)
-  - links in values are flattened to their display text: `[[Lightning Reflexes]]` → `Lightning Reflexes`, `[[Spells/Opportunist|Opportunist]]` → `Opportunist`, `[text](url)` → `text`. Bold and italic stay. The `illustration` value is not flattened (T-9.2-A).
+  - links in values are flattened to their display text: `[[Quick Step]]` → `Quick Step`, `[[Skills/Keen Nose|Keen Nose]]` → `Keen Nose`, `[text](url)` → `text`. Bold and italic stay. The `illustration` value is not flattened (T-9.2-A).
 - **Class search (SCAR-017):** any other place that writes YAML (none known; to confirm). The link flattening reuses the display-text rules of the link rewriter (US-2.3), not a second parser.
 - **Guard search (SCAR-023):** *(at step 3)*
 - **Tests:**
