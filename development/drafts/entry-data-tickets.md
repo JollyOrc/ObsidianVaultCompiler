@@ -1,6 +1,6 @@
 # Draft tickets — Entry data from note properties (epic #108)
 
-**Status:** Draft, 2026-11-05. **Not filed yet.** Amended 2026-11-05 with the answers to the step-0 questions (A1 to A9 for the shared block contract, B1 to B8 for this plugin). Each amended draft cites its answer as G0-xx. The behaviour spec is the vault note "Bestiary Layout User Stories" (BL-B1 to BL-B5); the stories written at step 1 restate it in generic terms.
+**Status:** Draft, 2026-11-05. **Not filed yet.** Amended 2026-11-05 with the answers to the step-0 questions (A1 to A9 for the shared block contract, B1 to B8 for this plugin). Each amended draft cites its answer as G0-xx. The behaviour spec is "Bestiary Layout User Stories" in the private spec repository (BL-B1 to BL-B5); the stories written at step 1 restate it in generic terms.
 
 These drafts are filed as GitHub issues (template "Ticket (maintainers)") only after:
 1. the step-0 SCAR review (done: `entry-data-scar-review.md`, 30 gaps; questions answered)
@@ -159,7 +159,7 @@ The **block format** is owned by its reader, Obsidian2Typst (its story "Entry da
 ## Next steps (2026-11-05)
 
 1. Step 0 is done: see `entry-data-scar-review.md` (30 gaps). The drafts' real-data examples were replaced, and so was the example in public #108.
-2. The answers to the step-0 questions are in (the vault's "Bestiary G0 Questions"), and these drafts now follow them.
+2. The answers to the step-0 questions are in ("Bestiary G0 Questions" in the private spec repository), and these drafts now follow them.
 3. Measure first: the three spikes above.
 4. Step 1: write Epic 9 (US-9.1 to US-9.4) and the US-5.1 and US-5.2 amendments in `userstories.md`, closing every gap in the review. US-9.1 waits for Obsidian2Typst's `entry-block.md`.
 5. Committed in `3e705c0` on `main`, not pushed: the `scars` submodule, the renumbered references, the publish script (`--exclude .git`) and the first version of these drafts. The 2026-11-05 amendment of this file is committed separately, also not pushed. Run the full gate and a publish dry run before pushing. Commit and push only on the user's go.
