@@ -19,7 +19,7 @@ The **block format** is owned by its reader, Obsidian2Typst (its story "Entry da
 - **Key case (G0-A8):** keys are matched case-insensitively and written in lowercase.
 - **YAML form (G0-A4):** re-serialised in a fixed form. Tentative until the YAML spike.
 - **Fence (G0-A5):** one backtick longer than the longest backtick run in the block (CommonMark).
-- **Credit (G0-A6):** no credit key; the credit is the alt text of the `illustration` image and is kept.
+- **Credit (G0-A6, amended 2026-11-07):** no credit key; the credit is the alias (or link text) of the `illustration` link and is kept. Vaults are expected to write `[[hare.png|Credit]]`, the form Obsidian tracks in properties; embed forms are read too, without a warning.
 - **Links (G0-A7):** links in property values are flattened to their display text; bold and italic are kept.
 - **Repeats (G0-B3, B4):** only entry notes are deduplicated; a repeat becomes an HTML comment; section embeds never count as repeats.
 - **Not compiled (G0-B5):** only whole embeds count as compiled.
@@ -35,7 +35,7 @@ The **block format** is owned by its reader, Obsidian2Typst (its story "Entry da
 ## Spikes before step 1
 
 - the YAML form Obsidian's Properties panel writes
-- how property links resolve in the user's Obsidian
+- ~~how property links resolve in the user's Obsidian~~ (done 2026-11-07: only link forms without `!` are indexed; the compiler's `resolve()` and `assetTag()` handle every form; see T-9.2-A)
 - how Obsidian2Typst's `yaml` 2.9.1 parses this compiler's output
 
 ---
@@ -94,18 +94,39 @@ The **block format** is owned by its reader, Obsidian2Typst (its story "Entry da
 
 - **Source:** US-9.2 (to be written) AC-1 to AC-4
 - **Defect / Why:** an image only in `illustration:` is never copied, because only body embeds are (US-2.1).
-- **Change:** for keys named in a new setting `entryAssetKeys` (default `illustration`), resolve `[[images/hare.png]]`, `images/hare.png`, `![[hare.png|Credit]]` and `![Credit](images/hare.png)` through the link resolution of US-0.4 / US-3.1. Copy the image with deduplication (US-2.2) and name normalisation (US-2.5), and write it into the block with its **alt text kept as the credit** (G0-A6): `"![Credit](assets/hare.png)"`, or `assets/hare.png` when there is none. A numeric alias (`![[hare.png|300]]`) is a size in Obsidian, not a credit, and is dropped.
-  - An image that can't be found gives the missing-file warning, and the key is left out.
-  - A list, a web URL or a link to a note gives `ENTRY_ILLUSTRATION_INVALID "<note>": <list|url|note>`, and the key is left out (G0-B7).
+- **Change:** for keys named in a new setting `entryAssetKeys` (default `illustration`), resolve `[[hare.png|Credit]]`, `[[images/hare.png]]`, `[Credit](images/hare.png)`, `images/hare.png`, `![[hare.png|Credit]]` and `![Credit](images/hare.png)` through the link resolution of US-0.4 / US-3.1: extract the link path with the embed steps' own patterns (`parseEmbedDestination`), then `resolve()` and `assetTag()`. Don't route the value through the body-embed step: it keeps a size alias as alt text (US-2.6 AC-2). Copy the image with deduplication (US-2.2) and name normalisation (US-2.5), and write it into the block with its **alt text kept as the credit** (G0-A6): `"![Credit](assets/hare.png)"`, or `assets/hare.png` when there is none. An alias of digits only or `NxM` (`300`, `300x200`) is no credit in any form and is dropped; `Credit|300` keeps `Credit`. A link without alias or link text has no credit.
+  - An image that can't be found gives `Missing asset` whatever the form (a body wiki embed says `Missing include`), and the key is left out with no comment in the block.
+  - A list, a web URL, a link to a note or a file that isn't an image gives `ENTRY_ILLUSTRATION_INVALID "<note>": <list|url|note|not-image>`, and the key is left out (G0-B7). Image extensions: those US-2.1 copies as images.
 - **Class search (SCAR-017):** all asset paths (embeds, web images from US-2.6, TextMapper renders from US-4.7). The new caller must use the same dedupe map.
 - **Guard search (SCAR-023):** the dedupe tests from US-2.2. The same image used as a body embed and as a property gives one asset.
 - **Tests:**
-  - four link forms → same asset path; the two with alt text keep it
-  - a numeric alias → no credit
+  - six link forms → same asset path; those with an alias or link text keep it as the credit
+  - `300`, `300x200`, `Credit|300` (wiki and Markdown) → no credit / `Credit`
+  - guard: a body embed `![[pic.png|200]]` still gives `![200](…)` (US-2.6 AC-2)
+  - a PDF → `not-image`
   - a missing image → warning and no key
   - a list, a URL and a note link → each warning and no key
   - the same image in a body and a property → one file in `assets/`
 - **Not measured here (SCAR-024):** how large the image prints.
+- **Status:** Draft
+
+## T-3.1-A — The output folder is not searched when links resolve
+
+- **Source:** US-0.4 and US-3.1 (amendment, decided 2026-11-07); found by the link spike (a vault with compiled output inside it made every image name ambiguous)
+- **Defect / Why:** a compile into a vault folder copies images to `<output folder>/assets/`. The next compile finds those copies too: `[[hare.png]]` becomes ambiguous, or resolves to the copy, and a file deleted from the vault still resolves through its old output copy.
+- **Change:** files in the vault folder named by the `outputFolder` setting, and in its subfolders, don't exist for link resolution: all files, not only images. The same applies to the folder the export prompt sets for one run (US-7.3 AC-3). A link that finds its file only there is reported as missing. When Obsidian's `getFirstLinkpathDest` returns a file there, resolve again among the other files (the deterministic fallback of US-0.4). An empty `outputFolder` (the vault root) excludes nothing, and neither does a folder outside the vault. The folder is taken from the setting, never guessed from a name.
+- **Class search (SCAR-017):** every caller of `resolve()`: wiki and Markdown embeds, links (US-2.3), pass-through wrappers, quoted embeds, the starting file, TextMapper assets, and the `illustration` property (T-9.2-A).
+- **Guard search (SCAR-023):** the US-0.3 output-location tests; the vault-safety tests (US-8.1).
+- **Tests:**
+  - `outputFolder: Out`, `images/hare.png` and `Out/assets/hare.png` → `![[hare.png]]` gives `images/hare.png`, no ambiguity warning
+  - only `Out/assets/hare.png` → `Missing asset`
+  - a note `Out/compiledtext.md` linked as `[[compiledtext]]` → missing
+  - a subfolder `Out/Run/assets/x.png` → ignored too
+  - the export prompt sets `Drafts` for one run → `Drafts/` ignored in that run; the settings folder too
+  - `outputFolder` empty → nothing excluded, output unchanged from today
+  - a folder outside the vault → nothing excluded
+  - Obsidian's lookup returns a file in the output folder → the other file is used
+- **Not measured here (SCAR-024):** —
 - **Status:** Draft
 
 ## T-9.3-A — A repeated entry note becomes a comment
