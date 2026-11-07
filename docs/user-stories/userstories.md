@@ -2449,9 +2449,10 @@ anything about entries.
     `## Fen Hare`, the block, `Shy.` (no block under `## W`).
   - Nested: `Section.md` = `Intro.` / `![[Fen Hare]]` embedded from the root
     → the block follows `Fen Hare`'s own heading at whatever depth it has.
-  - A body that starts with a list, a table, a heading, a fence, an indented
-    code line or a `dataviewjs` block (removed, US-5.1): the block is followed
-    by that line, unchanged (SCAR-009).
+  - A body that starts with a list, a table, a fence, an indented code line,
+    a quote or a `dataviewjs` block (removed, US-5.1): the block is followed
+    by that line, unchanged (SCAR-009). A body that starts with a heading is
+    heading-first (above): the title takes that heading's place.
 - **AC-4 Content.** Every top-level property of the note except the keys in
   `entryExcludeKeys`, **`tags` included**, in the note's order, keys in lower
   case. `entryExcludeKeys` default: `Fen Hare.md` with `aliases: [Hare]`,

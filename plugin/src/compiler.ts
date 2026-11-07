@@ -22,6 +22,7 @@ import {
 } from './utils.ts';
 import { altForTextMapper, buildPlaceholder, mapAssetName, parseMapAssetRef, parseMapDirectives } from './textmapper.ts';
 import { Outline, anchorText, encodeAnchor, headingKey, linkKey } from './anchors.ts';
+import { entryBlock } from './entries.ts';
 import type { Heading } from './anchors.ts';
 
 /**
@@ -206,7 +207,25 @@ export interface CompilerOptions {
    * exist for link resolution (`foldersToIgnore`); absent or `[]` → none.
    */
   ignoredFolders?: string[];
+  /** US-9.1 | AC-1, AC-2: keys that make a note an entry (lower case); absent or `[]` → off. */
+  entryMarkerKeys?: string[];
+  /** US-9.1 | AC-4: keys left out of the block (lower case); absent → `ENTRY_EXCLUDE_DEFAULT`. */
+  entryExcludeKeys?: string[];
+  /** US-9.2: keys whose value is an image (lower case); absent → `['illustration']`. Used by #112. */
+  entryAssetKeys?: string[];
+  /** US-9.4: folders whose notes must be compiled, as typed; absent or `[]` → off. Used by #114. */
+  expectCompiledFolders?: string[];
 }
+
+/** Epic 9 | Settings: the default of `entryExcludeKeys`. */
+export const ENTRY_EXCLUDE_DEFAULT = ['aliases', 'cssclasses', 'publish'];
+
+/**
+ * US-9.1 | AC-3, AC-11: the line that holds an entry block's place while the
+ * note is assembled. No step reads it as Markdown (an HTML comment of its own
+ * kind, not a sentinel); `insertEntryBlocks` replaces it last.
+ */
+const ENTRY_PLACEHOLDER = /^<!-- __ventry__:(\d+) -->\n(?:[ \t]*\n)*/gm;
 
 /**
  * US-3.1 "Output folder": true when `path` lies in one of `folders` or below
@@ -318,7 +337,7 @@ export class InMemoryVaultCompiler {
     const assembled = this.processMarkdown(root, false);
     const converted = this.sanitizeOutput(this.convertLinks(assembled));
     return {
-      content: tidyBlankLines(this.stripSentinels(converted)),
+      content: this.insertEntryBlocks(tidyBlankLines(this.stripSentinels(converted))),
       warnings: this.warnings,
       warningDetails: [...this.warningDetails],
       stats: { ...this.stats },
@@ -391,7 +410,7 @@ export class InMemoryVaultCompiler {
       }
     });
 
-    const sanitized = tidyBlankLines(this.stripSentinels(this.sanitizeOutput(processed)));
+    const sanitized = this.insertEntryBlocks(tidyBlankLines(this.stripSentinels(this.sanitizeOutput(processed))));
     return {
       content: sanitized,
       warnings: this.warnings,
@@ -602,8 +621,52 @@ export class InMemoryVaultCompiler {
    * (a text check in the frontmatter tests keeps it so). `lines` is the
    * number of source lines removed, for warning line numbers (AC-12).
    */
-  private readNote(path: string): { body: string; lines: number } {
+  private readNote(path: string): { body: string; lines: number; yaml: string | null } {
     return splitFrontmatter(this.files.get(path)!);
+  }
+
+  /** US-9.1 | AC-3: the entry blocks of this compile, by placeholder number. */
+  private entryBlocks: string[] = [];
+
+  /**
+   * US-9.1 | AC-2, AC-9, AC-12: the entry block of a note brought in by a
+   * whole-note embed, or null; its warnings name the note and the line.
+   */
+  private entryOf(path: string, yaml: string | null): string | null {
+    const markerKeys = this.options.entryMarkerKeys ?? [];
+    if (yaml === null || markerKeys.length === 0) return null;
+    const result = entryBlock(yaml, {
+      markerKeys,
+      excludeKeys: this.options.entryExcludeKeys ?? ENTRY_EXCLUDE_DEFAULT,
+    });
+    for (const warning of result.warnings) {
+      this.warnings.push(`Warning: ${warning.message}`);
+      this.warningDetails.push({ message: warning.message, link: warning.link, file: path, line: warning.line });
+    }
+    return result.block;
+  }
+
+  /**
+   * US-9.1 | AC-3: puts the placeholder of `block` on the line after the
+   * note's title heading — the first non-empty line in every title path.
+   */
+  private placeEntryBlock(content: string, block: string): string {
+    const lines = content.split('\n');
+    const title = lines.findIndex(line => line.trim() !== '');
+    if (title === -1) return content;
+    this.entryBlocks.push(block);
+    lines.splice(title + 1, 0, `<!-- __ventry__:${this.entryBlocks.length - 1} -->`);
+    return lines.join('\n');
+  }
+
+  /**
+   * US-9.1 | AC-3, AC-11: the last step of a compile — each placeholder
+   * becomes its block, and the empty lines after it go, so the body follows
+   * the block directly. Nothing reads the output after this.
+   */
+  private insertEntryBlocks(content: string): string {
+    if (this.entryBlocks.length === 0) return content;
+    return content.replace(ENTRY_PLACEHOLDER, (_m, index: string) => `${this.entryBlocks[Number(index)]}\n`);
   }
 
   private isMarkdownPath(path: string): boolean {
@@ -915,6 +978,14 @@ export class InMemoryVaultCompiler {
       content = `${heading}\n\n${body.replace(/^(?:[ \t]*\n)+/, '').trimEnd()}\n`;
     } else if (!this.headingMap.has(path)) {
       this.headingMap.set(path, titleFromBasename(this.basename(path)));
+    }
+
+    // US-9.1 | AC-2, AC-3: a whole-note embed of an entry note keeps its
+    // properties as a block under its title. Placed last, so every rule above
+    // read the note without it (SCAR-034); quoted notes never get one.
+    if (autoHeading && !quoted) {
+      const block = this.entryOf(path, note.yaml);
+      if (block !== null) content = this.placeEntryBlock(content, block);
     }
 
     if (unclosed !== null) {

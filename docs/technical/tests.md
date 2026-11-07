@@ -600,7 +600,11 @@ Source lines in warnings (US-8.4 AC-5, #95; `tests/integration/warning-lines.tes
 Written before the code; 175 tests, 144 red until the code exists, 31 green
 guards of today's behaviour (the suite before them: 973, all green).
 
-- `tests/integration/entry-block.test.ts` — US-9.1 AC-1 to AC-11, AC-13:
+- `tests/integration/entry-block.test.ts` — US-9.1 AC-1 to AC-11, AC-13
+  (green with #110 except AC-8 and the two AC-11 tests that need #111;
+  mutation check 2026-11-07: 9 mutants, all caught after two checks were
+  added — no placeholder in any output, no property text where no block is
+  written):
   which notes, the place in every title path at both toggle values, content
   and exclusions, key case, the fixed YAML form (exact text **and** parsed
   with `yaml` 2.9.1, SCAR-028), fence length, link flattening, invalid YAML,

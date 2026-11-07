@@ -46,19 +46,21 @@ export function headingLevel(filename: string): number {
  *      including the first such closing line and its line break (`\n` or
  *      `\r\n`);
  *   2. returns in `lines` how many source lines were removed (0 when there is
- *      no frontmatter).
+ *      no frontmatter);
+ *   3. US-9.1 | AC-10: returns in `yaml` the text between the two `---`
+ *      lines as written (`\r\n` kept), or null when there is no frontmatter.
  * Nothing else changes: blank lines after the frontmatter and later `---`
  * rules are kept, and a first-line `---` without a closing line is not
  * frontmatter.
  */
-export function splitFrontmatter(text: string): { body: string; lines: number } {
-  const match = text.match(/^---[ \t]*\r?\n(?:[^\n]*\n)*?---[ \t]*(?:\r?\n|$)/);
+export function splitFrontmatter(text: string): { body: string; lines: number; yaml: string | null } {
+  const match = text.match(/^---[ \t]*\r?\n((?:[^\n]*\n)*?)---[ \t]*(?:\r?\n|$)/);
   if (!match) {
-    return { body: text, lines: 0 };
+    return { body: text, lines: 0, yaml: null };
   }
   const block = match[0];
   const lines = block.split('\n').length - (block.endsWith('\n') ? 1 : 0);
-  return { body: text.slice(block.length), lines };
+  return { body: text.slice(block.length), lines, yaml: match[1] };
 }
 
 /**

@@ -12,23 +12,23 @@
 
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
 import { InMemoryVaultCompiler } from '../../plugin/src/compiler.ts';
 import type { CompileResult } from '../../plugin/src/compiler.ts';
 
 type Files = Record<string, string>;
 
-/** US-9.1 | AC-6: the reader's parser; until it is bundled, every use fails. */
-const { parse } = await import('yaml').catch(() => ({
-  parse: (_text: string): unknown => {
-    throw new Error('yaml 2.9.1 is not installed yet (US-9.1 AC-6 bundles it)');
-  },
-}));
+/** US-9.1 | AC-6, AC-13: the reader's parser, the library itself (installed with the plugin). */
+const { parse } = createRequire(new URL('../../plugin/package.json', import.meta.url))('yaml') as typeof import('yaml');
 
 const FM = '---\nmight: 3\nattacks:\n  - "Kick: 2d6"\n---\n';
 const BLOCK = '```o2t-entry\nmight: 3\nattacks:\n  - "Kick: 2d6"\n```\n';
 
 function compile(files: Files, options: Record<string, unknown> = {}, start = 'index.md'): CompileResult {
-  return new InMemoryVaultCompiler(files, { entryMarkerKeys: ['might'], ...options }).compile(start);
+  const r = new InMemoryVaultCompiler(files, { entryMarkerKeys: ['might'], ...options }).compile(start);
+  // US-9.1 | AC-3: the placeholder that holds a block's place never reaches the output.
+  assert.doesNotMatch(r.content, /__ventry__/, r.content);
+  return r;
 }
 
 /** US-9.1 | AC-13: every `o2t-entry` block of the output, as text. */
@@ -81,6 +81,7 @@ describe('US-9.1 AC-2: which notes get a block', () => {
       const r = compile({ ...files, 'Fen Hare.md': body });
       assert.equal(blocks(r.content).length, count, r.content);
       assert.doesNotMatch(r.content, /^---$/m, 'no frontmatter text');
+      if (count === 0) assert.doesNotMatch(r.content, /might/, 'no property text at all');
     });
   }
 
@@ -144,7 +145,8 @@ describe('US-9.1 AC-3: directly under the title heading, in every title path', (
   });
 
   // SCAR-009: what the body starts with.
-  const starts = ['- item', '| a | b |\n|---|---|', '## Sub', '```js\nx\n```', '    code', '> quote'];
+  // A body starting with a heading is heading-first: covered above.
+  const starts = ['- item', '| a | b |\n|---|---|', '```js\nx\n```', '    code', '> quote'];
   for (const first of starts) {
     it(`body starting with ${JSON.stringify(first.split('\n')[0])}`, () => {
       const out = at(`${first}\n`)(true);
@@ -284,7 +286,8 @@ describe('US-9.1 AC-11: other steps leave the block alone (SCAR-039)', () => {
     'T.',
     '',
   ].join('\n');
-  const text = 'might: 1\nskills:\n  - "- A"\n  - "%20"\n  - "<!-- x -->"\n  - "# Not a heading"\n  - c\n';
+  // `yaml` writes `<!-- x -->` unquoted (measured with 2.9.1); the rest needs quotes.
+  const text = 'might: 1\nskills:\n  - "- A"\n  - "%20"\n  - <!-- x -->\n  - "# Not a heading"\n  - c\n';
 
   for (const nh of [true, false]) {
     it(`byte for byte, normaliseHeadings ${nh}`, () => {

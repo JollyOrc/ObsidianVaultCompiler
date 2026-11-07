@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { App, Modal, Notice, Plugin, PluginSettingTab, Setting, TFile } from 'obsidian';
 import { InMemoryVaultCompiler } from './compiler.ts';
+import { parseListSetting } from './entries.ts';
 import { ObsidianLinkResolver } from './resolver.ts';
 import { ObsidianAssetManager } from './assets.ts';
 import { computeContentHash } from './utils.ts';
@@ -40,6 +41,11 @@ interface VaultCompilerSettings {
   mapFont: string;
   /** US-4.9 | AC-7: no hex numbers, centred and wrapped labels in compiled maps. */
   tidyMapLabels: boolean;
+  /** Epic 9 | Settings: comma-separated lists, read with `parseListSetting`. */
+  entryMarkerKeys: string;
+  entryExcludeKeys: string;
+  entryAssetKeys: string;
+  expectCompiledFolders: string;
 }
 
 /**
@@ -63,6 +69,10 @@ const DEFAULT_SETTINGS: VaultCompilerSettings = {
   normaliseHeadings: false,
   mapFont: '',
   tidyMapLabels: true,
+  entryMarkerKeys: '',
+  entryExcludeKeys: 'aliases, cssclasses, publish',
+  entryAssetKeys: 'illustration',
+  expectCompiledFolders: '',
 };
 
 export default class VaultCompilerPlugin extends Plugin {
@@ -222,6 +232,11 @@ export default class VaultCompilerPlugin extends Plugin {
         resolve: (raw: string, currentFile: string) => resolver.resolve(raw, currentFile),
         // US-3.1 "Output folder": the settings' folder and this run's.
         ignoredFolders: foldersToIgnore([this.resolveOutputLocation(), resolved]),
+        // Epic 9 | Settings (#108).
+        entryMarkerKeys: parseListSetting(this.settings.entryMarkerKeys, { lowerCase: true }),
+        entryExcludeKeys: parseListSetting(this.settings.entryExcludeKeys, { lowerCase: true }),
+        entryAssetKeys: parseListSetting(this.settings.entryAssetKeys, { lowerCase: true }),
+        expectCompiledFolders: parseListSetting(this.settings.expectCompiledFolders, { lowerCase: false }),
       });
 
       const result = compiler.compile(run.startingFile);
@@ -608,5 +623,24 @@ class VaultCompilerSettingTab extends PluginSettingTab {
             await this.plugin.saveSettings();
           })
       );
+
+    // Epic 9 (#108): entry data from note properties.
+    const listSetting = (name: string, desc: string, key: 'entryMarkerKeys' | 'entryExcludeKeys' | 'entryAssetKeys' | 'expectCompiledFolders') =>
+      new Setting(containerEl)
+        .setName(name)
+        .setDesc(desc)
+        .addText(text =>
+          text
+            .setPlaceholder('')
+            .setValue(this.plugin.settings[key])
+            .onChange(value => {
+              this.plugin.settings[key] = value;
+              this.plugin.settingsSaver.request();
+            })
+        );
+    listSetting('Entry marker keys', 'A note with one of these properties (comma-separated) keeps its properties as an entry block. Empty: off.', 'entryMarkerKeys');
+    listSetting('Entry exclude keys', 'Properties never written into an entry block (comma-separated).', 'entryExcludeKeys');
+    listSetting('Entry image keys', 'Entry properties that name an image to copy (comma-separated).', 'entryAssetKeys');
+    listSetting('Expect compiled folders', 'Notes in these folders that are never compiled are listed in the warnings file (comma-separated). Empty: off.', 'expectCompiledFolders');
   }
 }
