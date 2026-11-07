@@ -616,7 +616,10 @@ guards of today's behaviour (the suite before them: 973, all green).
   green with #112; mutation check 2026-11-07: 10 mutants (size parts, the
   three link forms, the four invalid reasons, ambiguity, the credit, the
   missing-image report), all caught.
-- `tests/integration/entry-repeats.test.ts` — US-9.3.
+- `tests/integration/entry-repeats.test.ts` — US-9.3; all 16 green with
+  #113. Mutation check 2026-11-07: 8 mutants, all caught after tests of a
+  real pass-through and of frontmatter line offsets were added (the first ran with "Normalise
+  headings" off, where a one-embed wrapper is not a pass-through).
 - `tests/integration/entry-not-compiled.test.ts` — US-9.4 AC-1 to AC-4,
   with the folder-value table (SCAR-033).
 - `tests/integration/output-folder.test.ts` and `tests/unit/output-folders.test.ts`

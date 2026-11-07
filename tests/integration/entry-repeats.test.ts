@@ -26,7 +26,8 @@ describe('US-9.3 AC-1, AC-2: the repeat becomes one comment line', () => {
     const r = compile({ 'index.md': '# Book\n\n## Beasts\n\n- [[Fen Hare]]\n\n## Marsh\n\n- [[Fen Hare]]\n' });
     assert.equal(count(r.content, 'Fen hares are shy.'), 1);
     assert.equal(count(r.content, '```o2t-entry'), 1);
-    assert.ok(r.content.includes(`## Marsh\n\n${COMMENT}\n`), r.content);
+    // US-6.6: no blank line right after a heading.
+    assert.ok(r.content.includes(`## Marsh\n${COMMENT}\n`), r.content);
   });
 
   it('two embed lines → the same', () => {
@@ -89,6 +90,30 @@ describe('US-9.3 AC-3: what does not count', () => {
   });
 });
 
+describe('US-9.3 AC-3: a pass-through with "Normalise headings" on', () => {
+  it('the repeated target is the comment, reported on the wrapper\'s line', () => {
+    // A wrapper is a pass-through only when its target is heading-first (US-6.5).
+    const r = compile({
+      'index.md': '# Book\n\n![[Fen Hare]]\n\n![[W]]\n', 'W.md': '![[Fen Hare]]\n',
+      'Fen Hare.md': '---\nmight: 3\n---\n# Fen Hare\n\nFen hares are shy.\n',
+    });
+    assert.equal(count(r.content, 'Fen hares are shy.'), 1);
+    assert.equal(count(r.content, COMMENT), 1);
+    assert.doesNotMatch(r.content, /^#+ W$/m, 'a pass-through writes no heading of its own');
+    assert.deepEqual(rows(r), [['Duplicate entry omitted', '![[Fen Hare]]', 'W.md', 1]]);
+  });
+});
+
+describe('US-9.3 AC-5: a pass-through wrapper with frontmatter', () => {
+  it('the line counts the wrapper\'s frontmatter', () => {
+    const r = compile({
+      'index.md': '# Book\n\n![[Fen Hare]]\n\n![[W]]\n', 'W.md': '---\ntags: [w]\n---\n![[Fen Hare]]\n',
+      'Fen Hare.md': '---\nmight: 3\n---\n# Fen Hare\n\nFen hares are shy.\n',
+    });
+    assert.deepEqual(rows(r), [['Duplicate entry omitted', '![[Fen Hare]]', 'W.md', 4]]);
+  });
+});
+
 describe('US-9.3 AC-4: circular embeds come first', () => {
   it('a note embedding itself is circular, not a repeat', () => {
     const r = compile({ 'index.md': '# Book\n\n![[Fen Hare]]\n', 'Fen Hare.md': '---\nmight: 3\n---\nShy.\n\n![[Fen Hare]]\n' });
@@ -102,6 +127,14 @@ describe('US-9.3 AC-5, AC-6: report', () => {
   it('one row per repeat, with the embed as written and its place', () => {
     const r = compile({ 'index.md': '# Book\n\n![[Fen Hare]]\n\n![[Fen Hare]]\n' });
     assert.deepEqual(rows(r), [['Duplicate entry omitted', '![[Fen Hare]]', 'index.md', 5]]);
+  });
+
+  it('in a note with frontmatter, the line counts the frontmatter (US-8.4 AC-5)', () => {
+    const r = compile({
+      'index.md': '# Book\n\n![[Fen Hare]]\n\n![[Marsh]]\n',
+      'Marsh.md': '---\ntags: [x]\n---\nIntro.\n\n- [[Fen Hare]]\n',
+    });
+    assert.deepEqual(rows(r), [['Duplicate entry omitted', '[[Fen Hare]]', 'Marsh.md', 6]]);
   });
 
   it('a repeat inside a nested note names that note', () => {

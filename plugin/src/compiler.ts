@@ -634,6 +634,38 @@ export class InMemoryVaultCompiler {
   /** US-9.1 | AC-3: the entry blocks of this compile, by placeholder number. */
   private entryBlocks: string[] = [];
 
+  /** US-9.3 | AC-2: the entry notes a whole-note embed has compiled, by vault path. */
+  private compiledEntries = new Set<string>();
+
+  /**
+   * US-9.3 | AC-1 to AC-5: for a whole-note embed of `path` written in
+   * `file` on `line`: when `path` is an entry note already compiled, reports
+   * `Duplicate entry omitted` and returns the comment line that replaces
+   * the embed; else null. Only the set of compiled entries is read, so a
+   * note seen first in a quote or as a section never counts (AC-3), and the
+   * circular check, which runs before the note is compiled, comes first
+   * (AC-4).
+   */
+  private repeatOf(path: string, file: string, line: number): string | null {
+    if (!this.compiledEntries.has(path)) return null;
+    // Read through readNote (US-5.2 AC-1); `line` counts the frontmatter too.
+    const note = this.files.has(file) ? this.readNote(file) : { body: '', lines: 0 };
+    const source = note.body.split('\n')[line - 1 - note.lines] ?? '';
+    const written = source.trim().replace(/^(?:[-*+]|\d+\.)\s+/, '');
+    this.report('Duplicate entry omitted', written, file, line);
+    let name = this.basename(path).replace(/\.md$/i, '');
+    while (name.includes('--')) name = name.replace(/--/g, '- -');
+    return `\n<!-- repeat of "${name}" omitted -->\n`;
+  }
+
+  /** US-9.3 | AC-5: the 1-based line of `file` (as stored) that holds `text` first; 0 if none. */
+  private sourceLineOf(file: string, text: string): number {
+    if (!this.files.has(file)) return 0;
+    const note = this.readNote(file);
+    const index = note.body.split('\n').findIndex(line => line.includes(text));
+    return index === -1 ? 0 : index + 1 + note.lines;
+  }
+
   /**
    * US-9.1 | AC-2, AC-9, AC-12: the entry block of a note brought in by a
    * whole-note embed, or null; its warnings name the note and the line.
@@ -1034,7 +1066,10 @@ export class InMemoryVaultCompiler {
     // read the note without it (SCAR-034); quoted notes never get one.
     if (autoHeading && !quoted) {
       const block = this.entryOf(path, note.yaml);
-      if (block !== null) content = this.placeEntryBlock(content, block);
+      if (block !== null) {
+        content = this.placeEntryBlock(content, block);
+        this.compiledEntries.add(path);
+      }
     }
 
     if (unclosed !== null) {
@@ -1576,7 +1611,9 @@ export class InMemoryVaultCompiler {
   private expandPassThrough(pt: PassThrough, path: string, depth: number): string {
     const base = this.basename(path);
     if (pt.anchor === null) {
-      const inner = this.processMarkdown(pt.target, true, depth - 1, 0, depth);
+      // US-9.3 | AC-3: the wrapper keeps what it writes; a repeated target is the comment.
+      const inner = this.repeatOf(pt.target, path, this.sourceLineOf(path, pt.rawPath))
+        ?? this.processMarkdown(pt.target, true, depth - 1, 0, depth);
       this.headingMap.set(path, this.headingMap.get(pt.target) ?? titleFromBasename(this.basename(pt.target)));
       return inner;
     }
@@ -1689,7 +1726,9 @@ export class InMemoryVaultCompiler {
           // US-2.3 | AC-3 to AC-5: link conversion finds where the note is.
           return `\n${this.wrapWithSentinel(section, resolved.path)}\n`;
         }
-        return this.processMarkdown(resolved.path, true, context.depth, context.lastOriginal);
+        // US-9.3 | AC-2: an entry note compiled before becomes a comment.
+        return this.repeatOf(resolved.path, currentFile, context.line)
+          ?? this.processMarkdown(resolved.path, true, context.depth, context.lastOriginal);
       }
       const alt = display ? display.trim() : '';
       return this.assetTag(resolved.path, alt);
@@ -1792,7 +1831,9 @@ export class InMemoryVaultCompiler {
           // US-2.3 | AC-3 to AC-5: link conversion finds where the note is.
           return `\n${this.wrapWithSentinel(section, resolved.path)}\n`;
         }
-        return this.processMarkdown(resolved.path, true, context.depth, context.lastOriginal);
+        // US-9.3 | AC-2: an entry note compiled before becomes a comment.
+        return this.repeatOf(resolved.path, currentFile, context.line)
+          ?? this.processMarkdown(resolved.path, true, context.depth, context.lastOriginal);
       }
       const tag = this.assetTag(resolved.path, alt);
       // US-2.6 | AC-3: an image keeps its title after the new path.
