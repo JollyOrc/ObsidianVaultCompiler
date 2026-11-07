@@ -601,7 +601,8 @@ Written before the code; 175 tests, 144 red until the code exists, 31 green
 guards of today's behaviour (the suite before them: 973, all green).
 
 - `tests/integration/entry-block.test.ts` — US-9.1 AC-1 to AC-11, AC-13
-  (green with #110 except AC-8 and the two AC-11 tests that need #111;
+  (all green with #111, 58 tests; #111's mutation check: 7 mutants of the
+  link rule, all caught after a test of a link inside a map value was added;
   mutation check 2026-11-07: 9 mutants, all caught after two checks were
   added — no placeholder in any output, no property text where no block is
   written):

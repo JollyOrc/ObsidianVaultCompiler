@@ -258,6 +258,13 @@ describe('US-9.1 AC-8: links flattened by the reader\'s rule', () => {
   }
 });
 
+describe('US-9.1 AC-8: inside a map value too', () => {
+  it('- B: "[[Teeth]]" → B: Teeth', () => {
+    const r = compile({ 'index.md': '# B\n\n![[A]]\n', 'A.md': '---\nmight:\n  - B: "[[Teeth]]"\n---\nT.\n' });
+    assert.deepEqual(parse(blocks(r.content)[0]), { might: [{ B: 'Teeth' }] });
+  });
+});
+
 describe('US-9.1 AC-9: frontmatter that is not valid YAML', () => {
   it('no block, frontmatter removed, one warning', () => {
     const r = compile({ 'index.md': '# B\n\n![[A]]\n', 'A.md': '---\nmight: [3\n---\nT.\n' });

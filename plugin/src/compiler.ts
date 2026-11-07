@@ -220,6 +220,9 @@ export interface CompilerOptions {
 /** Epic 9 | Settings: the default of `entryExcludeKeys`. */
 export const ENTRY_EXCLUDE_DEFAULT = ['aliases', 'cssclasses', 'publish'];
 
+/** Epic 9 | Settings: the default of `entryAssetKeys`. */
+export const ENTRY_ASSET_DEFAULT = ['illustration'];
+
 /**
  * US-9.1 | AC-3, AC-11: the line that holds an entry block's place while the
  * note is assembled. No step reads it as Markdown (an HTML comment of its own
@@ -638,6 +641,7 @@ export class InMemoryVaultCompiler {
     const result = entryBlock(yaml, {
       markerKeys,
       excludeKeys: this.options.entryExcludeKeys ?? ENTRY_EXCLUDE_DEFAULT,
+      assetKeys: this.options.entryAssetKeys ?? ENTRY_ASSET_DEFAULT,
     });
     for (const warning of result.warnings) {
       this.warnings.push(`Warning: ${warning.message}`);

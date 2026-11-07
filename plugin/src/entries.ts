@@ -25,6 +25,48 @@ export function parseListSetting(text: string, options: { lowerCase: boolean }):
 export interface EntryOptions {
   markerKeys: readonly string[];
   excludeKeys: readonly string[];
+  /** US-9.1 | AC-8: keys whose value is an image (US-9.2); they are not flattened. */
+  assetKeys?: readonly string[];
+}
+
+/**
+ * US-9.1 | AC-8: the link forms of US-2.3 (wikilinks, Markdown links, one
+ * level of brackets in a target), plus their embed twins.
+ */
+const WIKILINK = /!?\[\[([^\]|]*)(?:\|([^\]]*))?\]\]/g;
+const IMAGE = /!\[([^\]]*)\]\((?:[^()]|\([^()]*\))*\)/g;
+const MD_LINK = /\[([^\]]*)\]\((?:[^()]|\([^()]*\))+\)/g;
+
+/**
+ * US-9.1 | AC-8 (G0-A7): link markup in `text` becomes its display text by
+ * the rule of the block's reader (Obsidian2Typst `flattenLinks`): a wikilink
+ * or embed its alias, else its target as written — `File > Heading` with a
+ * heading anchor, `Heading` for `[[#Heading]]`; an image its alt text; a
+ * Markdown link its text. Bold and italic stay.
+ * `**Bite** [[Teeth]]: 1d6` → `**Bite** Teeth: 1d6`.
+ */
+export function flattenLinks(text: string): string {
+  return text
+    .replace(WIKILINK, (_m, target: string, alias: string | undefined) => {
+      if (alias !== undefined) return alias;
+      const hash = target.indexOf('#');
+      if (hash === -1) return target;
+      const file = target.slice(0, hash);
+      const anchor = target.slice(hash + 1);
+      return file === '' ? anchor : `${file} > ${anchor}`;
+    })
+    .replace(IMAGE, (_m, alt: string) => alt)
+    .replace(MD_LINK, (_m, label: string) => label);
+}
+
+/** US-9.1 | AC-8: `flattenLinks` on every string of a value, lists and maps included. */
+function flattenValue(value: unknown): unknown {
+  if (typeof value === 'string') return flattenLinks(value);
+  if (Array.isArray(value)) return value.map(flattenValue);
+  if (value !== null && typeof value === 'object') {
+    return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, flattenValue(item)]));
+  }
+  return value;
 }
 
 /** US-9.1 | AC-12: a warning about a note's properties, with its line in the note. */
@@ -83,6 +125,7 @@ export function entryBlock(yaml: string, options: EntryOptions): EntryResult {
   if (!pairs.some(pair => markers.has(pair.lower))) return { block: null, warnings: [] };
 
   const excluded = new Set(options.excludeKeys);
+  const assetKeys = new Set(options.assetKeys ?? []);
   const firstOf = new Map<string, string>();
   const data: Record<string, unknown> = {};
   const warnings: EntryWarning[] = [];
@@ -98,9 +141,11 @@ export function entryBlock(yaml: string, options: EntryOptions): EntryResult {
     }
     firstOf.set(pair.lower, pair.key);
     if (excluded.has(pair.lower)) continue;
-    data[pair.lower] = pair.value === null || pair.value === undefined
+    const value = pair.value === null || pair.value === undefined
       ? null
       : (pair.value as { toJSON: () => unknown }).toJSON();
+    // AC-8: an image key keeps its link for US-9.2.
+    data[pair.lower] = assetKeys.has(pair.lower) ? value : flattenValue(value);
   }
 
   const text = stringify(data, { nullStr: '' });
