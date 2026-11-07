@@ -19,16 +19,20 @@ readonly FORBIDDEN='user|user|employer|Book|Vault|Example Vault|Artist|Artist'
 readonly GITHUB_ACCOUNT='JollyOrc'
 
 #######################################
-# Copies paths relative to ROOT into OUT, keeping their folders.
+# Copies paths relative to ROOT into OUT, keeping their folders. Only files
+# tracked by git are copied, so the public copy is the commit, never the
+# working tree: ignored or untracked files (the fixture vault's .obsidian/ and
+# Export/, build output) are never copied or scanned (SCAR-018, 2026-11-07).
 # Arguments:
 #   Paths to copy.
 #######################################
 copy() {
   local path
   for path in "$@"; do
-    mkdir -p "${OUT}/$(dirname "${path}")"
-    rsync -a --exclude .git --exclude node_modules --exclude .DS_Store --exclude main.js \
-      --exclude data.json "${ROOT}/${path}" "${OUT}/$(dirname "${path}")/"
+    git -C "${ROOT}" ls-files -z --recurse-submodules -- "${path}" \
+      | rsync -a --from0 --files-from=- \
+          --exclude .DS_Store --exclude main.js --exclude data.json \
+          "${ROOT}/" "${OUT}/"
   done
 }
 
