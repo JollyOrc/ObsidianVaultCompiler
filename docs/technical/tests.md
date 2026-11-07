@@ -986,6 +986,11 @@ compile writes below `Export/`, which git ignores.
 10. Is anything missing, odd or ugly that this list did not ask about? Report
     it even if it seems unrelated.
 
+### M21 — Entry data from note properties (Epic 9, #108, #115)
+
+In a file of its own (SCAR-029): `tests/manual/M21-entry-data.md`. Its
+automated twin is `tests/integration/entry-fixture.test.ts`.
+
 ### M20 — Quoted notes and code in quotes (US-1.5, US-1.4 AC-7, #105, #106)
 
 Result 2026-11-01 with v0.21.0: passed (reported by the user; the outline
