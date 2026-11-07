@@ -611,14 +611,19 @@ guards of today's behaviour (the suite before them: 973, all green).
 - `tests/integration/entry-repeats.test.ts` — US-9.3.
 - `tests/integration/entry-not-compiled.test.ts` — US-9.4 AC-1 to AC-4,
   with the folder-value table (SCAR-033).
-- `tests/integration/output-folder.test.ts` — US-3.1 "Output folder".
+- `tests/integration/output-folder.test.ts` and `tests/unit/output-folders.test.ts`
+  — US-3.1 "Output folder"; green with #109 (17 tests). The unit tests
+  moved out of `entry-settings.test.ts` so they run before `entries.ts`
+  exists. Mutation check 2026-11-07: 6 mutants, all caught after the test of
+  Obsidian's lookup gained a check of the copied source (both candidates
+  were named `hare.png`, so the output text could not tell them apart).
 - `tests/integration/control-fences.test.ts` — US-5.1 AC-F, every language
   in every fence form; green with #116 (38 tests). Mutation check
   2026-11-07: 5 mutants (unclosed blocks, the empty line outside quotes,
   the language match, a block ended by its quote), all caught after one
   test was added for the quote end.
 - `tests/unit/entry-settings.test.ts` — `parseListSetting`,
-  `completionNotice` (US-9.4 AC-5), `foldersToIgnore`, and text checks that
+  `completionNotice` (US-9.4 AC-5), and text checks that
   `main.ts` decides nothing about entries (SCAR-031).
 
 Not covered automatically: Obsidian2Typst reading a compiled book, and the

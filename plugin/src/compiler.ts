@@ -201,6 +201,19 @@ export interface CompilerOptions {
   normaliseHeadings?: boolean;
   /** US-4.8 | AC-6: font key for map PNG names; absent → the default key of `mapAssetName`. */
   mapFontKey?: string;
+  /**
+   * US-3.1 "Output folder", US-0.4: vault-relative folders whose files don't
+   * exist for link resolution (`foldersToIgnore`); absent or `[]` → none.
+   */
+  ignoredFolders?: string[];
+}
+
+/**
+ * US-3.1 "Output folder": true when `path` lies in one of `folders` or below
+ * it, compared by whole path segments (`Outline/x` is not in `Out`).
+ */
+export function inIgnoredFolder(path: string, folders: readonly string[]): boolean {
+  return folders.some(folder => path === folder || path.startsWith(`${folder}/`));
 }
 
 /** US-6.3 | AC-4: what an embed needs to know about the line it sits on. */
@@ -283,12 +296,18 @@ export class InMemoryVaultCompiler {
   };
 
   constructor(files: Record<string, string>, options?: Partial<CompilerOptions>) {
-    Object.entries(files).forEach(([path, content]) => this.files.set(this.norm(path), content));
     this.options = {
       enableTextMapper: true,
       assetFolder: 'assets',
       ...options,
     };
+    // US-3.1 "Output folder": a file in an output folder is never read, found
+    // or counted, so every lookup below skips it.
+    const ignored = (this.options.ignoredFolders ?? []).map(folder => this.norm(folder).replace(/^\/+|\/+$/g, ''));
+    Object.entries(files).forEach(([path, content]) => {
+      const key = this.norm(path);
+      if (!inIgnoredFolder(key, ignored)) this.files.set(key, content);
+    });
   }
 
   compile(startFile: string): CompileResult {
@@ -462,7 +481,9 @@ export class InMemoryVaultCompiler {
   private resolve(raw: string, currentFile: string): ResolvedTarget {
     if (this.options.resolve) {
       const resolvedPath = this.options.resolve(raw.trim(), currentFile);
-      if (resolvedPath) {
+      // US-3.1 "Output folder": Obsidian's answer counts only for a file the
+      // compiler knows; one in an output folder falls through to the search.
+      if (resolvedPath && this.files.has(this.norm(resolvedPath))) {
         let anchor: string | null = null;
         let link = raw.trim();
         if (link.includes('#')) {

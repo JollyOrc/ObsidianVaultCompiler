@@ -10,6 +10,7 @@ import {
   resolveOutputLocation,
   vaultRelativeFromAbsolute,
   type OutputLocationResult,
+  foldersToIgnore,
 } from './output-location.ts';
 import { OutputWriter, type WriterFs } from './output-writer.ts';
 import { DelayedSave } from './delayed-save.ts';
@@ -219,6 +220,8 @@ export default class VaultCompilerPlugin extends Plugin {
         mapFontKey: mapImageKey(mapFont.key, this.settings.tidyMapLabels),
         assetFolder: 'assets',
         resolve: (raw: string, currentFile: string) => resolver.resolve(raw, currentFile),
+        // US-3.1 "Output folder": the settings' folder and this run's.
+        ignoredFolders: foldersToIgnore([this.resolveOutputLocation(), resolved]),
       });
 
       const result = compiler.compile(run.startingFile);

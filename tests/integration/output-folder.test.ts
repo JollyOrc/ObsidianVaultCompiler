@@ -70,9 +70,12 @@ describe('US-3.1 output folder: ignored for link resolution', () => {
   });
 
   it('Obsidian\'s lookup returns a file in Out → the other file is used', () => {
-    const r = compile('![[hare.png]]', { 'images/hare.png': 'b', 'Out/assets/hare.png': 'b' },
-      { resolve: () => 'Out/assets/hare.png' });
+    const c = new InMemoryVaultCompiler({ 'index.md': '# Index\n\n![[hare.png]]\n', 'images/hare.png': 'b', 'Out/assets/hare.png': 'b' },
+      { ignoredFolders: ['Out'], resolve: () => 'Out/assets/hare.png' });
+    const r = c.compile('index.md');
     assert.equal(body(r), '![](assets/hare.png)');
     assert.deepEqual(r.warningDetails, []);
+    // Both files are named hare.png: only the copied source tells them apart (SCAR-023).
+    assert.deepEqual([...c.sourceToAssetMap.keys()], ['images/hare.png']);
   });
 });

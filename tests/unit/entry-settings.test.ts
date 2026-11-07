@@ -1,7 +1,7 @@
 /**
  * Unit tests for the decisions of Epic 9 that `main.ts` needs (SCAR-031):
- * reading the list settings, the completion Notice (US-9.4 AC-5) and the
- * output folders to ignore (US-3.1 "Output folder").
+ * reading the list settings, and the completion Notice (US-9.4 AC-5). The output
+ * folders to ignore (US-3.1) are tested in `output-folders.test.ts`.
  *
  * Written before the code (G2, 2026-11-07): red until `entries.ts` and
  * `foldersToIgnore` exist.
@@ -11,7 +11,6 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { completionNotice, parseListSetting } from '../../plugin/src/entries.ts';
-import { foldersToIgnore } from '../../plugin/src/output-location.ts';
 import type { CompileResult } from '../../plugin/src/compiler.ts';
 
 describe('Epic 9 settings: parseListSetting (SCAR-019)', () => {
@@ -60,17 +59,6 @@ describe('US-9.4 AC-5: the completion Notice', () => {
   });
 });
 
-describe('US-3.1 output folder: foldersToIgnore', () => {
-  const vault = (folder: string) => ({ ok: true as const, location: { kind: 'vault' as const, folder, outputPath: '', assetsFolder: '' } });
-  const outside = { ok: true as const, location: { kind: 'outside' as const, folder: '/Users/x/Out', outputPath: '', assetsFolder: '' } };
-
-  it('settings Out, run Drafts → both', () => assert.deepEqual(foldersToIgnore([vault('Out'), vault('Drafts')]), ['Out', 'Drafts']));
-  it('the same folder twice → once', () => assert.deepEqual(foldersToIgnore([vault('Out'), vault('Out')]), ['Out']));
-  it('the vault root → nothing', () => assert.deepEqual(foldersToIgnore([vault('')]), []));
-  it('outside the vault → nothing', () => assert.deepEqual(foldersToIgnore([outside]), []));
-  it('a refused location → nothing', () => assert.deepEqual(foldersToIgnore([{ ok: false, reason: 'x' }]), []));
-});
-
 describe('Epic 9: main.ts decides nothing about entries (SCAR-031)', () => {
   const src = readFileSync(new URL('../../plugin/src/main.ts', import.meta.url), 'utf8');
 
@@ -85,10 +73,6 @@ describe('Epic 9: main.ts decides nothing about entries (SCAR-031)', () => {
     assert.match(src, /entryExcludeKeys:\s*'aliases, cssclasses, publish'/);
     assert.match(src, /entryAssetKeys:\s*'illustration'/);
     assert.match(src, /expectCompiledFolders:\s*''/);
-  });
-
-  it('the output folders come from foldersToIgnore', () => {
-    assert.match(src, /ignoredFolders:\s*foldersToIgnore\(/);
   });
 
   it('no YAML and no o2t-entry in main.ts', () => {
