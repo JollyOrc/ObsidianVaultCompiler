@@ -29,8 +29,8 @@ The **block format** is owned by its reader, Obsidian2Typst (its story "Entry da
 
 ## Open points for step 1
 
-- **Key order in the fixed form:** the trigger setting no longer lists every key, so the order can't follow it. Proposed: the note's property order (what the author sees in the Properties panel). Alternative: sorted. Decide at step 1, after the YAML spike.
-- **In-band markers (SCAR-039):** the block is an in-band marker read by a later program. The class search must list every step that reads fenced blocks (US-1.4 code copy, US-5.1 removal, link rewriting, the TextMapper step) and decide for each that it leaves `o2t-entry` alone.
+- ~~**Key order in the fixed form**~~: the note's property order (US-9.1 AC-4, 2026-11-07).
+- ~~**In-band markers (SCAR-039)**~~: listed in US-9.1 AC-11 (2026-11-07).
 
 ## Spikes before step 1
 
@@ -182,5 +182,6 @@ The **block format** is owned by its reader, Obsidian2Typst (its story "Entry da
 1. Step 0 is done: see `entry-data-scar-review.md` (30 gaps). The drafts' real-data examples were replaced, and so was the example in public #108.
 2. The answers to the step-0 questions are in ("Bestiary G0 Questions" in the private spec repository), and these drafts now follow them.
 3. Measure first: the three spikes above.
-4. Step 1: write Epic 9 (US-9.1 to US-9.4) and the US-5.1 and US-5.2 amendments in `userstories.md`, closing every gap in the review. US-9.1 waits for Obsidian2Typst's `entry-block.md`.
+4. ~~Step 1~~: done 2026-11-07. Epic 9 (US-9.1 to US-9.4) and the amendments to US-0.4, US-1.3 AC-6, US-3.1 (output folder), US-5.1 (AC-F) and US-5.2 are in `userstories.md`. Decided on the way: a map value is written as is, with no warning (Obsidian2Typst warns for the keys it prints); link flattening follows the reader's rule; `ENTRY_*` codes became plain warning messages in this compiler's warnings table.
+6. Next: step 2, the tests for Epic 9 and the amendments (stubs per AC, red until the code exists).
 5. Committed in `3e705c0` on `main`, not pushed: the `scars` submodule, the renumbered references, the publish script (`--exclude .git`) and the first version of these drafts. The 2026-11-05 amendment of this file is committed separately, also not pushed. Run the full gate and a publish dry run before pushing. Commit and push only on the user's go.
