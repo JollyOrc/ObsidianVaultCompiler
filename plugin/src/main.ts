@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { App, Modal, Notice, Plugin, PluginSettingTab, Setting, TFile } from 'obsidian';
 import { InMemoryVaultCompiler } from './compiler.ts';
-import { parseListSetting } from './entries.ts';
+import { completionNotice, parseListSetting } from './entries.ts';
 import { ObsidianLinkResolver } from './resolver.ts';
 import { ObsidianAssetManager } from './assets.ts';
 import { computeContentHash } from './utils.ts';
@@ -322,11 +322,13 @@ export default class VaultCompilerPlugin extends Plugin {
 
       await writer.writeText(outputFile, result.content);
 
+      let warningsName: string | null = null;
       if (result.warningDetails?.length) {
         const now = new Date();
         const pad = (value: number) => String(value).padStart(2, '0');
         const stamp = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}_${pad(now.getHours())}${pad(now.getMinutes())}`;
-        const warningPath = joinOutputPath(outputDir, `warnings_${stamp}.md`);
+        warningsName = `warnings_${stamp}.md`;
+        const warningPath = joinOutputPath(outputDir, warningsName);
         const escapeCell = (value: unknown) =>
           String(value).replace(/\|/g, '\\|').replace(/\n/g, ' ');
         const lines = [
@@ -343,9 +345,8 @@ export default class VaultCompilerPlugin extends Plugin {
 
       await this.verifySourceVaultUnchanged(sourceSnapshot, writer);
 
-      new Notice(
-        `Compilation complete: ${result.stats.filesProcessed} files, ${result.stats.assetsCopied} assets, ${result.stats.assetsDeduplicated} deduplicated.`
-      );
+      // US-9.4 | AC-5: the wording lives in entries.ts.
+      new Notice(completionNotice(result, warningsName));
     } catch (error) {
       new Notice(`Compilation failed: ${(error as Error).message}`);
     }

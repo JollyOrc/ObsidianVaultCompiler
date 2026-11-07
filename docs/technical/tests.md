@@ -598,7 +598,8 @@ Source lines in warnings (US-8.4 AC-5, #95; `tests/integration/warning-lines.tes
 ### Epic 9 — Entry data from note properties (#108, G2 2026-11-07)
 
 Written before the code; 175 tests, 144 red until the code exists, 31 green
-guards of today's behaviour (the suite before them: 973, all green).
+guards of today's behaviour (the suite before them: 973, all green). **All green
+with #109 to #114 (2026-11-07): 1173 tests.**
 
 - `tests/integration/entry-block.test.ts` — US-9.1 AC-1 to AC-11, AC-13
   (all green with #111, 58 tests; #111's mutation check: 7 mutants of the
@@ -621,7 +622,10 @@ guards of today's behaviour (the suite before them: 973, all green).
   real pass-through and of frontmatter line offsets were added (the first ran with "Normalise
   headings" off, where a one-embed wrapper is not a pass-through).
 - `tests/integration/entry-not-compiled.test.ts` — US-9.4 AC-1 to AC-4,
-  with the folder-value table (SCAR-033).
+  with the folder-value table (SCAR-033). Green with #114, with the Notice tests in
+  `entry-settings.test.ts` (27 tests). Mutation check 2026-11-07: 12 mutants;
+  one survivor showed a dead check (`..` and drive letters, which the
+  existence check already rejects), which was removed.
 - `tests/integration/output-folder.test.ts` and `tests/unit/output-folders.test.ts`
   — US-3.1 "Output folder"; green with #109 (17 tests). The unit tests
   moved out of `entry-settings.test.ts` so they run before `entries.ts`

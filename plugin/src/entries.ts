@@ -189,10 +189,21 @@ export function entryBlock(yaml: string, options: EntryOptions): EntryResult {
 }
 
 /**
- * US-9.4 | AC-5: the completion Notice. Written by T-9.4-A (#114); until
- * then it fails, so its tests stay red.
+ * US-9.4 | AC-5 (G0-B6): the completion Notice — the counts of the compile,
+ * then, when there are any, the omitted repeats (US-9.3) and the notes not
+ * compiled (US-9.4), with the warnings file that lists them. A count of
+ * zero is not shown.
+ * `… 0 deduplicated. 1 duplicate entry omitted, 2 notes not compiled: see warnings_….md.`
  */
-// eslint-disable-next-line @typescript-eslint/no-unused-vars -- a stub until #114
-export function completionNotice(_result: CompileResult, _warningsFile: string | null): string {
-  throw new Error('completionNotice is written by #114');
+export function completionNotice(result: CompileResult, warningsFile: string | null): string {
+  const { filesProcessed, assetsCopied, assetsDeduplicated } = result.stats;
+  const base = `Compilation complete: ${filesProcessed} files, ${assetsCopied} assets, ${assetsDeduplicated} deduplicated.`;
+  const messages = result.warningDetails.map(detail => detail.message);
+  const repeats = messages.filter(message => message === 'Duplicate entry omitted').length;
+  const missing = messages.filter(message => message.startsWith('Not compiled')).length;
+  const parts: string[] = [];
+  if (repeats > 0) parts.push(`${repeats} duplicate ${repeats === 1 ? 'entry' : 'entries'} omitted`);
+  if (missing > 0) parts.push(`${missing} ${missing === 1 ? 'note' : 'notes'} not compiled`);
+  if (parts.length === 0) return base;
+  return `${base} ${parts.join(', ')}${warningsFile === null ? '.' : `: see ${warningsFile}.`}`;
 }

@@ -340,8 +340,10 @@ export class InMemoryVaultCompiler {
     if (!this.files.has(root)) {
       throw new Error(`Starting file not found: ${startFile}`);
     }
+    this.root = root;
     const assembled = this.processMarkdown(root, false);
     const converted = this.sanitizeOutput(this.convertLinks(assembled));
+    this.reportNotCompiled();
     return {
       content: this.insertEntryBlocks(tidyBlankLines(this.stripSentinels(converted))),
       warnings: this.warnings,
@@ -362,6 +364,7 @@ export class InMemoryVaultCompiler {
       throw new Error(`Starting file not found: ${startFile}`);
     }
 
+    this.root = root;
     const assembled = this.processMarkdown(root, false);
     const linked = this.convertLinks(assembled);
 
@@ -417,6 +420,8 @@ export class InMemoryVaultCompiler {
     });
 
     const sanitized = this.insertEntryBlocks(tidyBlankLines(this.stripSentinels(this.sanitizeOutput(processed))));
+    // US-9.4 | AC-4: after every other row, as in `compile`.
+    this.reportNotCompiled();
     return {
       content: sanitized,
       warnings: this.warnings,
@@ -634,6 +639,46 @@ export class InMemoryVaultCompiler {
   /** US-9.1 | AC-3: the entry blocks of this compile, by placeholder number. */
   private entryBlocks: string[] = [];
 
+  /** US-9.4 | AC-3: the starting file, and the notes seen whole, as a section or quoted. */
+  private root = '';
+  private seenWhole = new Set<string>();
+  private seenSection = new Set<string>();
+  private seenQuoted = new Set<string>();
+
+  /**
+   * US-9.4 | AC-1 to AC-4: after compiling, one row per note in
+   * `expectCompiledFolders` that no whole-note embed brought in, sorted by
+   * vault path, after every other row; a folder value that is not a vault
+   * folder gives `Folder not found in the vault: <value>` instead. Values:
+   * `\` read as `/`; leading and trailing `/` dropped (`/` alone is the whole
+   * vault); a value naming no vault folder (`..`, a drive letter, a typo) is
+   * not found; folders match by whole path
+   * segments, case as stored. The starting file, files under the output
+   * folders (never in `files`) and `*.excalidraw.md` are left out.
+   */
+  private reportNotCompiled(): void {
+    const folders: string[] = [];
+    for (const value of this.options.expectCompiledFolders ?? []) {
+      const folder = value.replace(/\\/g, '/').replace(/^\/+|\/+$/g, '');
+      // `..` and drive letters are never vault folders, so they are not found.
+      const exists = folder === '' || [...this.files.keys()].some(key => key.startsWith(`${folder}/`));
+      if (exists) folders.push(folder);
+      else this.report(`Folder not found in the vault: ${value}`, value, '', 0);
+    }
+    if (folders.length === 0) return;
+    const notes = [...this.files.keys()]
+      .filter(key => /\.md$/i.test(key) && !/\.excalidraw\.md$/i.test(key))
+      .filter(key => key !== this.root && !this.seenWhole.has(key))
+      .filter(key => folders.some(folder => folder === '' || key.startsWith(`${folder}/`)))
+      .sort();
+    for (const note of notes) {
+      const how = this.seenSection.has(note)
+        ? 'Not compiled (section embed only)'
+        : this.seenQuoted.has(note) ? 'Not compiled (quoted only)' : 'Not compiled';
+      this.report(how, note, note, 0);
+    }
+  }
+
   /** US-9.3 | AC-2: the entry notes a whole-note embed has compiled, by vault path. */
   private compiledEntries = new Set<string>();
 
@@ -817,6 +862,10 @@ export class InMemoryVaultCompiler {
     }
 
     this.processedStack.push(path);
+    // US-9.4 | AC-3: how the note appeared — whole, as a section, or quoted.
+    if (quoted) this.seenQuoted.add(path);
+    else if (autoHeading) this.seenWhole.add(path);
+    else if (path !== this.root) this.seenSection.add(path);
     this.stats.filesProcessed += 1;
 
     const note = this.readNote(path);
