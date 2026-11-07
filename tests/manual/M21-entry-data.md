@@ -79,4 +79,5 @@ No step edits a note. The automated twin of this check is
 
 ## Result
 
-*Not run yet.*
+2026-11-07 with `0.22.0-m21.1` and Obsidian2Typst `0.12.0`: **passed**
+(reported by the user; no findings reported for step 13).

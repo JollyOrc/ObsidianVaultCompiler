@@ -988,6 +988,9 @@ compile writes below `Export/`, which git ignores.
 
 ### M21 — Entry data from note properties (Epic 9, #108, #115)
 
+Result 2026-11-07 with `0.22.0-m21.1` and Obsidian2Typst 0.12.0: passed
+(reported by the user).
+
 In a file of its own (SCAR-029): `tests/manual/M21-entry-data.md`. Its
 automated twin is `tests/integration/entry-fixture.test.ts`.
 
