@@ -81,3 +81,9 @@ No step edits a note. The automated twin of this check is
 
 2026-11-07 with `0.22.0-m21.1` and Obsidian2Typst `0.12.0`: **passed**
 (reported by the user; no findings reported for step 13).
+Obsidian2Typst's export warnings for step 11 (its file, left in the vault
+root by the export and set aside before the release commit): `ENTRY_AUTO` ×3
+(Fen Hare page-landscape, Marsh Owl page-portrait, Reed Toad page-text),
+`IMAGE_LOW_DPI` ×2 (the synthetic pictures, 240 and 146 dpi), and
+`COMMENT_DROPPED` ×1 (the repeat comment, dropped as designed, Obsidian2Typst
+US-001 AC-15). None is a defect of this plugin.
