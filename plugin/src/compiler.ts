@@ -22,7 +22,7 @@ import {
 } from './utils.ts';
 import { altForTextMapper, buildPlaceholder, mapAssetName, parseMapAssetRef, parseMapDirectives } from './textmapper.ts';
 import { Outline, anchorText, encodeAnchor, headingKey, linkKey } from './anchors.ts';
-import { entryBlock } from './entries.ts';
+import { entryBlock, imageLink } from './entries.ts';
 import type { Heading } from './anchors.ts';
 
 /**
@@ -216,6 +216,9 @@ export interface CompilerOptions {
   /** US-9.4: folders whose notes must be compiled, as typed; absent or `[]` → off. Used by #114. */
   expectCompiledFolders?: string[];
 }
+
+/** US-2.1; US-9.2 | AC-5: the only list of the file types copied as images. */
+const IMAGE_FILE = /\.(png|jpg|jpeg|gif|svg|webp|bmp|ico)$/i;
 
 /** Epic 9 | Settings: the default of `entryExcludeKeys`. */
 export const ENTRY_EXCLUDE_DEFAULT = ['aliases', 'cssclasses', 'publish'];
@@ -642,6 +645,7 @@ export class InMemoryVaultCompiler {
       markerKeys,
       excludeKeys: this.options.entryExcludeKeys ?? ENTRY_EXCLUDE_DEFAULT,
       assetKeys: this.options.entryAssetKeys ?? ENTRY_ASSET_DEFAULT,
+      asset: (value, line) => this.entryImage(value, path, line),
     });
     for (const warning of result.warnings) {
       this.warnings.push(`Warning: ${warning.message}`);
@@ -678,10 +682,19 @@ export class InMemoryVaultCompiler {
   }
 
   private assetTag(sourcePath: string, alt: string): string {
+    return this.formatAsset(encodeAssetPath(this.assetPath(sourcePath)), alt, sourcePath);
+  }
+
+  /**
+   * US-2.1, US-2.2, US-2.5; US-9.2 | AC-3 (SCAR-001): the asset path of a
+   * vault file — `assets/<normalised name>`, made unique — registered once
+   * for copying; a file met again gets its first path and counts as
+   * deduplicated. Returns the path only (not encoded, no Markdown).
+   */
+  private assetPath(sourcePath: string): string {
     if (this.sourceToAsset.has(sourcePath)) {
-      const existing = this.sourceToAsset.get(sourcePath)!;
       this.stats.assetsDeduplicated += 1;
-      return this.formatAsset(encodeAssetPath(existing), alt, sourcePath);
+      return this.sourceToAsset.get(sourcePath)!;
     }
 
     const base = this.basename(sourcePath);
@@ -699,12 +712,44 @@ export class InMemoryVaultCompiler {
     const assetRef = `${this.options.assetFolder}/${unique}`;
     this.sourceToAsset.set(sourcePath, assetRef);
     this.stats.assetsCopied += 1;
-    return this.formatAsset(encodeAssetPath(assetRef), alt, sourcePath);
+    return assetRef;
+  }
+
+  /**
+   * US-9.2 | AC-1 to AC-6: the block value of an image key of `notePath`
+   * (its line: `line`), or `undefined` to leave the key out. A list, a web
+   * address, a note or a file that is not an image is reported as
+   * `Entry image is not a local image (<reason>)`; a missing file as
+   * `Missing asset`; an ambiguous name as for body embeds. Otherwise the
+   * image is registered like a body embed and written `![credit](assets/x)`,
+   * or the bare path without a credit.
+   */
+  private entryImage(value: unknown, notePath: string, line: number): unknown {
+    if (value === null) return value;
+    const written = Array.isArray(value) ? JSON.stringify(value) : String(value);
+    const invalid = (reason: string) => {
+      this.report(`Entry image is not a local image (${reason})`, written, notePath, line);
+      return undefined;
+    };
+    if (Array.isArray(value)) return invalid('list');
+    const { path, credit } = imageLink(String(value), raw => parseEmbedDestination(raw).path);
+    if (isWebAddress(path)) return invalid('web address');
+    const resolved = this.resolve(path, notePath);
+    if (resolved.missing) {
+      this.stats.missingReferences += 1;
+      this.report('Missing asset', path, notePath, line);
+      return undefined;
+    }
+    if (this.isMarkdownPath(resolved.path)) return invalid('note');
+    if (!IMAGE_FILE.test(resolved.path)) return invalid('not an image');
+    if (resolved.ambiguity !== null) this.report(resolved.ambiguity, path, notePath, line);
+    const ref = encodeAssetPath(this.assetPath(resolved.path));
+    return credit === '' ? ref : `![${credit}](${ref})`;
   }
 
   private formatAsset(assetRef: string, alt: string, sourcePath: string): string {
     const lower = sourcePath.toLowerCase();
-    if (/\.(png|jpg|jpeg|gif|svg|webp|bmp|ico)$/.test(lower)) {
+    if (IMAGE_FILE.test(lower)) {
       return `![${alt}](${assetRef})`;
     }
     if (/\.(mp4|avi|mov|mkv|webm)$/.test(lower)) {

@@ -612,7 +612,10 @@ guards of today's behaviour (the suite before them: 973, all green).
   other steps leaving the block alone, no metadata cache (text check).
 - `tests/integration/entry-assets.test.ts` — US-9.2: every link form, size
   aliases, dedupe with body embeds, missing images, invalid values, the image
-  extensions, ambiguity, `entryAssetKeys`; guard: US-2.6 AC-2 body rule.
+  extensions, ambiguity, `entryAssetKeys`; guard: US-2.6 AC-2 body rule. All 44
+  green with #112; mutation check 2026-11-07: 10 mutants (size parts, the
+  three link forms, the four invalid reasons, ambiguity, the credit, the
+  missing-image report), all caught.
 - `tests/integration/entry-repeats.test.ts` — US-9.3.
 - `tests/integration/entry-not-compiled.test.ts` — US-9.4 AC-1 to AC-4,
   with the folder-value table (SCAR-033).

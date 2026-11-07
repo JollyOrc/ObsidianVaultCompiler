@@ -27,6 +27,35 @@ export interface EntryOptions {
   excludeKeys: readonly string[];
   /** US-9.1 | AC-8: keys whose value is an image (US-9.2); they are not flattened. */
   assetKeys?: readonly string[];
+  /**
+   * US-9.2: turns the value of an image key into what the block holds, or
+   * `undefined` to leave the key out; `line` is the key's line in the note.
+   * Absent → the value is written as it is.
+   */
+  asset?: (value: unknown, line: number) => unknown;
+}
+
+/** US-9.2 | AC-2: an alias part that Obsidian reads as a size: `300`, `300x200`. */
+const SIZE = /^\d+(?:x\d+)?$/;
+
+/**
+ * US-9.2 | AC-1, AC-2: the parts of an image value — its path as written
+ * (without brackets) and its credit (alias or link text without size parts;
+ * empty when there is none).
+ * `[[hare.png|A. Nobody|300]]` → `hare.png`, `A. Nobody`;
+ * `![300](images/hare.png)` → `images/hare.png`, ``; `images/hare.png` →
+ * itself, ``. `destination` reads a Markdown link's target as the embed
+ * steps do (`parseEmbedDestination`).
+ */
+export function imageLink(value: string, destination: (raw: string) => string): { path: string; credit: string } {
+  const text = value.trim();
+  const credit = (alias: string | undefined) =>
+    (alias ?? '').split('|').map(part => part.trim()).filter(part => part !== '' && !SIZE.test(part)).join('|');
+  const wiki = text.match(/^!?\[\[([^\]|]*)(?:\|([^\]]*))?\]\]$/);
+  if (wiki) return { path: wiki[1].trim(), credit: credit(wiki[2]) };
+  const markdown = text.match(/^!?\[([^\]]*)\]\((.*)\)$/);
+  if (markdown) return { path: destination(markdown[2]), credit: credit(markdown[1]) };
+  return { path: text, credit: '' };
 }
 
 /**
@@ -144,8 +173,13 @@ export function entryBlock(yaml: string, options: EntryOptions): EntryResult {
     const value = pair.value === null || pair.value === undefined
       ? null
       : (pair.value as { toJSON: () => unknown }).toJSON();
-    // AC-8: an image key keeps its link for US-9.2.
-    data[pair.lower] = assetKeys.has(pair.lower) ? value : flattenValue(value);
+    if (assetKeys.has(pair.lower)) {
+      // US-9.2: an image key is resolved and copied by the caller.
+      const written = options.asset ? options.asset(value, lineOf(pair.offset)) : value;
+      if (written !== undefined) data[pair.lower] = written;
+      continue;
+    }
+    data[pair.lower] = flattenValue(value);
   }
 
   const text = stringify(data, { nullStr: '' });
