@@ -79,10 +79,25 @@ const FENCE = /^\s*(```|~~~)/;
  * KD-3 (US-6.6); US-1.4 | AC-1: the fence a line opens or closes with — its
  * character and how many of them — or null.
  */
-function fenceOf(line: string): { char: string; length: number } | null {
+function fenceOf(line: string): { char: string; length: number; info: string } | null {
   if (!FENCE.test(line)) return null;
-  const run = line.trimStart().match(/^(`+|~+)/)![1];
-  return { char: run[0], length: run.length };
+  const text = line.trimStart();
+  const run = text.match(/^(`+|~+)/)![1];
+  return { char: run[0], length: run.length, info: text.slice(run.length).trim() };
+}
+
+/**
+ * US-5.1 | AC-F; US-1.4 | AC-1, AC-7: one fenced block of a note — its
+ * opening line, its last line (the closing fence, the last line of its quote,
+ * or the note's last line), the info string after the opening fence, the
+ * quote depth it was opened at, and whether a fence or its quote closed it.
+ */
+export interface FencedBlock {
+  start: number;
+  end: number;
+  info: string;
+  depth: number;
+  closed: boolean;
 }
 
 /** US-1.5 | Definitions: one quote marker — at most three spaces, `>`, one optional space or tab. */
@@ -116,25 +131,48 @@ export function splitQuote(line: string, max = Infinity): { prefix: string; dept
 function walkFences(
   lines: string[],
   onLine: (inside: boolean) => void,
+  blocks: FencedBlock[] = [],
 ): { line: number; char: string; length: number; depth: number } | null {
   let open: { line: number; char: string; length: number; depth: number } | null = null;
+  let block: FencedBlock | null = null;
   lines.forEach((line, index) => {
-    if (open !== null) {
+    if (open !== null && block !== null) {
       const quote = splitQuote(line, open.depth);
       if (quote.depth === open.depth) {
         onLine(true);
         const fence = fenceOf(quote.body);
-        if (fence !== null && fence.char === open.char && fence.length >= open.length) open = null;
+        if (fence !== null && fence.char === open.char && fence.length >= open.length) {
+          open = null;
+          block.end = index;
+          block.closed = true;
+        }
         return;
       }
+      // The quote ended, and the block with it.
       open = null;
+      block.end = index - 1;
+      block.closed = true;
     }
     onLine(false);
     const quote = splitQuote(line);
     const fence = fenceOf(quote.body);
     open = fence === null ? null : { line: index, ...fence, depth: quote.depth };
+    if (fence !== null) {
+      block = { start: index, end: lines.length - 1, info: fence.info, depth: quote.depth, closed: false };
+      blocks.push(block);
+    }
   });
   return open;
+}
+
+/**
+ * US-5.1 | AC-F: every fenced block of `lines`, in order, by the rule of
+ * `codeBlockMask`. A fence inside a block is code, so blocks never nest.
+ */
+export function fencedBlocks(lines: string[]): FencedBlock[] {
+  const blocks: FencedBlock[] = [];
+  walkFences(lines, () => undefined, blocks);
+  return blocks;
 }
 
 /**

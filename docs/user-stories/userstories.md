@@ -1474,6 +1474,14 @@ compiled output
     one blank line, `### Signs`;
   - with US-9.1 on: title heading, `o2t-entry` block, first body line, in that
     order, wherever the removed block stood.
+  - the language is the first word after the fence, compared exactly (in
+    lower case): ```` ```dataviewish ```` is kept (v0.21.0 removed it, as a
+    prefix match);
+  - a block outside a quote leaves one empty line, so `Text.` / block /
+    `More.` stay two paragraphs; a block in a quote leaves nothing, and one
+    closed by the end of its quote is removed up to that end;
+  - an unclosed control block is kept and reported as unclosed (AC-6 of
+    US-1.4), so a missing fence never deletes the rest of a note.
 
 ### US-5.2 Remove YAML frontmatter
 *(Added 2026-10-27, v0.13.0.)*

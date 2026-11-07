@@ -43,6 +43,26 @@ describe('US-5.1 AC-F: every fence form, every control language', () => {
     assert.doesNotMatch(out, /still code|`{2}/);
   });
 
+  it('a block closed by the end of its quote is removed; the next line stays', () => {
+    const out = new InMemoryVaultCompiler({ 'index.md': '# Index\n\n> Said.\n> ```dataview\n> q\nAfter.\n' }, {}).compile('index.md').content;
+    assert.equal(out, '# Index\n> Said.\nAfter.\n');
+  });
+
+  it('an unclosed control block is kept and reported (US-1.4 AC-6)', () => {
+    const r = new InMemoryVaultCompiler({ 'index.md': '# Index\n\nLede.\n\n```dataview\nq\n\nAfter.\n' }, {}).compile('index.md');
+    assert.match(r.content, /```dataview\nq/);
+    assert.deepEqual(r.warningDetails.map(w => w.message), ['Code block not closed; closed at the end of the note']);
+  });
+
+  it('a block between two paragraph lines keeps them apart', () => {
+    const out = new InMemoryVaultCompiler({ 'index.md': '# Index\n\nText.\n```dataview\nq\n```\nMore.\n' }, {}).compile('index.md').content;
+    assert.equal(out, '# Index\nText.\n\nMore.\n');
+  });
+
+  it('a block whose language only starts with a control language is kept', () => {
+    assert.match(compile('```dataviewish\nx\n```'), /```dataviewish/);
+  });
+
   it('other languages are kept', () => {
     assert.match(compile('```js\nx\n```'), /```js\nx\n```/);
     assert.match(compile('~~~dataviewish\nx\n~~~'), /~~~dataviewish/);

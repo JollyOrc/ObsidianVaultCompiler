@@ -9,6 +9,7 @@ import {
   titleFromBasename,
   tidyBlankLines,
   codeBlockMask,
+  fencedBlocks,
   matchHeading,
   headingLevel,
   startsWithHeading,
@@ -122,6 +123,53 @@ function replaceKeepingLines(
   }
   copy(content.slice(last));
   return { content: pieces.join(''), lineMap: map };
+}
+
+/** US-5.1 | AC-F: the only table of the languages whose blocks are removed. */
+const CONTROL_LANGUAGES = new Set([
+  'meta-bind-embed',
+  'leaflet',
+  'calendarium',
+  'compressed-json',
+  'dataview',
+  'dataviewjs',
+]);
+
+/**
+ * US-5.1 | AC-F; US-8.4 | AC-5: removes every closed fenced block whose
+ * language (the first word of its info string) is in `CONTROL_LANGUAGES`,
+ * found by the one fence parser (`fencedBlocks`): backtick and tilde fences,
+ * a closing fence at least as long as the opening one, blocks in quotes.
+ * A block outside a quote leaves one empty line, so the text around it stays
+ * apart; a block in a quote leaves nothing, so no empty `>` line is left.
+ * An unclosed block is kept and reported by US-1.4 AC-6. A control block
+ * shown inside another code block is code, never a block of its own.
+ */
+function removeControlBlocks(content: string, lineMap: number[]): { content: string; lineMap: number[] } {
+  const lines = content.split('\n');
+  const removed = fencedBlocks(lines).filter(
+    block => block.closed && CONTROL_LANGUAGES.has(block.info.split(/\s/)[0].toLowerCase()),
+  );
+  if (removed.length === 0) return { content, lineMap };
+  const out: string[] = [];
+  const map: number[] = [];
+  let at = 0;
+  for (const block of removed) {
+    for (; at < block.start; at++) {
+      out.push(lines[at]);
+      map.push(lineMap[at]);
+    }
+    if (block.depth === 0) {
+      out.push('');
+      map.push(lineMap[block.start]);
+    }
+    at = block.end + 1;
+  }
+  for (; at < lines.length; at++) {
+    out.push(lines[at]);
+    map.push(lineMap[at]);
+  }
+  return { content: out.join('\n'), lineMap: map };
 }
 
 /** US-2.6 | AC-1, AC-2: true for `http://` and `https://` addresses, in any case. */
@@ -653,19 +701,8 @@ export class InMemoryVaultCompiler {
       lineMap = fenced.from.map(index => lineMap[index]);
     }
 
-    // Remove Obsidian control command fences.
-    const controlLanguages = [
-      'meta-bind-embed',
-      'leaflet',
-      'calendarium',
-      'compressed-json',
-      'dataview',
-      'dataviewjs',
-    ];
-    for (const lang of controlLanguages) {
-      const fence = new RegExp('```' + lang.replace(/-/g, '\\-') + '[\\s\\S]*?```', 'g');
-      ({ content, lineMap } = replaceKeepingLines(content, lineMap, fence));
-    }
+    // US-5.1 | AC-F: remove Obsidian control command fences, every form.
+    ({ content, lineMap } = removeControlBlocks(content, lineMap));
 
     // Remove SerializedQuery comment delimiters while preserving their listed
     // embeds for expansion.
