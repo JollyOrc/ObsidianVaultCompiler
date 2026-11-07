@@ -595,6 +595,32 @@ Source lines in warnings (US-8.4 AC-5, #95; `tests/integration/warning-lines.tes
   the pattern without its end anchor); the second first survived for want of
   that input, test added, both caught.
 
+### Epic 9 — Entry data from note properties (#108, G2 2026-11-07)
+
+Written before the code; 175 tests, 144 red until the code exists, 31 green
+guards of today's behaviour (the suite before them: 973, all green).
+
+- `tests/integration/entry-block.test.ts` — US-9.1 AC-1 to AC-11, AC-13:
+  which notes, the place in every title path at both toggle values, content
+  and exclusions, key case, the fixed YAML form (exact text **and** parsed
+  with `yaml` 2.9.1, SCAR-028), fence length, link flattening, invalid YAML,
+  other steps leaving the block alone, no metadata cache (text check).
+- `tests/integration/entry-assets.test.ts` — US-9.2: every link form, size
+  aliases, dedupe with body embeds, missing images, invalid values, the image
+  extensions, ambiguity, `entryAssetKeys`; guard: US-2.6 AC-2 body rule.
+- `tests/integration/entry-repeats.test.ts` — US-9.3.
+- `tests/integration/entry-not-compiled.test.ts` — US-9.4 AC-1 to AC-4,
+  with the folder-value table (SCAR-033).
+- `tests/integration/output-folder.test.ts` — US-3.1 "Output folder".
+- `tests/integration/control-fences.test.ts` — US-5.1 AC-F, every language
+  in every fence form.
+- `tests/unit/entry-settings.test.ts` — `parseListSetting`,
+  `completionNotice` (US-9.4 AC-5), `foldersToIgnore`, and text checks that
+  `main.ts` decides nothing about entries (SCAR-031).
+
+Not covered automatically: Obsidian2Typst reading a compiled book, and the
+settings rows in Obsidian (a manual check, filed with the tickets).
+
 ## 4. Property-based and fuzz tests
 
 - (Slug fuzzing removed with `slugify` in v0.19.0, #99; anchors are tested

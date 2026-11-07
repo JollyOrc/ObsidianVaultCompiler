@@ -2451,8 +2451,8 @@ anything about entries.
   This amends US-5.2 for entry notes only.
 - **AC-5 Key case.** Two keys that differ only in case: the first one is
   written, in lower case (as the reader does), and the warnings file gets
-  `Entry keys differ only in case: Might / might` with the note and the line
-  of the second key. Example: `Might: 3` / `might: 4` → `might: 3`. *(Only YAML
+  `Entry keys differ only in case: Might / might` with the second key as the
+  link, the note and the line of the second key. Example: `Might: 3` / `might: 4` → `might: 3`. *(Only YAML
   typed in source mode can do this; the Properties panel refuses it.)*
 - **AC-6 Fixed YAML form (G0-A4).** The block is the note's mapping
   serialised by `yaml` 2.9.1 `stringify(value, {nullStr: ''})`, which equals
@@ -2628,7 +2628,7 @@ book
   | `Creature` (and `Creatures` exists) | only `Creature/`: whole path segments |
   | `creatures` (the folder is `Creatures`) | not found: names are compared with case, as Obsidian does |
   | `/` | the whole vault |
-  | `../x`, `C:\x`, a folder that doesn't exist | ignored, with `Folder not found in the vault: <value>` in the warnings file |
+  | `../x`, `C:\x`, a folder that doesn't exist | ignored, with `Folder not found in the vault: <value>` in the warnings file (link: the value; no file; line 0) |
 
 - **AC-2 What is left out.** The starting file, every file under the output
   folder (US-3.1 AC "output folder"), and `*.excalidraw.md`.
