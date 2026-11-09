@@ -1042,8 +1042,8 @@ compile writes below `Export/`, which git ignores.
 
 ### M22 — Detail data from note properties (Epic 9, US-9.5, #118, #122)
 
-Result: open (the user's manual check; build `0.23.0-m22.1` with Obsidian2Typst
-0.14.0).
+Result 2026-11-09 with `0.23.0-m22.1` and Obsidian2Typst 0.14.0: passed
+(reported by the user; the four open choices were confirmed).
 
 In a file of its own (SCAR-029): `tests/manual/M22-detail-data.md`. Its
 automated twin is `tests/integration/detail-fixture.test.ts`.
