@@ -663,6 +663,16 @@ integration tests, all green at `6e8f51b`.
   occurs twice, links without a target (text kept, body warning, no HTML
   comment in a block), warning lines per key, unlisted keys never read, the
   entry block still flattening, `compileAsync` equal to `compile`.
+- **Green with #120 (2026-11-09):** `detail-block.test.ts` (82 tests) and
+  `detail-settings.test.ts` (17); the suite without `detail-links.test.ts`:
+  382 unit and 896 integration tests. Two tests that needed link conversion
+  moved to `detail-links.test.ts` (#121). Mutation check 2026-11-09: 21
+  mutants of the writer and its wiring; 18 caught, 3 not (one empty mutant
+  of the shared quote condition, one early return the compiler repeats, one
+  branch yaml never takes for `key:`), none of them behaviour. Added on the
+  way: the key-order test with a numeric key name (an `Object` instead of a
+  `Map` survived) and the once-per-note warning test (`report` instead of
+  `reportOnce` survived).
 - `tests/unit/detail-settings.test.ts` — `detailMarkerKeys` as an ordered list
   (SCAR-019), `headingForm`, and text checks that `main.ts` decides nothing
   about details (SCAR-031).

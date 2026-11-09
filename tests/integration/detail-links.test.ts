@@ -194,3 +194,29 @@ describe('US-9.5 AC-8: the compileAsync path gives the same text', () => {
     assert.match(sync.content, /needs: "\[\[#Tight\|tight\]\]"/);
   });
 });
+
+describe('US-9.5 AC-8, AC-14, AC-15: the reader\'s example and a long value with a link', () => {
+  const KEYS = { detailMarkerKeys: ['pace', 'kind', 'needs', 'starter'] };
+
+  it('the reader\'s own example, written exactly', () => {
+    const r = new InMemoryVaultCompiler({
+      'index.md': '# Book\n\n![[Reed Weaving]]\n\n![[Basket Knots]]\n',
+      'Reed Weaving.md': '---\npace: Brisk\nkind: craft\nneeds: "[[Basket Knots]]"\nstarter: true\n---\nYou weave reeds, mats and rope.\n',
+      'Basket Knots.md': 'Knots.\n',
+    }, KEYS).compile('index.md');
+    const text = 'pace: Brisk\nkind: craft\nneeds: "[[#Basket Knots|Basket Knots]]"\nstarter: true\n';
+    assert.ok(r.content.includes(`## Reed Weaving\n\`\`\`o2t-details\n${text}\`\`\`\nYou weave reeds, mats and rope.\n`), r.content);
+    assert.deepEqual(parse(text), { pace: 'Brisk', kind: 'craft', needs: '[[#Basket Knots|Basket Knots]]', starter: true });
+  });
+
+  it('a value with 400 words and a link in the middle keeps every word (SCAR-015)', () => {
+    const before = Array.from({ length: 200 }, (_, i) => `a${i}`).join(' ');
+    const after = Array.from({ length: 200 }, (_, i) => `b${i}`).join(' ');
+    const r = new InMemoryVaultCompiler({
+      'index.md': '# Book\n\n![[A]]\n\n![[Basket Knots]]\n',
+      'A.md': `---\nneeds: "${before} [[Basket Knots]] ${after}"\n---\nT.\n`,
+      'Basket Knots.md': 'K.\n',
+    }, KEYS).compile('index.md');
+    assert.equal(needs(r).value, `${before} [[#Basket Knots|Basket Knots]] ${after}`);
+  });
+});

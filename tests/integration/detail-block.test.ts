@@ -99,9 +99,9 @@ describe('US-9.5 AC-2: which notes get a block', () => {
   }
 
   it('pass-through: none for the wrapper', () => {
-    const r = compile({ 'index.md': book('![[W]]'), 'W.md': note('pace: Slow', '![[Reed Weaving]]\n'), 'Reed Weaving.md': FM + 'T.\n' },
+    const r = compile({ 'index.md': book('![[W]]'), 'W.md': note('tags: [a]', '![[Reed Weaving]]\n'), 'Reed Weaving.md': FM + '# Reed Weaving\n\nT.\n' },
       { normaliseHeadings: true });
-    assert.equal(blocks(r.content).length, 1, r.content);
+    assert.equal(r.content, `# Book\n\n## Reed Weaving\n${BLOCK}T.\n`);
   });
 
   it('the starting file → no block', () => {
@@ -196,12 +196,24 @@ describe('US-9.5 AC-4: the listed keys only, in the setting\'s order', () => {
     assertBlock(run({ detailMarkerKeys: ['pace', 'kind'] }).content, 'pace: Brisk\nkind: craft\n', { pace: 'Brisk', kind: 'craft' });
   });
 
-  it('tags are written when the author lists them', () => {
-    assertBlock(run({ detailMarkerKeys: ['tags', 'pace'] }).content, 'tags:\n  - x\npace: Brisk\n', { tags: ['x'], pace: 'Brisk' });
+  it('tags are never written unless listed; listed, a tag list is a list and is left out with the warning (AC-5)', () => {
+    const r = run({ detailMarkerKeys: ['tags', 'pace'] });
+    assertBlock(r.content, 'pace: Brisk\n', { pace: 'Brisk' });
+    assert.deepEqual(messages(r), ['Detail value is not text: tags']);
+  });
+
+  it('a tags property that is one text is written when listed', () => {
+    const r = run({ detailMarkerKeys: ['tags'] }, { 'A.md': note('tags: beast') });
+    assertBlock(r.content, 'tags: beast\n', { tags: 'beast' });
   });
 
   it('a listed key the note does not have is left out', () => {
     assertBlock(run({ detailMarkerKeys: ['needs', 'pace', 'starter'] }).content, 'pace: Brisk\n', { pace: 'Brisk' });
+  });
+
+  it('the order of the setting holds for any key name, also one that looks like a number', () => {
+    const r = compile({ 'index.md': book('![[A]]'), 'A.md': note('a: 1\n"1": 2\nb: 3') }, { detailMarkerKeys: ['b', '1', 'a'] });
+    assert.equal(blocks(r.content)[0], 'b: 3\n"1": 2\na: 1\n');
   });
 
   it('a setting that lists a key twice writes it once', () => {
@@ -248,6 +260,14 @@ describe('US-9.5 AC-5: values — text, number, flag, empty; no list, no map', (
   });
 });
 
+describe('US-9.5 AC-13: a note embedded twice reports each problem once', () => {
+  it('a list value in a twice-embedded note → one warning, two blocks', () => {
+    const r = compile({ 'index.md': book('![[A]]\n\n![[A]]'), 'A.md': note('pace: Brisk\nneeds: [x]') });
+    assert.equal(blocks(r.content).length, 2);
+    assert.deepEqual(messages(r), ['Detail value is not text: needs']);
+  });
+});
+
 describe('US-9.5 AC-6: the fixed YAML form', () => {
   const rows: Array<[string, string, unknown]> = [
     ['pace: Brisk', 'pace: Brisk\n', 'Brisk'],
@@ -270,17 +290,6 @@ describe('US-9.5 AC-6: the fixed YAML form', () => {
       assert.deepEqual(r.warningDetails, []);
     });
   }
-
-  it('the reader\'s own example, written exactly', () => {
-    const r = compile({
-      'index.md': book('![[Reed Weaving]]\n\n![[Basket Knots]]'),
-      'Reed Weaving.md': note('pace: Brisk\nkind: craft\nneeds: "[[Basket Knots]]"\nstarter: true', 'You weave reeds, mats and rope.\n'),
-      'Basket Knots.md': 'Knots.\n',
-    });
-    assertBlock(r.content,
-      'pace: Brisk\nkind: craft\nneeds: "[[#Basket Knots|Basket Knots]]"\nstarter: true\n',
-      { pace: 'Brisk', kind: 'craft', needs: '[[#Basket Knots|Basket Knots]]', starter: true });
-  });
 });
 
 describe('US-9.5 AC-7: fence length', () => {
@@ -369,9 +378,9 @@ describe('US-9.5 AC-11: the view line is removed without a gap', () => {
     assert.equal(run('# Reed Weaving\n' + view('```') + '\nText.\n'), `# Book\n\n## Reed Weaving\n${BLOCK}Text.\n`);
   });
 
-  it('a note that is only the properties and the view line → the block, nothing after it', () => {
+  it('a note that is only the properties and the view line → the block, the next heading directly after it (as US-9.1)', () => {
     const out = compile({ 'index.md': book('![[Reed Weaving]]\n\n![[Basket Knots]]'), 'Reed Weaving.md': FM + view('```'), 'Basket Knots.md': 'K.\n' }).content;
-    assert.equal(out, `# Book\n\n## Reed Weaving\n${BLOCK}\n## Basket Knots\nK.\n`);
+    assert.equal(out, `# Book\n\n## Reed Weaving\n${BLOCK}## Basket Knots\nK.\n`);
   });
 
   it('inline code with the same text is code and stays (US-1.4)', () => {
@@ -435,17 +444,6 @@ describe('US-9.5 AC-15: a long value reaches the block whole (SCAR-015)', () => 
     assert.equal(found.length, 1);
     assert.equal(parse(found[0]).needs, words);
     assert.deepEqual(r.warningDetails, []);
-  });
-
-  it('a value with 400 words and a link in the middle keeps every word', () => {
-    const before = Array.from({ length: 200 }, (_, i) => `a${i}`).join(' ');
-    const after = Array.from({ length: 200 }, (_, i) => `b${i}`).join(' ');
-    const r = compile({
-      'index.md': book('![[A]]\n\n![[Basket Knots]]'),
-      'A.md': note(`needs: "${before} [[Basket Knots]] ${after}"`, 'T.\n'),
-      'Basket Knots.md': 'K.\n',
-    });
-    assert.equal(parse(blocks(r.content)[0]).needs, `${before} [[#Basket Knots|Basket Knots]] ${after}`);
   });
 });
 

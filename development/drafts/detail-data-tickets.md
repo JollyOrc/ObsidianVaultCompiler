@@ -14,4 +14,4 @@ Order of work: #120 (block, setting, placement), #121 (links), #122 (fixture cha
 
 Next action: see the last line of this file.
 
-Next: code #120.
+Done: #120 committed (see `git log`). Next: code #121 (links: `convertLinks` step, `locate(at)`), then #122.

@@ -22,7 +22,7 @@ import {
 } from './utils.ts';
 import { altForTextMapper, buildPlaceholder, mapAssetName, parseMapAssetRef, parseMapDirectives } from './textmapper.ts';
 import { Outline, anchorText, encodeAnchor, headingKey, linkKey } from './anchors.ts';
-import { entryBlock, imageLink } from './entries.ts';
+import { detailBlockText, detailPlan, entryBlock, imageLink } from './entries.ts';
 import type { Heading } from './anchors.ts';
 
 /**
@@ -213,6 +213,12 @@ export interface CompilerOptions {
   entryExcludeKeys?: string[];
   /** US-9.2: keys whose value is an image (lower case); absent → `['illustration']`. Used by #112. */
   entryAssetKeys?: string[];
+  /**
+   * US-9.5 | AC-1, AC-2, AC-4: keys that make a note a detail note and are the
+   * only ones its `o2t-details` block holds, in this order (lower case);
+   * absent or `[]` → off.
+   */
+  detailMarkerKeys?: string[];
   /** US-9.4: folders whose notes must be compiled, as typed; absent or `[]` → off. Used by #114. */
   expectCompiledFolders?: string[];
 }
@@ -732,6 +738,27 @@ export class InMemoryVaultCompiler {
   }
 
   /**
+   * US-9.5 | AC-2 to AC-6, AC-9, AC-10, AC-13: the `o2t-details` block of a
+   * note brought in by a whole-note embed whose entry rules gave no block, or
+   * null; its warnings name the note and the key's line. A note that has
+   * entry keys is never a detail note: `entryWritten` is true then, and the
+   * only thing reported is that the note has detail keys too (AC-9).
+   */
+  private detailsOf(path: string, yaml: string | null, entryWritten: boolean): string | null {
+    const keys = this.options.detailMarkerKeys ?? [];
+    if (yaml === null || keys.length === 0) return null;
+    const plan = detailPlan(yaml, { keys, reportInvalid: (this.options.entryMarkerKeys ?? []).length === 0 });
+    if (entryWritten) {
+      if (plan.first !== null) {
+        this.reportOnce('Entry keys and detail keys in one note: only the entry block is written', plan.first.key, path, plan.first.line);
+      }
+      return null;
+    }
+    for (const warning of plan.warnings) this.reportOnce(warning.message, warning.link, path, warning.line);
+    return plan.items === null ? null : detailBlockText(plan.items);
+  }
+
+  /**
    * US-9.1 | AC-3: puts the placeholder of `block` on the line after the
    * note's title heading — the first non-empty line in every title path.
    */
@@ -1119,6 +1146,9 @@ export class InMemoryVaultCompiler {
         content = this.placeEntryBlock(content, block);
         this.compiledEntries.add(path);
       }
+      // US-9.5 | AC-2, AC-9: a detail block only where no entry block was written.
+      const details = this.detailsOf(path, note.yaml, block !== null);
+      if (details !== null) content = this.placeEntryBlock(content, details);
     }
 
     if (unclosed !== null) {

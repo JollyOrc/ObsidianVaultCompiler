@@ -2705,7 +2705,9 @@ order; `pace, Pace` → `pace` once.
 forms, #116) without leaving a blank line, with the note's title directly
 followed by the next body line or, with US-9.1 or this story on, by the block
 (`# R` / fence / `Text.` → `## R` / `Text.`; a note that is only the fence →
-the title alone). Nothing new is specified for it: AC-11 pins it. The same
+the title alone; a block followed by nothing but the next note's heading is
+followed by it directly, as US-9.1 AC-3 says: the empty lines after a block go).
+Nothing new is specified for it: AC-11 pins it. The same
 text in single backticks is inline code (US-1.4) and stays.
 
 **Definitions.** *Whole-note embed* and *the note's title heading*: as in the
@@ -2768,7 +2770,9 @@ embed that has at least one top-level key of `detailMarkerKeys` and no key of
   text: <key>` with the key as the link, the note and the key's line. When
   nothing is left to write, the note gets no block (the warning stays).
   Example: `pace: Brisk` / `needs:` / `  - A` / `  - B` → block `pace: Brisk`
-  and one warning for `needs`.
+  and one warning for `needs`. Obsidian writes `tags` as a list, so listing
+  `tags` in the setting gives only that warning; a `tags` value that is one
+  text is written.
 - **AC-6 Fixed YAML form.** As US-9.1 AC-6: `yaml` 2.9.1
   `stringify(value, {nullStr: ''})`, one key per line:
 
