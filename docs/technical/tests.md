@@ -641,6 +641,34 @@ with #109 to #114 (2026-11-07): 1173 tests.**
   `completionNotice` (US-9.4 AC-5), and text checks that
   `main.ts` decides nothing about entries (SCAR-031).
 
+### Epic 9 — US-9.5 detail data (#118, G2 2026-11-09)
+
+Written before the code; 124 tests (107 integration, 17 unit), 22 integration
+tests green today as guards of existing behaviour (setting off, keys that do
+not trigger), 85 integration red and the unit file red (it imports
+`headingForm`, which does not exist). The suite before them: 365 unit and 814
+integration tests, all green at `6e8f51b`.
+
+- `tests/integration/detail-block.test.ts` — US-9.5 AC-1 to AC-7, AC-9 to
+  AC-15: off and the two invariants, which notes (table, with twice-embedded
+  and empty-value cases), the place in every title path at both toggle values,
+  the listed keys in the setting's order, case twins, list and map values,
+  the fixed YAML form (exact text **and** parsed with `yaml` 2.9.1, SCAR-028),
+  fence length, entry keys and detail keys together, invalid YAML with one
+  and with both settings, the `dataviewjs` view line in three fence forms
+  (a guard of #116 plus the block's place), other steps leaving the block
+  alone (SCAR-039), warning lines, a 400-word value (SCAR-015).
+- `tests/integration/detail-links.test.ts` — US-9.5 AC-8: every link form of
+  the story's table, the same-note link, the heading path of a heading that
+  occurs twice, links without a target (text kept, body warning, no HTML
+  comment in a block), warning lines per key, unlisted keys never read, the
+  entry block still flattening, `compileAsync` equal to `compile`.
+- `tests/unit/detail-settings.test.ts` — `detailMarkerKeys` as an ordered list
+  (SCAR-019), `headingForm`, and text checks that `main.ts` decides nothing
+  about details (SCAR-031).
+- Guards that change with the code (SCAR-023, SCAR-044): `settings-writes.test.ts`
+  counts the entry list rows (4) and gains the fifth with #119.
+
 Not covered automatically: Obsidian2Typst reading a compiled book, and the
 settings rows in Obsidian (a manual check, filed with the tickets).
 
