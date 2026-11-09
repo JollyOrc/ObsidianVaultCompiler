@@ -667,7 +667,7 @@ integration tests, all green at `6e8f51b`.
   (SCAR-019), `headingForm`, and text checks that `main.ts` decides nothing
   about details (SCAR-031).
 - Guards that change with the code (SCAR-023, SCAR-044): `settings-writes.test.ts`
-  counts the entry list rows (4) and gains the fifth with #119.
+  counts the entry list rows (4) and gains the fifth with #120.
 
 Not covered automatically: Obsidian2Typst reading a compiled book, and the
 settings rows in Obsidian (a manual check, filed with the tickets).
