@@ -6,6 +6,6 @@ needs:
   - Basket Knots
 ---
 ```dataviewjs
-dv.view("Templates/views/skill-details")
+dv.view("Templates/views/craft-details")
 ```
 A torn net is mended knot by knot.

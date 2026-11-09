@@ -2701,7 +2701,7 @@ Examples (SCAR-019): `""` → off; `pace` → one key; ` Pace , kind,,` → `pac
 order; `pace, Pace` → `pace` once.
 
 **Measured for the view line.** A `dataviewjs` fence holding
-`dv.view("Templates/views/skill-details")` is removed by US-5.1 (all fence
+`dv.view("Templates/views/craft-details")` is removed by US-5.1 (all fence
 forms, #116) without leaving a blank line, with the note's title directly
 followed by the next body line or, with US-9.1 or this story on, by the block
 (`# R` / fence / `Text.` → `## R` / `Text.`; a note that is only the fence →
@@ -2830,7 +2830,7 @@ embed that has at least one top-level key of `detailMarkerKeys` and no key of
   line `yaml` reports (as US-9.1 AC-9). With both settings set the warning is
   given once.
 - **AC-11 The view line is removed without a gap (G0 answer 8).** A note that
-  has a `dataviewjs` fence holding `dv.view("Templates/views/skill-details")`
+  has a `dataviewjs` fence holding `dv.view("Templates/views/craft-details")`
   before its text, or after the properties, or alone: the fence is gone, no
   blank line remains, with the setting on and off; a four-backtick or tilde
   fence of it too (US-5.1 AC-F). No new rule: the tests pin it (SCAR-023).

@@ -6,7 +6,7 @@ tags:
   - craft
 ---
 ```dataviewjs
-dv.view("Templates/views/skill-details")
+dv.view("Templates/views/craft-details")
 ```
 Knots hold a basket's rim together.
 

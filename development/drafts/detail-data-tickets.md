@@ -21,3 +21,5 @@ Next action: STOP for the user's manual check M22 (`tests/manual/M22-detail-data
 2026-11-09: M22 passed; the four open choices confirmed by the user. Next action: on the user's go, the release steps above (manual section, release notes, version 0.23.0, build, merge, publish, close #120 to #122 and #118).
 
 2026-11-09 (release run): manual section 15, release notes `releases/v0.23.0.md`, version 0.23.0 and `npm run build` done (382 unit + 934 integration green; main.js sha256 `47b250fc…75ef`, the same bundle as the test build). The M22 export-warnings file was set aside from the vault root. Next action: commit the release on the branch, merge `118-detail-data` into `main`, full gate on `main`, publish dry run, publish, GitHub release 0.23.0, close #120 to #122 and #118.
+
+2026-11-09 (release run, SCAR-035): the view name in the story, four fixture notes and the tests was a view name from the real vault; renamed to `Templates/views/craft-details` (the line is removed from the output, so the compiled text is unchanged). Gate green again (382 + 934). Next action: publish.

@@ -356,7 +356,7 @@ describe('US-9.5 AC-10: frontmatter that is not valid YAML', () => {
 });
 
 describe('US-9.5 AC-11: the view line is removed without a gap', () => {
-  const view = (fence: string) => `${fence}dataviewjs\ndv.view("Templates/views/skill-details")\n${fence}\n`;
+  const view = (fence: string) => `${fence}dataviewjs\ndv.view("Templates/views/craft-details")\n${fence}\n`;
   const run = (body: string, options: Record<string, unknown> = {}) =>
     compile({ 'index.md': book('![[Reed Weaving]]'), 'Reed Weaving.md': FM + body }, options).content;
 
@@ -384,8 +384,8 @@ describe('US-9.5 AC-11: the view line is removed without a gap', () => {
   });
 
   it('inline code with the same text is code and stays (US-1.4)', () => {
-    const out = run('`dv.view("Templates/views/skill-details")`\nText.\n');
-    assert.ok(out.includes('`dv.view("Templates/views/skill-details")`'), out);
+    const out = run('`dv.view("Templates/views/craft-details")`\nText.\n');
+    assert.ok(out.includes('`dv.view("Templates/views/craft-details")`'), out);
   });
 });
 
