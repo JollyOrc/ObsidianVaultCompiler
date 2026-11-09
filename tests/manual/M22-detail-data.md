@@ -87,4 +87,4 @@ No step edits a note. The automated twin of this check is
 
 ## Result
 
-*(open: the user's manual check is next.)*
+- 2026-11-09, test build `0.23.0-m22.1` (sha256 47b250fc…75ef) with Obsidian2Typst 0.14.0 in `tests/fixtures/basic-vault`: **passed** (the user's report "pass"). The four choices the contract left open are confirmed by the user: list or map values left out with `Detail value is not text`, no block when nothing is left; a `tags` list writes nothing; a link without a target becomes its plain text; case-twin keys write the first with a warning, and a note embedded twice gets a block each time.

@@ -17,3 +17,5 @@ Next action: see the last line of this file.
 Done: #120, #121 and #122 committed (suite 382 unit + 934 integration green). Test build `0.23.0-m22.1` installed 2026-11-09 in the fixture vault with Obsidian2Typst 0.14.0 (Obsidian was not running; the vault was not open). sha256 of the installed `main.js`: `47b250fc7d2b63cac1d61cd5a208d10d6adc157d8fdd13d6e57254f39fa675ef`. The replaced files and checksums of the vault before and after are in the session scratchpad (`vault-set-aside-20261109/`).
 
 Next action: STOP for the user's manual check M22 (`tests/manual/M22-detail-data.md`). After a pass: record the result in M22 and `docs/technical/tests.md`, write manual section and release notes, version `0.23.0` (`npm version 0.23.0 --no-git-tag-version`), `npm run build`, merge `118-detail-data` to `main`, publish, close #120 to #122 and #118 with the version and commit. No publish, release or push without the user's go.
+
+2026-11-09: M22 passed; the four open choices confirmed by the user. Next action: on the user's go, the release steps above (manual section, release notes, version 0.23.0, build, merge, publish, close #120 to #122 and #118).
