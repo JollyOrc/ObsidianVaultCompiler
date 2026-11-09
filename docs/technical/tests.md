@@ -673,6 +673,15 @@ integration tests, all green at `6e8f51b`.
   way: the key-order test with a numeric key name (an `Object` instead of a
   `Map` survived) and the once-per-note warning test (`report` instead of
   `reportOnce` survived).
+- **Green with #121 (2026-11-09):** `detail-links.test.ts` (30 tests; the
+  suite: 382 unit and 926 integration tests). Mutation check 2026-11-09: 17
+  mutants of the link step (conversion skipped, heading form, the comment
+  result, the key's line, the note, Markdown links, non-string values, the
+  placeholder offset, the duplicate filter, `locate`, the first block only,
+  the entry flattening); 15 caught first, two survived and were caught after
+  a test of a same-note link in a note embedded twice (the offset) and a
+  corrected mutant (the first block only, whose first form still finished
+  every block).
 - `tests/unit/detail-settings.test.ts` — `detailMarkerKeys` as an ordered list
   (SCAR-019), `headingForm`, and text checks that `main.ts` decides nothing
   about details (SCAR-031).

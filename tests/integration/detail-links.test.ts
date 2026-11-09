@@ -90,6 +90,18 @@ describe('US-9.5 AC-8: links stay in-book links, in the heading form', () => {
     assert.equal(needs(r).value, '[[#Basket Knots|Basket Knots]]');
   });
 
+  it('a same-note link in a note embedded twice goes to the heading of its own part, as the body link does', () => {
+    const r = new InMemoryVaultCompiler({
+      'index.md': '# Book\n\n## Baskets\n\n![[Knots]]\n\n## Mats\n\n![[Knots]]\n',
+      'Knots.md': '---\nneeds: "[[#Tight]]"\n---\nSee [[#Tight]].\n\n## Tight\n\nx\n',
+    }, { detailMarkerKeys: ['needs'], normaliseHeadings: true }).compile('index.md');
+    const body = [...r.content.matchAll(/See \[Tight\]\(#([^)]*)\)/g)].map(m => decodeURIComponent(m[1]));
+    const blocks = [...r.content.matchAll(/needs: "\[\[#([^|]*)\|Tight\]\]"/g)].map(m => m[1]);
+    assert.equal(body.length, 2);
+    assert.notEqual(body[0], body[1], 'the two parts have different anchors');
+    assert.deepEqual(blocks, body);
+  });
+
   it('with "Normalise headings" on, the anchor is the heading as it is written in the book', () => {
     const r = run('"[[Basket Knots#Tight]]"', {}, { normaliseHeadings: true });
     assert.equal(needs(r).value, '[[#Tight|Tight]]');
@@ -160,6 +172,16 @@ describe('US-9.5 AC-8: link warnings come once per block and name the key\'s lin
       ['Missing wiki link', 'M1', 'A.md', 2],
       ['Missing wiki link', 'M2', 'A.md', 4],
     ]);
+  });
+
+  it('a note embedded twice: two blocks, one warning per problem', () => {
+    const r = new InMemoryVaultCompiler({
+      'index.md': '# Book\n\n![[A]]\n\n![[A]]\n',
+      'A.md': '---\nneeds: "[[Nowhere]]"\n---\nT.\n',
+    }, { detailMarkerKeys: ['needs'] }).compile('index.md');
+    assert.equal([...r.content.matchAll(/^```o2t-details$/gm)].length, 2);
+    assert.deepEqual(r.warningDetails.map(w => [w.message, w.link, w.file, w.line]), [['Missing wiki link', 'Nowhere', 'A.md', 2]]);
+    assert.equal(r.warnings.length, 1);
   });
 
   it('a key that is not listed is never read: its links give no warning', () => {
