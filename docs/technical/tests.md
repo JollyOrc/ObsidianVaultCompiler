@@ -682,6 +682,13 @@ integration tests, all green at `6e8f51b`.
   a test of a same-note link in a note embedded twice (the offset) and a
   corrected mutant (the first block only, whose first form still finished
   every block).
+- **Green with #122 (2026-11-09):** `detail-fixture.test.ts` (6 tests: the
+  reviewed book `tests/fixtures/detail-book.expected.md`, the three warnings,
+  every block read back with `yaml` 2.9.1, no view line, setting off, the
+  existing books byte-identical with the chapter present; the suite: 382 unit
+  and 934 integration tests). Mutation check 2026-11-09: 4 mutants; the
+  setting-order mutant survived until a fixture note listed its properties in
+  another order than the setting, then all were caught.
 - `tests/unit/detail-settings.test.ts` — `detailMarkerKeys` as an ordered list
   (SCAR-019), `headingForm`, and text checks that `main.ts` decides nothing
   about details (SCAR-031).
@@ -1032,6 +1039,14 @@ compile writes below `Export/`, which git ignores.
    to `Export`.
 10. Is anything missing, odd or ugly that this list did not ask about? Report
     it even if it seems unrelated.
+
+### M22 — Detail data from note properties (Epic 9, US-9.5, #118, #122)
+
+Result: open (the user's manual check; build `0.23.0-m22.1` with Obsidian2Typst
+0.14.0).
+
+In a file of its own (SCAR-029): `tests/manual/M22-detail-data.md`. Its
+automated twin is `tests/integration/detail-fixture.test.ts`.
 
 ### M21 — Entry data from note properties (Epic 9, #108, #115)
 

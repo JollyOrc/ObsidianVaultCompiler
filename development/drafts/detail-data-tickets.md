@@ -14,4 +14,4 @@ Order of work: #120 (block, setting, placement), #121 (links), #122 (fixture cha
 
 Next action: see the last line of this file.
 
-Done: #120 and #121 committed (see `git log`; suite 382 unit + 926 integration green). Next: #122 (fixture chapter `tests/fixtures/basic-vault/Details/`, M22, `detail-fixture.test.ts`, manifest version `0.23.0-m22.1`, then install per the plan in the final report).
+Done: #120, #121 and #122 committed (see `git log`; suite 382 unit + 934 integration green; manifest version `0.23.0-m22.1` committed as for M21). Next: build, back up the fixture vault's state with checksums, check `pgrep -x Obsidian` and `obsidian.json`, install `0.23.0-m22.1` and Obsidian2Typst 0.14.0 into `tests/fixtures/basic-vault/.obsidian/plugins/`, then record sha256 and stop for the user's check (no publish, release or push).
