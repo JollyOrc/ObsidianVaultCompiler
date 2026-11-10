@@ -469,7 +469,13 @@ Heading rules of 2026-10-27 (US-6.1, US-6.3 to US-6.5, US-2.3; v0.11.0):
 - `tests/integration/preamble-heading-injection.test.ts` — US-6.4 AC-1 to AC-10
   and the title rule.
 - `tests/integration/pass-through-embed.test.ts` — US-6.5 AC-1 to AC-10 and
-  what a pass-through shows (target's title, wrapper's depth, wrapper's anchor).
+  what a pass-through shows (target's title, wrapper's depth, wrapper's anchor);
+  AC-11 and AC-12 (#123, #124): every markdown form of the wrapper's embed
+  (percent escapes, relative path, `<…>`, no `.md`) against the wiki-form
+  oracle, in a chain and in a quote with the toggle on and off; a missing
+  heading reported with the comment, `<note>#<heading>` and the embed's line;
+  a text check that the wrapper is read only through `readWrapper`. Mutation
+  check (2026-11-10): the undecoded heading (7 red) and `line: 0` (3 red).
 - `tests/integration/heading-anchors.test.ts` — every anchor link in a composed
   document has a matching heading, toggle on and off (5 links counted).
 - Mutation check (2026-10-27): nine mutants of these rules (old depth rule,

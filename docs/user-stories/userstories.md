@@ -1828,7 +1828,8 @@ Applies only when US-6.3 is on.
 **Definitions**
 - **Wrapper**: a file whose content, ignoring all whitespace (spaces, tabs,
   newlines), is exactly one markdown embed in either syntax: `![[B.md]]`,
-  `![alt](B.md)`, `![[B.md#Section]]` or `![alt](B.md#Section)`.
+  `![alt](B.md)`, `![[B.md#Section]]` or `![alt](B.md#Section)`, in every
+  form an ordinary embed may take (AC-11).
 - **Effectively heading-first**: a heading-first file, or a wrapper whose
   embed is an anchor embed, or a wrapper whose target is effectively
   heading-first (followed recursively; a circular chain is not).
@@ -1884,6 +1885,49 @@ with its heading text kept (US-6.3 AC-7).
   `NoPrefixPreamble.md` = `Preamble text.` → `# Own Heading`, `## B`,
   `## NoPrefixPreamble` *(B was `# B Heading` before v0.11.0)*.
 - **AC-10 Toggle off.** No pass-through; US-6.1 applies to A and B.
+- **AC-11 The wrapper's embed is read like every embed** *(added 2026-11-10
+  from [#123](https://github.com/JollyOrc/ObsidianVaultCompiler/issues/123))*.
+  Whether a file is a wrapper, and which note and heading its embed names, is
+  read by the same rules as an ordinary embed: percent escapes decoded in the
+  path and the heading (US-1.2, US-3.1 `decodeLink`), a path relative to the
+  wrapper, a `<…>` destination and a title after it (US-2.6 AC-3), a path
+  without `.md` (US-3.1). Each markdown form gives exactly the output of the
+  wiki form `![[Duel Rules#Duel Checks]]`, which v0.23.0 already handles.
+  Root `# Book` / `` / `![[A]]`; `Duel Rules.md` = `# Intro` / `` / `Intro.` /
+  `` / `## Duel Checks` / `` / `Roll both.` / `` / `## Other` / `` / `X.`;
+  "Normalise headings" on. Measured with v0.23.0 (before → after):
+
+  | `A.md` | v0.23.0 | after |
+  |---|---|---|
+  | `![x](Duel%20Rules.md#Duel%20Checks)` | `# Book` only; warning `Missing heading anchor: Duel Rules.md#Duel%20Checks` | `# Book` / `` / `## Duel Checks` / `Roll both.`, no warning |
+  | `Bits/A.md` = `![x](../Duel%20Rules.md#Duel%20Checks)` (root `![[Bits/A]]`) | the same warning | the same as the row above |
+  | `![x](<Duel Rules.md#Duel Checks>)` | `## A` / `` / `### Duel Checks` / `Roll both.` | the same as the first row |
+  | `![x](Duel%20Rules#Duel%20Checks)` | `## A` / `` / `### Duel Checks` / `Roll both.` | the same as the first row |
+  | `![x](Duel%20Rules)` (whole note) | `## A` / `` / `### Duel Rules` / `Intro.` / `` / `#### Duel Checks` / … | `## Duel Rules` / `Intro.` / `` / `### Duel Checks` / `Roll both.` / `` / `### Other` / `X.` |
+
+  Composed cases, with `A.md` = `![x](Duel%20Rules.md#Duel%20Checks)`:
+  - A chain: root `# Book` / `` / `![[W]]`, `W.md` = `![[A]]` → `# Book` /
+    `` / `## Duel Checks` / `Roll both.` (AC-8).
+  - In a quote (US-1.5 AC-6), toggle on **and** off: root `# Book` / `` /
+    `> ![[A]]` → `# Book` / `> ## Duel Checks` / `>` / `> Roll both.`, no
+    warning. v0.23.0 gives `> <!-- Warning: Missing heading anchor: Duel Rules.md#Duel%20Checks -->`
+    with the toggle on and off, because the quote reads every wrapper.
+  - Toggle off: unchanged (`## A` / `` / `## Duel Checks` / `Roll both.`).
+- **AC-12 A missing heading in a pass-through is reported like any missing
+  heading** *(added 2026-11-10 from #123)*. The output gets the US-1.2
+  comment and the warning has the same detail as for an ordinary section
+  embed: the note's link with the heading decoded, the wrapper, and the
+  wrapper's line of the embed in the note as stored (US-8.4 AC-5, US-8.5
+  AC-2). `A.md` = `` / `![[Duel Rules#Gone Now]]` (embed on line 2), or
+  `` / `![x](Duel%20Rules.md#Gone%20Now)`, toggle on → `# Book` /
+  `<!-- Warning: Missing heading anchor: Duel Rules.md#Gone Now -->` (no
+  empty line after a heading, US-6.6) and one
+  detail `{ message: 'Missing heading anchor: Duel Rules.md#Gone Now',
+  link: 'Duel Rules.md#Gone Now', file: 'A.md', line: 2 }`. v0.23.0: no
+  comment, `line: 0`, `link: 'Duel Rules'`. With frontmatter `---` /
+  `tags: [x]` / `---` above the embed, line 5. The wrapper still gets no
+  title (it is a pass-through); with the toggle off nothing changes
+  (`## A` / the comment, line 2).
 
 ### Decisions on US-6.1 and US-6.3 to US-6.5 (2026-10-27)
 

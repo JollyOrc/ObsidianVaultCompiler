@@ -275,6 +275,8 @@ interface PassThrough {
   anchor: string | null;
   /** US-8.5 | AC-3: the ambiguity message of the embed, reported by the caller. */
   ambiguity: string | null;
+  /** US-6.5 | AC-12: the embed's line in the wrapper as stored (US-8.4 AC-5). */
+  line: number;
 }
 
 export interface WarningDetail {
@@ -1033,11 +1035,11 @@ export class InMemoryVaultCompiler {
 
     if (quoted && autoHeading) {
       // US-1.5 | AC-6: a pass-through wrapper adds no quote title.
-      const passThrough = this.matchPassThrough(content, path);
+      const passThrough = this.matchPassThrough(content, path, lineMap);
       if (passThrough !== null) {
         const expanded = passThrough.anchor === null
           ? this.processMarkdown(passThrough.target, true, 0, 0, null, true)
-          : this.quotedSection(passThrough.target, passThrough.anchor, passThrough.rawPath, path, lineMap[0]);
+          : this.quotedSection(passThrough.target, passThrough.anchor, passThrough.rawPath, path, passThrough.line);
         this.processedStack.pop();
         return this.wrapWithSentinel(expanded, path);
       }
@@ -1048,12 +1050,11 @@ export class InMemoryVaultCompiler {
       const depth = forcedDepth ?? this.fileDepth(base, path, parentDepth, lastOriginalHeadingLevelInParent);
 
       // US-6.5: a wrapper around one embed adds no heading of its own.
-      const passThrough = this.matchPassThrough(content, path);
+      const passThrough = this.matchPassThrough(content, path, lineMap);
       if (passThrough !== null) {
         if (passThrough.ambiguity !== null) {
           // US-8.5 | AC-3: the wrapper's only embed, on its first non-empty line.
-          const line = lineMap[content.split('\n').findIndex(l => l.trim() !== '')];
-          this.report(passThrough.ambiguity, passThrough.rawPath, path, line);
+          this.report(passThrough.ambiguity, passThrough.rawPath, path, passThrough.line);
         }
         const expanded = this.expandPassThrough(passThrough, path, depth);
         this.processedStack.pop();
@@ -1658,53 +1659,83 @@ export class InMemoryVaultCompiler {
   private quotedSection(path: string, anchor: string, rawLink: string, currentFile: string, line: number): string {
     const processed = this.processMarkdown(path, false, 0, 0, null, true);
     const section = this.extractSection(processed, anchor, true);
-    if (section === null) {
-      const anchorRef = `${path}#${anchor}`;
-      const message = `Missing heading anchor: ${anchorRef}`;
-      this.warnings.push(`Warning: ${message}`);
-      this.warningDetails.push({ message, link: anchorRef, file: currentFile, line });
-      return `\n<!-- Warning: ${message} -->\n`;
-    }
+    if (section === null) return this.missingSection(path, anchor, currentFile, line);
     return `\n${this.wrapWithSentinel(section, path)}\n`;
   }
 
   /**
-   * US-6.5 | Definitions: returns the wrapped embed when `content` is a
-   * pass-through wrapper, otherwise null.
+   * US-6.5 | Definitions, AC-11: the single embed of a wrapper, read as every
+   * embed is read, or null when `content` is not one note embed.
    *
-   * A wrapper is exactly one markdown embed (wiki or markdown syntax, with or
-   * without anchor) once whitespace is ignored. It is a pass-through when the
-   * embed is an anchor embed or its target is effectively heading-first.
+   * `content` is a wrapper when, ignoring whitespace, it is exactly one embed
+   * in wiki or markdown syntax. The markdown destination is read by
+   * `parseEmbedDestination` (`<…>`, a title after it), and path and heading
+   * are looked up together by `resolve`, so percent escapes are decoded in
+   * both and a path may be relative or lack `.md`. Returns the path part as
+   * written (for reports), the target note and the decoded heading (null for
+   * a whole-note embed). A web address, a missing target or a file that is no
+   * note gives null. Reports nothing (US-8.5 AC-1).
    */
-  private matchPassThrough(content: string, path: string): PassThrough | null {
+  private readWrapper(content: string, path: string): { rawPath: string; resolved: ResolvedTarget } | null {
     const trimmed = content.trim();
-    const wiki = trimmed.match(/^!\[\[([^\]|#]+)(?:#([^\]|]*))?(?:\|[^\]]*)?\]\]$/s);
-    const md = trimmed.match(/^!\[[^\]]*\]\(([^)#]+\.md)(?:#([^)]*))?\)$/s);
-    const match = wiki ?? md;
-    if (!match) return null;
-
-    const rawPath = match[1].trim();
-    const anchor = match[2] != null ? match[2].trim() : null;
-    const resolved = this.resolve(rawPath, path);
+    const wiki = trimmed.match(/^!\[\[([^\]|]+)(?:\|[^\]]*)?\]\]$/);
+    const md = trimmed.match(/^!\[[^\]]*\]\(([^)]+)\)$/);
+    if (!wiki && !md) return null;
+    const link = (wiki ? wiki[1] : parseEmbedDestination(md![1]).path).trim();
+    if (isWebAddress(link)) return null;
+    const resolved = this.resolve(link, path);
     if (resolved.missing || !this.isMarkdownPath(resolved.path)) return null;
-    if (anchor === null && !this.isEffectivelyHeadingFirst(resolved.path)) return null;
-    return { rawPath, target: resolved.path, anchor, ambiguity: resolved.ambiguity };
+    const anchor = resolved.anchor === null ? null : resolved.anchor.trim();
+    return { rawPath: link.split('#')[0].trim(), resolved: { ...resolved, anchor } };
   }
 
   /**
-   * US-6.5 | AC-1, AC-6 to AC-8, "What the pass-through produces" (OD-6):
-   * expand a pass-through at the wrapper's `depth`.
+   * US-6.5 | Definitions, AC-11, AC-12: returns the wrapped embed when
+   * `content` is a pass-through wrapper, otherwise null.
+   *
+   * A wrapper (`readWrapper`) is a pass-through when its embed is an anchor
+   * embed or its target is effectively heading-first. `lineMap` gives the
+   * source line of each line of `content`; the embed's line goes with it.
+   */
+  private matchPassThrough(content: string, path: string, lineMap: number[]): PassThrough | null {
+    const wrapper = this.readWrapper(content, path);
+    if (wrapper === null) return null;
+    const { rawPath, resolved } = wrapper;
+    if (resolved.anchor === null && !this.isEffectivelyHeadingFirst(resolved.path)) return null;
+    const line = lineMap[content.split('\n').findIndex(l => l.trim() !== '')] ?? 0;
+    return { rawPath, target: resolved.path, anchor: resolved.anchor, ambiguity: resolved.ambiguity, line };
+  }
+
+  /**
+   * US-1.2 "missing heading"; US-6.5 | AC-12; US-1.5 | AC-5: the report of a
+   * section embed whose heading the note does not have. One warning, one
+   * detail (`<note>#<heading>`, the embedding note and the embed's line), and
+   * the comment that stands in the output for the section. The only place
+   * this report is made for an embed.
+   */
+  private missingSection(target: string, anchor: string, file: string, line: number): string {
+    const anchorRef = `${target}#${anchor}`;
+    const message = `Missing heading anchor: ${anchorRef}`;
+    this.warnings.push(`Warning: ${message}`);
+    this.warningDetails.push({ message, link: anchorRef, file, line });
+    return `\n<!-- Warning: ${message} -->\n`;
+  }
+
+  /**
+   * US-6.5 | AC-1, AC-6 to AC-8, AC-12, "What the pass-through produces"
+   * (OD-6): expand a pass-through at the wrapper's `depth`.
    *
    * A whole-file target is processed as if embedded directly at `depth`: its
    * own prefix is not consulted and its title replaces its first heading. An
-   * anchor target is the named section moved to `depth` with its text kept.
+   * anchor target is the named section moved to `depth` with its text kept;
+   * a heading the target does not have is reported by `missingSection`.
    * The wrapper's link anchor is the heading the pass-through shows.
    */
   private expandPassThrough(pt: PassThrough, path: string, depth: number): string {
     const base = this.basename(path);
     if (pt.anchor === null) {
       // US-9.3 | AC-3: the wrapper keeps what it writes; a repeated target is the comment.
-      const inner = this.repeatOf(pt.target, path, this.sourceLineOf(path, pt.rawPath))
+      const inner = this.repeatOf(pt.target, path, pt.line)
         ?? this.processMarkdown(pt.target, true, depth - 1, 0, depth);
       this.headingMap.set(path, this.headingMap.get(pt.target) ?? titleFromBasename(this.basename(pt.target)));
       return inner;
@@ -1712,12 +1743,7 @@ export class InMemoryVaultCompiler {
 
     const raw = this.processMarkdown(pt.target, false).replace(/<!-- __v[se]__:[^\s>]+ -->/g, '');
     const section = this.extractSection(raw, pt.anchor);
-    if (section === null) {
-      const message = `Missing heading anchor: ${pt.target}#${pt.anchor}`;
-      this.warnings.push(`Warning: ${message}`);
-      this.warningDetails.push({ message, link: pt.rawPath, file: path, line: 0 });
-      return '';
-    }
+    if (section === null) return this.missingSection(pt.target, pt.anchor, path, pt.line);
     // The section starts with its anchor heading (never inside a code block).
     const shown = section.split('\n').map(l => matchHeading(l.replace(LINE_MARKER, ''))).find(h => h !== null);
     this.headingMap.set(path, shown ? shown.rest.trim() : titleFromBasename(base));
@@ -1755,20 +1781,11 @@ export class InMemoryVaultCompiler {
     if (firstNonEmpty === undefined) return false;
     if (matchHeading(firstNonEmpty) !== null) return true;
 
-    // Not heading-first on its own — check if it is a pass-through.
-    const trimmed = raw.trim();
-    const wikiM = trimmed.match(/^!\[\[([^\]|#]+)(?:#([^\]|]*))?(?:\|[^\]]*)?\]\]$/s);
-    const mdM   = trimmed.match(/^!\[[^\]]*\]\(([^)#]+\.md)(?:#([^)]*))?\)$/s);
-
-    if (!wikiM && !mdM) return false;
-
-    const targetRaw  = wikiM ? wikiM[1].trim() : mdM![1].trim();
-    const hasAnchor  = wikiM ? wikiM[2] != null : mdM![2] != null;
-
-    if (hasAnchor) return true; // anchor embed is trivially heading-first
-
-    const resolved = this.resolve(targetRaw, filePath);
-    if (resolved.missing || !this.isMarkdownPath(resolved.path)) return false;
+    // Not heading-first on its own — check if it is a wrapper (US-6.5 AC-11).
+    const wrapper = this.readWrapper(raw, filePath);
+    if (wrapper === null) return false;
+    const { resolved } = wrapper;
+    if (resolved.anchor !== null) return true; // anchor embed is trivially heading-first
 
     visited.add(filePath);
     return this.isEffectivelyHeadingFirst(resolved.path, visited);
@@ -1805,12 +1822,7 @@ export class InMemoryVaultCompiler {
           const processed = this.processMarkdown(resolved.path, false);
           let section = this.extractSection(processed, resolved.anchor);
           if (section === null) {
-            const lineNum = context.line;
-            const anchorRef = `${resolved.path}#${resolved.anchor}`;
-            const message = `Missing heading anchor: ${anchorRef}`;
-            this.warnings.push(`Warning: ${message}`);
-            this.warningDetails.push({ message, link: anchorRef, file: currentFile, line: lineNum });
-            return `\n<!-- Warning: ${message} -->\n`;
+            return this.missingSection(resolved.path, resolved.anchor, currentFile, context.line);
           }
           if (this.options.normaliseHeadings === true) {
             section = this.shiftSectionTo(section, this.sectionDepth(context), this.basename(resolved.path), currentFile);
@@ -1910,12 +1922,7 @@ export class InMemoryVaultCompiler {
           const processed = this.processMarkdown(resolved.path, false);
           let section = this.extractSection(processed, resolved.anchor);
           if (section === null) {
-            const lineNum = context.line;
-            const anchorRef = `${resolved.path}#${resolved.anchor}`;
-            const message = `Missing heading anchor: ${anchorRef}`;
-            this.warnings.push(`Warning: ${message}`);
-            this.warningDetails.push({ message, link: anchorRef, file: currentFile, line: lineNum });
-            return `\n<!-- Warning: ${message} -->\n`;
+            return this.missingSection(resolved.path, resolved.anchor, currentFile, context.line);
           }
           if (this.options.normaliseHeadings === true) {
             section = this.shiftSectionTo(section, this.sectionDepth(context), this.basename(resolved.path), currentFile);
