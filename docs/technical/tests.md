@@ -181,6 +181,21 @@ written 2026-11-01 before the code):
   paragraph, indented code in a quote, a quoted embed inside inline code);
   tests added, all 22 caught.
 
+US-1.6 embed a note in a sentence (#107, #125, 2026-11-10):
+- `tests/unit/one-paragraph.test.ts` — 36 tests, one per block start of the
+  "one paragraph" definition and the cases that stay one paragraph.
+- `tests/integration/sentence-embed.test.ts` — 54 tests, AC-1 to AC-6, each
+  with "Normalise headings" on and off: wiki and markdown syntax,
+  heading-first and two-line notes, start/end of line, two embeds, empty
+  note, frontmatter, section and missing section, quote, list item, heading,
+  quoted note, links and their warning lines, nested sentence embed, image,
+  circular embed, links to an inlined note, entry note, the block fallback
+  with its one warning and no double reports; guards: a sole embed and
+  `> - ![[Sage]]` keep the v0.23.0 output (measured on `main`).
+- Mutation check (2026-11-10): no paragraph check, not quote mode, lines
+  joined without a space, quote prefix as text, no fallback warning — caught;
+  list marker as text — survived until the `> - ![[Sage]]` guard was added.
+
 ### Epic 2 — Asset handling and deduplication
 - Images, PDFs, audio, video and generic files are copied to `assets/`.
 - Asset reference is rewritten to `assets/filename.ext`.

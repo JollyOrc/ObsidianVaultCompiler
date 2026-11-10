@@ -631,8 +631,111 @@ and KD-5.
 **Known defect KD-5 (found 2026-11-01): an embed in the middle of a line.**
 `He said ![[Sage]] and left`, `Sage.md` = `Wise words.` → `He said ## Sage` /
 `Wise words.` / ` and left` (toggle off), inside and outside a quote; the
-title lands in the middle of the sentence. Not part of US-1.5; tracked in
-[#107](https://github.com/JollyOrc/ObsidianVaultCompiler/issues/107) (`needs-decision`).
+title lands in the middle of the sentence. Not part of US-1.5; decided
+2026-11-10 as US-1.6
+([#107](https://github.com/JollyOrc/ObsidianVaultCompiler/issues/107)).
+
+### US-1.6 Embed a note in a sentence
+*(Written 2026-11-10 from
+[#107](https://github.com/JollyOrc/ObsidianVaultCompiler/issues/107);
+decisions of the same day: a note goes into the sentence only when it is one
+paragraph once its headings are dropped, its text kept exactly, full stop
+included; any other note keeps the block output of v0.23.0, with a warning.)*
+
+**As an** author
+**I want** an embed written inside a sentence (`He said ![[Sage]] and left.`)
+to put the note's words into that sentence
+**So that** short notes (a phrase, a definition) can be reused in running
+text without a heading or line breaks landing in the middle of it.
+
+Measured with v0.23.0 (2026-11-10), `Sage.md` = `Wise words.`, root
+`# Book` / `` / `He said ![[Sage]] and left.`: toggle on →
+`# Book` / `He said ## Sage` / `Wise words.` / ` and left.`; toggle off the
+same with an empty line after `## Sage`. The same with `![s](Sage.md)`, in a
+quote (`> He said ## Sage` / `Wise words.` / ` and left.` — the rest falls
+out of the quote) and in a list item. A section embed
+`He said ![[Sage#Detail]] and left.` gives `He said ` / `` / `## Detail` /
+`More words.` / `` / ` and left.`
+
+Definitions:
+- An **embed in a sentence** is a note embed (either syntax, whole note or
+  section) on a line that holds other text besides embeds, read after the
+  line's quote prefix and list marker (SCAR-041). `He said ![[Sage]].`,
+  `> He said ![[Sage]] and left.`, `- See ![[Sage]] here`,
+  `![[Sage]] said so.`, `He said: ![[Sage]]`, `## About ![[Sage]]` are
+  embeds in a sentence; `![[Sage]]`, `> ![[Sage]]` (US-1.5), `- ![[Sage]]`
+  (US-1.3), `> - ![[Sage]]` (unchanged, out of scope of US-1.5) and
+  `![[A]] ![[B]]` (only embeds) are not. Images and other
+  files are not note embeds (US-2.1, US-2.6).
+- The **sentence text** of a note is read from the note as stored, after its
+  frontmatter (US-5.2), or from the named section (US-1.2): its heading
+  lines are dropped and the empty lines at both ends. The note **is one
+  paragraph** when what is left has no empty line and no line that starts a
+  block: a list item (`- `, `* `, `+ `, `1. `, `1) `), a quote (`>`), a code
+  fence (` ``` `, `~~~`), indented code on the first line (four spaces or a
+  tab), a table row (a line starting with `|`, or a delimiter row
+  `--- | ---`), a thematic break or setext underline (`---`, `***`, `===`),
+  an HTML block (a line starting with `<`, except one that is a single
+  `<!-- … -->` comment), a line that is only an embed, a math block (`$$`),
+  a footnote or link definition (`[^1]:`, `[x]: `). A note with nothing
+  left is one (empty) paragraph.
+
+Every AC holds with "Normalise headings" on and off (SCAR-019). Root
+`# Book` / `` / `He said ![[Sage]] and left.` unless said otherwise.
+
+**Acceptance criteria**
+
+- **AC-1 One paragraph goes into the sentence.** The embed is replaced by the
+  note's lines, without headings, title and line breaks, joined by single
+  spaces; the text is kept exactly as written, full stop included. No
+  heading, empty line or line break is added before or after.
+  - `Sage.md` = `Wise words.` → `# Book` / `He said Wise words. and left.`
+  - `![s](Sage.md)` → the same.
+  - `Sage.md` = `# Wisdom` / `` / `Wise words.` (heading-first) → the same.
+  - `Sage.md` = `Wise` / `words.` (two lines, one paragraph) → the same.
+  - `He said: ![[Sage]]` → `He said: Wise words.`;
+    `![[Sage]] he said.` → `Wise words. he said.`
+  - Two in one line: `![[Sage]] and ![[Fool]]`, `Fool.md` = `Silly words.`
+    → `Wise words. and Silly words.`
+  - An empty note (or only headings) → `He said  and left.` (the two spaces
+    as written), no warning.
+- **AC-2 Section embed.** `He said ![[Sage#Detail]] and left.`, `Sage.md` =
+  `# Wisdom` / `` / `First.` / `` / `## Detail` / `` / `More words.` →
+  `He said More words. and left.` The section's own heading is dropped. A
+  missing heading gives the US-1.2 comment in the sentence:
+  `He said <!-- Warning: Missing heading anchor: Sage.md#Gone --> and left.`
+  with its warning (US-6.5 AC-12 detail form, the root and line 3).
+- **AC-3 Containers.** The sentence stays in its container (SCAR-041):
+  `> He said ![[Sage]] and left.` → `> He said Wise words. and left.`;
+  `- He said ![[Sage]] and left.` → `- He said Wise words. and left.`;
+  `## About ![[Sage]]` → `## About Wise words.` (a heading of the root,
+  normalised like any). Inside a quoted note (US-1.5) the same: `Q.md` =
+  `He said ![[Sage]] and left.`, root `> ![[Q]]` →
+  `> **Q**` / `>` / `> He said Wise words. and left.`
+- **AC-4 Inside the inlined text.** Links are converted as anywhere else
+  (`Sage.md` = `Read [[Other]] now.`, Other embedded below →
+  `He said Read [Other](#Other) now. and left.`), with their warnings at
+  Sage's lines (US-8.4). An embed in a sentence inside Sage is put in by
+  the same rule (`Sage.md` = `Wise ![[Fool]] words.` →
+  `He said Wise Silly words. words. and left.`). Images are copied and
+  rewritten (US-2.1). A circular embed gives today's comment in the
+  sentence (`<!-- Circular dependency avoided: Sage.md -->`).
+- **AC-5 Not a place in the book.** A note put into a sentence adds no
+  heading, no anchor, no entry or detail block (US-9.1, US-9.5); links to
+  it are treated as to a note not in the book, unless it is embedded
+  elsewhere as a block (as for quotes, US-1.5 AC-8): Sage only in the
+  sentence, `See [[Sage]].` elsewhere →
+  `See <!-- Warning: link target 'Sage' not embedded in compiled output -->.`
+- **AC-6 More than one paragraph: block, with a warning.** A note that is
+  not one paragraph keeps the output of v0.23.0 (title and block in the
+  middle of the line) and adds one warning
+  `{ message: 'Note embedded in a sentence is not one paragraph; embedded as a block', link: 'Sage', file: 'index.md', line: 3 }`
+  (the link as written, the note and line of the embed). `Sage.md` =
+  `# Wisdom` / `` / `First.` / `` / `- a` / `- b` → toggle on
+  `He said ## Sage` / `` / `First.` / `` / `- a` / `- b` / ` and left.`
+  and the warning. The same for `First.` / `` / `Second.` (two
+  paragraphs) and for each block start of the definition. Nothing inside
+  the note is reported twice.
 
 ## Epic 2 — Asset handling and deduplication
 ### US-2.1 Copy embedded media to `assets/`

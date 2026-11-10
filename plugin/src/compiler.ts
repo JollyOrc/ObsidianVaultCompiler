@@ -12,6 +12,8 @@ import {
   fencedBlocks,
   matchHeading,
   headingLevel,
+  holdsSentence,
+  isOneParagraph,
   startsWithHeading,
   stripLeadingHeading,
   splitFrontmatter,
@@ -266,7 +268,12 @@ interface EmbedContext {
   line: number;
   /** US-1.5: the embed is part of a quote, so the note is a quotation. */
   quoted: boolean;
+  /** US-1.6: the embed's line holds text besides embeds (`holdsSentence`). */
+  inSentence: boolean;
 }
+
+/** US-1.6 | AC-6: the warning for a note in a sentence that is not one paragraph. */
+const NOT_ONE_PARAGRAPH = 'Note embedded in a sentence is not one paragraph; embedded as a block';
 
 /** US-6.5 | Definitions: the single embed of a pass-through wrapper. */
 interface PassThrough {
@@ -1128,7 +1135,7 @@ export class InMemoryVaultCompiler {
           if (skipTitle) skipTitle = false;
           else lastOriginal = heading.level;
         }
-        const context: EmbedContext = { depth: effectiveDepth, lastOriginal, line: lineMap[index], quoted };
+        const context: EmbedContext = { depth: effectiveDepth, lastOriginal, line: lineMap[index], quoted, inSentence: holdsSentence(line) };
         // US-8.4 | AC-5: links carry their note and source line to link conversion.
         const expand = (text: string, embedContext = context) => {
           const marked = this.markLinks(text, path, lineMap[index]);
@@ -1646,6 +1653,34 @@ export class InMemoryVaultCompiler {
   }
 
   /**
+   * US-1.6 | AC-1 to AC-5: the text a note embedded in a sentence puts into
+   * it, or null when the note — or its section `anchor` — is not one
+   * paragraph as stored (`isOneParagraph`; the caller then reports and
+   * embeds it as a block, AC-6). The decision is read before anything is
+   * processed, so the note is processed once either way. It is processed in
+   * quote mode without a title (no normalising, no place in the book, no
+   * entry block — AC-5, US-1.5 AC-8); its heading lines, provenance lines and
+   * empty lines are dropped and the rest joined by single spaces, each line
+   * trimmed. A missing section gives the US-1.2 comment.
+   */
+  private sentenceText(target: string, anchor: string | null, currentFile: string, line: number): string | null {
+    const body = this.readNote(target).body;
+    const asWritten = anchor === null ? body : this.extractSection(body, anchor, true);
+    if (asWritten !== null && !isOneParagraph(asWritten)) return null;
+    let text = this.processMarkdown(target, false, 0, 0, null, true);
+    if (anchor !== null) {
+      const section = this.extractSection(text, anchor, true);
+      if (section === null) return this.missingSection(target, anchor, currentFile, line).trim();
+      text = section;
+    }
+    return text
+      .split('\n')
+      .filter(l => !isSentinelLine(l) && l.trim() !== '' && matchHeading(l) === null)
+      .map(l => l.trim())
+      .join(' ');
+  }
+
+  /**
    * US-1.5 | AC-3 to AC-6: a note embedded in a quote — the whole note with
    * its quote title, or the named section without one — in quote mode, so
    * nothing in it is normalised or registered as a place in the book.
@@ -1815,6 +1850,12 @@ export class InMemoryVaultCompiler {
       if (resolved.ambiguity !== null) {
         this.report(resolved.ambiguity, link, currentFile, context.line);
       }
+      // US-1.6: a note embedded in a sentence.
+      if (this.isMarkdownPath(resolved.path) && context.inSentence) {
+        const text = this.sentenceText(resolved.path, resolved.anchor, currentFile, context.line);
+        if (text !== null) return text;
+        this.report(NOT_ONE_PARAGRAPH, link, currentFile, context.line);
+      }
       if (this.isMarkdownPath(resolved.path) && context.quoted) {
         return this.quotedNote(resolved.path, resolved.anchor, link, currentFile, context.line);
       }
@@ -1915,6 +1956,12 @@ export class InMemoryVaultCompiler {
       }
       if (resolved.ambiguity !== null) {
         this.report(resolved.ambiguity, destination.path, currentFile, context.line);
+      }
+      // US-1.6: a note embedded in a sentence.
+      if (this.isMarkdownPath(resolved.path) && context.inSentence) {
+        const text = this.sentenceText(resolved.path, resolved.anchor, currentFile, context.line);
+        if (text !== null) return text;
+        this.report(NOT_ONE_PARAGRAPH, destination.path, currentFile, context.line);
       }
       if (this.isMarkdownPath(resolved.path) && context.quoted) {
         return this.quotedNote(resolved.path, resolved.anchor, destination.path, currentFile, context.line);
