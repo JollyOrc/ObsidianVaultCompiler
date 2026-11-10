@@ -32,7 +32,7 @@ describe('US-4.10 AC-2: unknown words are reported per map block and file', () =
       message: 'Map directive "no-outline" is unknown and was ignored',
       link: 'no-outline',
       file: 'index2compile.md',
-      line: 0,
+      line: 3, // US-8.4 AC-6: the opening fence (was 0 before #56)
     }]);
   });
 

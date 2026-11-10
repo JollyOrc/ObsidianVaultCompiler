@@ -279,6 +279,12 @@ interface PassThrough {
   line: number;
 }
 
+/** US-8.4 | AC-5, AC-6: a note of the vault and a line of it as stored. */
+interface Place {
+  file: string;
+  line: number;
+}
+
 export interface WarningDetail {
   message: string;
   link: string;
@@ -397,7 +403,7 @@ export class InMemoryVaultCompiler {
 
     // Replace each image reference to a textmapper PNG with either the real
     // asset path (after rendering) or a placeholder comment.
-    const processed = await this.replaceTextMapperRefs(linked, async (assetRef, code) => {
+    const processed = await this.replaceTextMapperRefs(linked, async (assetRef, code, offset) => {
       // assetRef is e.g. "assets/textmapper/abc123_2cb44a0b.png" (US-4.8 AC-6).
       const parsed = parseMapAssetRef(assetRef);
       const hash = parsed ? `${parsed.hash}_${parsed.key}` : assetRef;
@@ -408,14 +414,11 @@ export class InMemoryVaultCompiler {
       }
       renderedHashes.add(hash);
 
+      // US-8.4 | AC-6: the first place of the map, read before the first await.
+      const place = this.mapPlace(linked, offset, assetRef);
       if (!renderer || !renderer.isAvailable()) {
         this.warnings.push('Warning: TextMapper renderer not available');
-        this.warningDetails.push({
-          message: 'TextMapper renderer not available',
-          link: assetRef,
-          file: 'compiled-output',
-          line: 0,
-        });
+        this.warningDetails.push({ message: 'TextMapper renderer not available', link: assetRef, ...place });
         return buildPlaceholder(code, 'TextMapper renderer not available');
       }
 
@@ -426,12 +429,7 @@ export class InMemoryVaultCompiler {
       } catch (err) {
         const msg = err instanceof Error ? err.message : String(err);
         this.warnings.push(`Warning: TextMapper render failed: ${msg}`);
-        this.warningDetails.push({
-          message: `TextMapper render failed: ${msg}`,
-          link: assetRef,
-          file: 'compiled-output',
-          line: 0,
-        });
+        this.warningDetails.push({ message: `TextMapper render failed: ${msg}`, link: assetRef, ...place });
         return buildPlaceholder(code, msg);
       }
     });
@@ -454,7 +452,7 @@ export class InMemoryVaultCompiler {
    */
   private async replaceTextMapperRefs(
     content: string,
-    replacer: (assetRef: string, code: string) => Promise<string>,
+    replacer: (assetRef: string, code: string, offset: number) => Promise<string>,
   ): Promise<string> {
     // Regex matches image embeds that point at a textmapper asset.
     const pattern = /!\[([^\]]*)\]\((assets\/textmapper\/[^)]+\.png)\)/g;
@@ -466,7 +464,7 @@ export class InMemoryVaultCompiler {
       const alt = m[1];
       const assetRef = m[2];
       const code = this.textMapperSources.get(assetRef) ?? '';
-      const replacement = replacer(assetRef, code).then(r => {
+      const replacement = replacer(assetRef, code, m.index).then(r => {
         // If the replacer returned a plain asset path, re-wrap as an image tag.
         if (r.startsWith('assets/')) {
           return `![${alt}](${r})`;
@@ -483,6 +481,24 @@ export class InMemoryVaultCompiler {
 
   // Maps assetRef → original code block source so compileAsync can invoke the renderer.
   private textMapperSources = new Map<string, string>();
+
+  /**
+   * US-8.4 | AC-6: the opening fence of each map, by `<note>\n<assetRef>`
+   * (first fence in that note) and by `<assetRef>` (first fence read).
+   */
+  private mapPlaces = new Map<string, Place>();
+
+  /**
+   * US-8.4 | AC-6: the note and fence line of the map image at `offset` of
+   * the assembled `content`: the note whose part holds the image, else the
+   * first fence read for that map.
+   */
+  private mapPlace(content: string, offset: number, assetRef: string): Place {
+    const note = this.noteAt(content, offset);
+    return (note !== null ? this.mapPlaces.get(`${note}\n${assetRef}`) : undefined)
+      ?? this.mapPlaces.get(assetRef)
+      ?? { file: this.root, line: 1 };
+  }
 
   private norm(path: string): string {
     return path.replace(/\\/g, '/').replace(/\/+/g, '/').replace(/^\//, '').replace(/\/$/, '');
@@ -892,6 +908,7 @@ export class InMemoryVaultCompiler {
     lastOriginalHeadingLevelInParent = 0,
     forcedDepth: number | null = null,
     quoted = false,
+    site: Place | null = null,
   ): string {
     if (!this.files.has(path)) {
       this.stats.missingReferences += 1;
@@ -931,18 +948,22 @@ export class InMemoryVaultCompiler {
 
     // TextMapper rendering.
     if (this.options.enableTextMapper) {
-      const fenced = this.processTextMapperFences(content, (code) => {
+      const fenced = this.processTextMapperFences(content, (code, start) => {
         const alt = altForTextMapper(code);
         const hash = computeContentHash(code);
         const filename = mapAssetName(hash, this.options.mapFontKey);
         const assetRef = `${this.options.assetFolder}/textmapper/${filename}`;
         // Record the source so compileAsync can pass it to the renderer.
         this.textMapperSources.set(assetRef, code);
+        // US-8.4 | AC-6: where the map is written, for the render warnings.
+        const fence = { file: path, line: lineMap[start] };
+        if (!this.mapPlaces.has(`${path}\n${assetRef}`)) this.mapPlaces.set(`${path}\n${assetRef}`, fence);
+        if (!this.mapPlaces.has(assetRef)) this.mapPlaces.set(assetRef, fence);
         // US-4.10 | AC-2: one warning per block occurrence and unknown word.
         for (const word of parseMapDirectives(code).unknown) {
           const message = `Map directive "${word}" is unknown and was ignored`;
           this.warnings.push(`Warning: ${message}`);
-          this.warningDetails.push({ message, link: word, file: path, line: 0 });
+          this.warningDetails.push({ message, link: word, ...fence });
         }
         return `![${alt}](${assetRef})`;
       });
@@ -1047,7 +1068,9 @@ export class InMemoryVaultCompiler {
 
     if (normalise && autoHeading && !quoted) {
       const base = this.basename(path);
-      const depth = forcedDepth ?? this.fileDepth(base, path, parentDepth, lastOriginalHeadingLevelInParent);
+      // US-8.4 | AC-6: where this note is embedded; its title is reported there.
+      const embeddedAt = site ?? { file: path, line: lineMap[0] };
+      const depth = forcedDepth ?? this.fileDepth(base, parentDepth, lastOriginalHeadingLevelInParent, embeddedAt);
 
       // US-6.5: a wrapper around one embed adds no heading of its own.
       const passThrough = this.matchPassThrough(content, path, lineMap);
@@ -1062,6 +1085,7 @@ export class InMemoryVaultCompiler {
       }
 
       const { content: normContent, clamped, title } = this.applyHeadingNormalisation(content, depth, path);
+      const clampedAt = clamped === 'title' ? embeddedAt : clamped === null ? null : { file: path, line: lineMap[clamped] };
       // An injected (not replacing) title adds lines above the source text.
       const added = normContent.split('\n').length - content.split('\n').length;
       if (added > 0) lineMap = [...Array<number>(added).fill(lineMap[0]), ...lineMap];
@@ -1070,10 +1094,10 @@ export class InMemoryVaultCompiler {
       this.headingMap.set(path, title);
       effectiveDepth = Math.min(6, depth);
       titleInjected = true;
-      if (clamped) {
+      if (clampedAt !== null) {
         const message = `Heading depth clamped to h6 in ${base}`;
         this.warnings.push(`Warning: ${message}`);
-        this.warningDetails.push({ message, link: base, file: path, line: 0 });
+        this.warningDetails.push({ message, link: base, ...clampedAt });
       }
     }
 
@@ -1278,7 +1302,7 @@ export class InMemoryVaultCompiler {
   // ── Provenance sentinel helpers ─────────────────────────────────────────────
   // A begin/end sentinel pair is injected around each vault file's content block
   // so post-assembly passes (convertLinks, sanitizeOutput) can attribute warnings
-  // to the correct source file rather than 'compiled-output'.
+  // to the note the text came from (US-8.4 AC-5, AC-6).
   // Sentinels are stripped from the final CompileResult.content.
 
   private static readonly SB = '<!-- __vs__:';  // sentinel begin prefix
@@ -1292,11 +1316,12 @@ export class InMemoryVaultCompiler {
   }
 
   /**
-   * Given the assembled content string and a character offset within it, return
-   * the vault file path and approximate line number for that position by
-   * consulting the nearest enclosing provenance sentinel pair.
+   * US-8.4 | AC-5, AC-6: the note and source line of the link at `offset` of
+   * the assembled `content`, read from the location marker right before it
+   * (`markLinks`). Without a marker, the note whose part holds the offset
+   * (`noteAt`, else the starting note) and the line counted inside that part.
    */
-  private findSourceLocation(content: string, offset: number): { file: string; line: number } {
+  private findSourceLocation(content: string, offset: number): Place {
     // US-8.4 | AC-5: a link carries its location in the marker right before it.
     // The note part may not run past a ` -->`, so only the last marker on the
     // line is read, not the first one up to the last's end (#98).
@@ -1304,55 +1329,29 @@ export class InMemoryVaultCompiler {
     if (marked) {
       return { file: marked[2], line: Number(marked[1]) };
     }
+    const file = this.noteAt(content, offset) ?? this.root;
+    const beginTag = InMemoryVaultCompiler.SB + file + InMemoryVaultCompiler.SS + '\n';
+    const begin = content.lastIndexOf(beginTag, offset);
+    const from = begin === -1 ? 0 : begin + beginTag.length;
+    return { file, line: content.slice(from, offset).split('\n').length };
+  }
 
-    const beginRe = /<!-- __vs__:(.*?) -->/g;
-    const endRe   = /<!-- __ve__:(.*?) -->/g;
-
-    type Ev = { pos: number; kind: 'b' | 'e'; path: string };
-    const evs: Ev[] = [];
-
-    let m: RegExpExecArray | null;
-    while ((m = beginRe.exec(content)) !== null) {
-      evs.push({ pos: m.index, kind: 'b', path: m[1] });
-    }
-    while ((m = endRe.exec(content)) !== null) {
-      evs.push({ pos: m.index, kind: 'e', path: m[1] });
-    }
-    evs.sort((a, b) => a.pos - b.pos);
-
-    // Simulate a stack up to (but not past) the target offset.
+  /**
+   * US-8.4 | AC-6: the note whose part of the assembled `content` (between
+   * its provenance sentinels) holds `offset` — the innermost one — or null
+   * outside every part.
+   */
+  private noteAt(content: string, offset: number): string | null {
     const stack: string[] = [];
-    for (const ev of evs) {
-      if (ev.pos >= offset) break;
-      if (ev.kind === 'b') {
-        stack.push(ev.path);
+    for (const m of content.slice(0, offset).matchAll(/<!-- __v([se])__:(.*?) -->/g)) {
+      if (m[1] === 's') {
+        stack.push(m[2]);
       } else {
-        const top = stack.lastIndexOf(ev.path);
+        const top = stack.lastIndexOf(m[2]);
         if (top !== -1) stack.splice(top, 1);
       }
     }
-
-    const file = stack[stack.length - 1] ?? 'compiled-output';
-
-    // Compute approximate line within this file's sentinel block.
-    if (file !== 'compiled-output') {
-      const beginTag = InMemoryVaultCompiler.SB + file + InMemoryVaultCompiler.SS + '\n';
-      let search = 0;
-      let lastBegin = -1;
-      while (true) {
-        const p = content.indexOf(beginTag, search);
-        if (p === -1 || p >= offset) break;
-        lastBegin = p;
-        search = p + 1;
-      }
-      if (lastBegin >= 0) {
-        const sectionStart = lastBegin + beginTag.length;
-        const line = content.slice(sectionStart, offset).split('\n').length;
-        return { file, line };
-      }
-    }
-
-    return { file: 'compiled-output', line: content.slice(0, offset).split('\n').length };
+    return stack[stack.length - 1] ?? null;
   }
 
   /** Strip all provenance sentinel comments from assembled content. */
@@ -1365,14 +1364,15 @@ export class InMemoryVaultCompiler {
 
   /**
    * US-8.4 | AC-5: puts a location marker (`<!-- __vl__:<line>:<note> -->`)
-   * in front of every link that `convertLinks` will read — wiki links and
-   * markdown links, not embeds — so its warnings name the note and source
-   * line however the document is assembled. `stripSentinels` removes them.
+   * in front of every link that `convertLinks` or `sanitizeOutput` will read
+   * — wiki links, markdown links and `<a href` (US-8.4 AC-6), not embeds — so
+   * its warnings name the note and source line however the document is
+   * assembled. `stripSentinels` removes them.
    */
   private markLinks(line: string, path: string, sourceLine: number): string {
     const marker = `<!-- __vl__:${sourceLine}:${path} -->`;
     const mark = (text: string) =>
-      text.replace(/(?<!!)(?:\[\[[^\]|]+(?:\|[^\]]*)?\]\]|\[[^\]]*\]\([^)]+\))/g, link => marker + link);
+      text.replace(/(?<!!)(?:\[\[[^\]|]+(?:\|[^\]]*)?\]\]|\[[^\]]*\]\([^)]+\))|<a\s+href="/g, link => marker + link);
     // Embeds are left whole: their targets are read by the embed passes.
     const EMBED = /!\[\[[^\]|]+(?:\|[^\]]*)?\]\]|!\[[^\]]*\]\([^)]+\)/g;
     let out = '';
@@ -1394,7 +1394,7 @@ export class InMemoryVaultCompiler {
    */
   private processTextMapperFences(
     content: string,
-    onBlock: (code: string) => string
+    onBlock: (code: string, start: number) => string
   ): { text: string; from: number[] } {
     const rawLines = content.split('\n');
     const result: string[] = [];
@@ -1416,7 +1416,7 @@ export class InMemoryVaultCompiler {
         const closeMatch = line.match(/^(`{3,})\s*$/);
         if (closeMatch && closeMatch[1].length === 3) {
           inTm = false;
-          push(onBlock(tmLines.join('\n')), blockStart);
+          push(onBlock(tmLines.join('\n'), blockStart), blockStart);
           tmLines = [];
         } else {
           tmLines.push(line);
@@ -1492,7 +1492,7 @@ export class InMemoryVaultCompiler {
    * goes one level below the last original heading above the embed, or one
    * below the embedding file when there is none (OD-2).
    */
-  private fileDepth(base: string, path: string, parentDepth: number, lastOriginal: number): number {
+  private fileDepth(base: string, parentDepth: number, lastOriginal: number, embeddedAt: Place): number {
     const prefixDepth = this.parsePrefixDepth(base);
     if (prefixDepth === null) {
       return lastOriginal > 0 ? lastOriginal + 1 : parentDepth + 1;
@@ -1501,7 +1501,7 @@ export class InMemoryVaultCompiler {
       const clampedTo = parentDepth + 1;
       const message = `Heading depth clamped: ${base} prefix depth ${prefixDepth} < parent depth ${parentDepth + 1}, clamped to ${clampedTo}`;
       this.warnings.push(`Warning: ${message}`);
-      this.warningDetails.push({ message, link: base, file: path, line: 0 });
+      this.warningDetails.push({ message, link: base, ...embeddedAt });
       return clampedTo;
     }
     return prefixDepth;
@@ -1515,18 +1515,20 @@ export class InMemoryVaultCompiler {
    *   replaced heading`.
    * - Preamble or headingless file: the title is put before the content at
    *   `depth`; internal headings shift so the first one lands at `depth + 1`.
-   * Levels are clamped to h1–h6; `clamped` is true when anything went past h6.
+   * Levels are clamped to h1–h6. `clamped` names what went past h6 first
+   * (US-8.4 AC-6): `'title'` when the title did, else the index in `content`
+   * of the first own heading that did, else null.
    * The title comes from `titleFromBasename` (US-6.4 title rule).
    */
   private applyHeadingNormalisation(
     content: string,
     depth: number,
     filePath: string,
-  ): { content: string; clamped: boolean; title: string } {
+  ): { content: string; clamped: 'title' | number | null; title: string } {
     const lines = content.split('\n');
     const inCode = codeBlockMask(lines);
     const title = titleFromBasename(this.basename(filePath));
-    let clamped = depth > 6;
+    let clamped: 'title' | number | null = depth > 6 ? 'title' : null;
     const titleHeading = '#'.repeat(Math.min(6, Math.max(1, depth))) + ' ' + title;
     // KD-3: lines inside code blocks are never headings and never shifted.
     const headingAt = (i: number) => (inCode[i] ? null : matchHeading(lines[i]));
@@ -1534,7 +1536,7 @@ export class InMemoryVaultCompiler {
       const h = headingAt(i);
       if (!h) return lines[i];
       const raw = h.level + shift;
-      if (raw > 6) clamped = true;
+      if (raw > 6 && clamped === null) clamped = i;
       return '#'.repeat(Math.min(6, Math.max(1, raw))) + h.rest;
     };
 
@@ -1562,9 +1564,10 @@ export class InMemoryVaultCompiler {
    * US-6.3 | AC-7, US-6.5 | AC-6: move a section so its shallowest heading
    * lands at `depth`, up or down (OD-3); the other headings keep their
    * distance to it. Levels are clamped to h1–h6, and going past h6 records a
-   * warning naming `label`. Heading text is never changed.
+   * warning naming `label`, at `embeddedAt` — the embed whose place sets the
+   * depth (US-8.4 AC-6). Heading text is never changed.
    */
-  private shiftSectionTo(section: string, depth: number, label: string, warnFile: string): string {
+  private shiftSectionTo(section: string, depth: number, label: string, embeddedAt: Place): string {
     const lines = section.split('\n');
     const inCode = codeBlockMask(lines);
     // KD-3: lines inside code blocks are never headings and never shifted.
@@ -1584,7 +1587,7 @@ export class InMemoryVaultCompiler {
     if (clamped) {
       const message = `Heading depth clamped to h6 in ${label}`;
       this.warnings.push(`Warning: ${message}`);
-      this.warningDetails.push({ message, link: label, file: warnFile, line: 0 });
+      this.warningDetails.push({ message, link: label, ...embeddedAt });
     }
     return shifted;
   }
@@ -1736,7 +1739,7 @@ export class InMemoryVaultCompiler {
     if (pt.anchor === null) {
       // US-9.3 | AC-3: the wrapper keeps what it writes; a repeated target is the comment.
       const inner = this.repeatOf(pt.target, path, pt.line)
-        ?? this.processMarkdown(pt.target, true, depth - 1, 0, depth);
+        ?? this.processMarkdown(pt.target, true, depth - 1, 0, depth, false, { file: path, line: pt.line });
       this.headingMap.set(path, this.headingMap.get(pt.target) ?? titleFromBasename(this.basename(pt.target)));
       return inner;
     }
@@ -1748,7 +1751,7 @@ export class InMemoryVaultCompiler {
     const shown = section.split('\n').map(l => matchHeading(l.replace(LINE_MARKER, ''))).find(h => h !== null);
     this.headingMap.set(path, shown ? shown.rest.trim() : titleFromBasename(base));
     // US-2.3 | AC-3 to AC-5: link conversion finds where the note is.
-    return '\n' + this.wrapWithSentinel(this.shiftSectionTo(section, depth, base, path), pt.target) + '\n';
+    return '\n' + this.wrapWithSentinel(this.shiftSectionTo(section, depth, base, { file: path, line: pt.line }), pt.target) + '\n';
   }
 
   /**
@@ -1825,14 +1828,14 @@ export class InMemoryVaultCompiler {
             return this.missingSection(resolved.path, resolved.anchor, currentFile, context.line);
           }
           if (this.options.normaliseHeadings === true) {
-            section = this.shiftSectionTo(section, this.sectionDepth(context), this.basename(resolved.path), currentFile);
+            section = this.shiftSectionTo(section, this.sectionDepth(context), this.basename(resolved.path), { file: currentFile, line: context.line });
           }
           // US-2.3 | AC-3 to AC-5: link conversion finds where the note is.
           return `\n${this.wrapWithSentinel(section, resolved.path)}\n`;
         }
         // US-9.3 | AC-2: an entry note compiled before becomes a comment.
         return this.repeatOf(resolved.path, currentFile, context.line)
-          ?? this.processMarkdown(resolved.path, true, context.depth, context.lastOriginal);
+          ?? this.processMarkdown(resolved.path, true, context.depth, context.lastOriginal, null, false, { file: currentFile, line: context.line });
       }
       const alt = display ? display.trim() : '';
       return this.assetTag(resolved.path, alt);
@@ -1925,14 +1928,14 @@ export class InMemoryVaultCompiler {
             return this.missingSection(resolved.path, resolved.anchor, currentFile, context.line);
           }
           if (this.options.normaliseHeadings === true) {
-            section = this.shiftSectionTo(section, this.sectionDepth(context), this.basename(resolved.path), currentFile);
+            section = this.shiftSectionTo(section, this.sectionDepth(context), this.basename(resolved.path), { file: currentFile, line: context.line });
           }
           // US-2.3 | AC-3 to AC-5: link conversion finds where the note is.
           return `\n${this.wrapWithSentinel(section, resolved.path)}\n`;
         }
         // US-9.3 | AC-2: an entry note compiled before becomes a comment.
         return this.repeatOf(resolved.path, currentFile, context.line)
-          ?? this.processMarkdown(resolved.path, true, context.depth, context.lastOriginal);
+          ?? this.processMarkdown(resolved.path, true, context.depth, context.lastOriginal, null, false, { file: currentFile, line: context.line });
       }
       const tag = this.assetTag(resolved.path, alt);
       // US-2.6 | AC-3: an image keeps its title after the new path.

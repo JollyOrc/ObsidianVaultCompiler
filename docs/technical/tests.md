@@ -601,6 +601,21 @@ Source lines in warnings (US-8.4 AC-5, #95; `tests/integration/warning-lines.tes
   the pattern without its end anchor); the second first survived for want of
   that input, test added, both caught.
 
+US-8.4 AC-6, warnings that are not about a link (#56, 2026-11-10):
+- `tests/integration/warning-places.test.ts` — 15 tests: map warnings at the
+  opening fence (renderer missing, render failed, frontmatter, a map drawn
+  once for two places, first place in document order, unknown directive);
+  clamps at the first clamped heading or at the embed (title injected or
+  replacing, prefix depth, section embed, through a pass-through); `<a href>`
+  at its source line; a text check that `compiled-output` and `line: 0` are
+  gone from the compiler. `map-directives-compiler.test.ts` now expects the
+  fence line (3) instead of 0. Mutation check (2026-11-10): fence line →
+  first line, title clamp in the note, prefix clamp in the note, map place
+  without the note part (caught after a document-order test was added), no
+  `<a href` marker — all caught. `findSourceLocation`'s fallback without a
+  marker is reached by no test (checked with a throw); it names the note
+  part or the starting note, never `compiled-output`.
+
 ### Epic 9 — Entry data from note properties (#108, G2 2026-11-07)
 
 Written before the code; 175 tests, 144 red until the code exists, 31 green

@@ -2270,6 +2270,47 @@ external websites, or anchor targets in the compiled output
   `See [[Gone]], [[Lost]], [x](Away.md).`, embedded → three warnings, each
   with file `Grit.md` and line 3. v0.18.0 gives the second and third a file
   name that contains marker text (`Grit.md -->[[Gone]], <!-- __vl__:3:Grit.md`).
+- **AC-6 Warnings that are not about a link** *(added 2026-11-10 from
+  [#56](https://github.com/JollyOrc/ObsidianVaultCompiler/issues/56);
+  decided the same day)*. They too name a vault note and a line of it as
+  stored (frontmatter included, AC-5); no warning names `compiled-output` or
+  line 0:
+  - **Map warnings** (`TextMapper renderer not available`, `TextMapper render
+    failed: …`, `Map directive "…" is unknown and was ignored`): the note and
+    the line of the map's opening fence. A map drawn once for several places
+    (US-4.7) is reported once, at its first place in the document.
+  - **`Heading depth clamped to h6 in <note>`** for a heading the note
+    writes itself: that note and the line of its first clamped heading.
+  - **The title, a prefix depth and a section embed**: the title (injected,
+    or replacing the first heading), `Heading depth clamped: <note> prefix
+    depth …` and a section shifted past h6 have no heading line of their
+    own; their depth is set by where the note is embedded, so they name the
+    embedding note and the line of the embed. Through a pass-through
+    wrapper (US-6.5), that is the wrapper and its embed's line.
+  - **`Invalid output link`** (`<a href>`): the note and its line, like a
+    markdown link (it carries a location marker as well).
+
+  `Part.md` = `# Part` / `` / `Text.` / `` / ` ```text-mapper ` /
+  `0101 grass "Vale"` / ` ``` ` (fence on line 5), embedded from
+  `index.md` = `# Book` / `` / `![[Part]]`; measured with v0.23.0,
+  `compileAsync` (before → after):
+
+  | Case | v0.23.0 | after |
+  |---|---|---|
+  | 1. maps on, no renderer | `compiled-output`, 0 | `Part.md`, 5 (with `---` / `tags: [x]` / `---` above: 8) |
+  | 2. the renderer throws `boom` | `compiled-output`, 0 | `Part.md`, 5 |
+  | 3. the same map also on line 3 of `index.md`, above the embed | `compiled-output`, 0 (one warning) | `index.md`, 3 (one warning) |
+  | 3b. the same map on line 5 of `index.md`, below the embed on line 3 | `compiled-output`, 0 | `Part.md`, 5 (first in the document, though `index.md`'s own fence is read first) |
+  | 4. `# vault-compiler: no-glw` as the map's first line | `Part.md`, 0 | `Part.md`, 5 |
+  | 5. "Normalise headings" on; `index.md` = `# Book` / `## A` / `### B` / `#### C` / `##### D` / `![[Deep]]` (blank lines between, embed on line 11); `Deep.md` = `Intro.` / `` / `# One` / `` / `## Two` | `Deep.md`, 0 | `Deep.md`, 3 (`# One` would be h7) |
+  | 6. as 5, `Deep.md` = `# Top` / `` / `## Two` | `Deep.md`, 0 | `Deep.md`, 3 |
+  | 7. `index.md` = `# Book` / `` / `###### Deepest` / `` / `![[Deep]]`; `Deep.md` = `Flat text.`, or `# Top` / `` / `Text.` (the title would be h7) | `Deep.md`, 0 | `index.md`, 5 |
+  | 8. `index.md` = `# Book` / `` / `- [[2 Chapter]]`; `2 Chapter.md` = `Chapter text.` / `` / `![[2.1 Sub]]` / `` / `![[3 Wrong]]` | `3 Wrong.md`, 0 | `2 Chapter.md`, 5 |
+  | 9. `index.md` = `# Book` / `` / `###### Deep` / `` / `![[Rules#Combat]]`; `Rules.md` = `# Rules` / `` / `## Combat` / `` / `### Moves` / `` / `x` | `index.md`, 0 | `index.md`, 5; through `W.md` = `` / `![[Rules#Combat]]`: `W.md`, 2 |
+  | 10. `Part.md` = `---` / `tags: [x]` / `---` / `# Part` / `` / `![[Inner]]` / `` / `See <a href="file:///x">x</a>.`, `Inner.md` of five lines | `Part.md`, 14 | `Part.md`, 8 |
+
+  Messages and links are unchanged. With "Normalise headings" off there is
+  no clamp (US-6.1 caps at h6 without a warning).
 
 ### US-8.5 Each problem is reported once, where it was written
 **As a** vault owner  
