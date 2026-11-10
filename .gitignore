@@ -11,3 +11,7 @@ data.json
 /tests/fixtures/basic-vault/Export/
 # Public copy built by development/scripts/prepare-github-publish.sh (its own repository)
 /github-publish/
+
+# init.d working state (CLAUDE.md, agent rule 9) and private local instructions
+docs/state/
+CLAUDE.local.md
