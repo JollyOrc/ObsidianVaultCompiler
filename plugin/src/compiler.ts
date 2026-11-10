@@ -22,7 +22,7 @@ import {
   encodeAssetPath,
   normalizeAssetFilename,
 } from './utils.ts';
-import { altForTextMapper, buildPlaceholder, mapAssetName, parseMapAssetRef, parseMapDirectives } from './textmapper.ts';
+import { buildPlaceholder, mapAlt, mapAssetName, parseMapAssetRef, parseMapDirectives } from './textmapper.ts';
 import { Outline, anchorText, encodeAnchor, headingKey, linkKey } from './anchors.ts';
 import { detailBlockText, detailPlan, entryBlock, flattenLinks, headingForm, imageLink } from './entries.ts';
 import type { DetailItem } from './entries.ts';
@@ -956,7 +956,7 @@ export class InMemoryVaultCompiler {
     // TextMapper rendering.
     if (this.options.enableTextMapper) {
       const fenced = this.processTextMapperFences(content, (code, start) => {
-        const alt = altForTextMapper(code);
+        const alt = mapAlt(code);
         const hash = computeContentHash(code);
         const filename = mapAssetName(hash, this.options.mapFontKey);
         const assetRef = `${this.options.assetFolder}/textmapper/${filename}`;
@@ -967,10 +967,19 @@ export class InMemoryVaultCompiler {
         if (!this.mapPlaces.has(`${path}\n${assetRef}`)) this.mapPlaces.set(`${path}\n${assetRef}`, fence);
         if (!this.mapPlaces.has(assetRef)) this.mapPlaces.set(assetRef, fence);
         // US-4.10 | AC-2: one warning per block occurrence and unknown word.
-        for (const word of parseMapDirectives(code).unknown) {
+        const directives = parseMapDirectives(code);
+        for (const word of directives.unknown) {
           const message = `Map directive "${word}" is unknown and was ignored`;
           this.warnings.push(`Warning: ${message}`);
           this.warningDetails.push({ message, link: word, ...fence });
+        }
+        // US-4.11 | AC-3, AC-4: a caption Obsidian2Typst would cut, a caption given twice.
+        const [caption, repeated] = directives.captions;
+        if (caption?.includes('|')) {
+          this.report('Map caption contains "|"; Obsidian2Typst ends the caption there', caption, fence.file, fence.line);
+        }
+        if (repeated !== undefined) {
+          this.report('Map caption is given more than once; the first is used', repeated, fence.file, fence.line);
         }
         return `![${alt}](${assetRef})`;
       });

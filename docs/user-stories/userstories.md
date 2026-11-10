@@ -1102,7 +1102,8 @@ filenames
 - Rendered images are stored under `assets/textmapper/`, named from the
   content hash and the font key (US-4.8 AC-6).
 - The fenced block is replaced by a standard markdown image reference pointing
-  to the rendered file.
+  to the rendered file, with the alt text of US-4.11 (empty unless the map
+  sets a caption).
 - If rendering is disabled in plugin settings, or if the block cannot be
   rendered for any reason, the original fenced block is preserved in the output
   together with a warning comment.
@@ -1449,6 +1450,8 @@ Obsidian:
   - `  # vault-compiler: no-glow` (leading spaces) is not a directive line:
     nothing is switched and nothing is reported.
   - `# vault compiler: no-glow` (no hyphen) is an ordinary comment.
+  - The word `caption` ends the list: the rest of the line is the map's
+    caption, not words (US-4.11, added 2026-11-10).
 - **AC-2 Unknown word.** A word other than `no-outlines` and `no-glow` is
   ignored; the compile warns once per map block and word, in the report
   (US-6.2) as `{ message: 'Map directive "no-outline" is unknown and was ignored',
@@ -1544,6 +1547,80 @@ renames ids (`rough` → `rough-<map id>`) but not `url(#rough)` references.
 **Not measured yet:** all of the above inside Obsidian (SVG structure, the
 directive line in reading view), and SVG filters drawn through Obsidian's
 canvas (US-4.5).
+
+### US-4.11 Map caption: none unless the map sets one
+*(Written 2026-11-10 from
+[#119](https://github.com/JollyOrc/ObsidianVaultCompiler/issues/119);
+decided the same day: no label by default; the caption is set by a
+directive line, `# vault-compiler: caption …`.)*
+
+**As a** vault owner
+**I want** a compiled map to carry no label unless I give it one in the map
+**So that** a typesetter downstream does not print an arbitrary hex label as
+the map's caption.
+
+The reader of the label is Obsidian2Typst (SCAR-040). Its US-003 AC-1 (read
+there, 2026-11-10, not measured here): an image with alt text becomes a
+figure with that caption; an image without alt text gets no caption. Its
+AC-1b: a `|` in the alt text ends the caption (the part after it is a size
+or ignored).
+
+Today (v0.23.0, `altForTextMapper`, specified in no story): the alt text is
+the label of the first labelled hex (`0402 grass "Fog Lantern|Fog Lantern "`
+→ `![Fog Lantern|Fog Lantern ](assets/textmapper/<hash>_0001.png)`, so
+Obsidian2Typst prints `Fog Lantern` under the map); else `<file> Map` from an
+`include <file>.txt` line; else `TextMapper Map`.
+
+What the plugin does with a caption line (Text Mapper v1.1.0): both passes
+of `TextMapperParser.process` in its `main.js` skip every line for which
+`line.startsWith("#")` (read 2026-11-10); measured for
+`# vault-compiler: no-glow` in US-4.10 (the SVG equals the one without the
+line). A caption line has the same first character, so the map in Obsidian
+does not change.
+
+**Acceptance criteria**
+
+- **AC-1 No label by default.** Every map without a caption line is written
+  as `![](assets/textmapper/<hash>_<key>.png)`, whatever its source holds:
+  - `0402 grass "Fog Lantern|Fog Lantern "` → `![](…)` (was
+    `![Fog Lantern|Fog Lantern ](…)`).
+  - `include gnomeyland.txt` / `0101 forest` → `![](…)` (was
+    `![gnomeyland Map](…)`).
+  - `0101 forest` → `![](…)` (was `![TextMapper Map](…)`).
+- **AC-2 Caption line.** In a directive line (US-4.10 AC-1: `#` in the first
+  column, optional spaces, `vault-compiler:` in any case), the word
+  `caption` (any case) ends the list of words; the rest of the line,
+  trimmed, is the caption, written as given:
+  - `# vault-compiler: caption Branches of the fighting skills` /
+    `0101 forest "Moss"` → `![Branches of the fighting skills](…)`.
+  - `#Vault-Compiler: CAPTION Mixed Case Kept` → `![Mixed Case Kept](…)`.
+  - `# vault-compiler: no-glow caption Moss and Stone` → no glow (US-4.10)
+    and `![Moss and Stone](…)`; no unknown-word warning for `Moss`, `and`,
+    `Stone`.
+  - `# vault-compiler: caption` (nothing after it) → `![](…)`, no warning.
+  - `  # vault-compiler: caption X` (leading spaces) is not a directive
+    line → `![](…)`.
+- **AC-3 Characters of the caption.** `\`, `[` and `]` are escaped with a
+  backslash so the image stays one image:
+  `caption Tree [old] \ path` → `![Tree \[old\] \\ path](…)`. A `|` is
+  written as given and reported once per map block, at the opening fence
+  (US-8.4 AC-6):
+  `{ message: 'Map caption contains "|"; Obsidian2Typst ends the caption there', link: 'Moss | Stone', file, line }`
+  for `caption Moss | Stone`.
+- **AC-4 One caption per map.** The first caption line counts; a later one
+  is ignored and reported once per map block, at the opening fence:
+  `{ message: 'Map caption is given more than once; the first is used', link: '<the ignored caption>', file, line }`.
+- **AC-5 Composed.** The caption line is part of the source, so the PNG name
+  (content hash, US-4.1, US-4.10 AC-9) differs from the same map without it;
+  the same map in two notes is drawn once and both places carry the same
+  caption (US-4.7). In a quote (US-1.5 AC-9) the line is
+  `> ![Caption](…)`. With maps off (US-4.1) the fence is kept as written,
+  caption line included. A render failure gives the US-4.1 placeholder,
+  without caption.
+
+**Not measured here (SCAR-024):** how Obsidian2Typst prints `\[`, `\]` and
+`\\` in a caption; that the plugin in Obsidian draws a map with a caption
+line unchanged (manual check).
 
 ## Epic 5 — Obsidian control commands
 

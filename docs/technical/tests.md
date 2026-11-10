@@ -442,6 +442,23 @@ Map directives (US-4.10, #92, v0.17.0; `tests/unit/map-directives.test.ts`,
   Obsidian's canvas, the directive line in reading view (AC-11), and the
   look — manual check M16.
 
+US-4.11 map caption (#119, #126, 2026-11-10):
+- `tests/unit/map-caption.test.ts` — 18 tests: no label by default (hex
+  label, include, plain, ordinary comment, directive without caption,
+  empty); the caption line (case, after other words, empty, leading spaces,
+  `no-caption` is a word, CRLF); escaping; every caption listed, the first
+  used. Replaces the 8 `altForTextMapper` tests of `textmapper.test.ts`.
+- `map-directives-compiler.test.ts` (US-4.11 block, 11 tests) — the image
+  line in the compiled text, the `|` and repeated-caption warnings at the
+  fence, PNG name, two notes, quote, maps off. `textmapper-compiler.test.ts`
+  — no label and the caption after rendering. Fuzz: the alt text is empty
+  for every block without a caption line. `map-directives.test.ts` pins the
+  whole result with `captions: []`.
+- The fixture hashes of US-8.5 AC-5 changed; a line diff showed only the
+  six map image lines losing their alt text.
+- Mutation check (2026-11-10): hex-label fallback, no escaping, `caption`
+  without a word boundary, last caption wins, no `|` warning — all caught.
+
 ### Epic 5 — Obsidian control commands
 - `meta-bind-embed`, `leaflet`, `calendarium` and `compressed-json` fences are
   removed from output.
