@@ -593,6 +593,11 @@ US-7.1 AC-S1, US-7.2 AC-2, US-7.3 AC-1 to AC-4):
   tightened to the call) and then caught.
 - On 0.24.0 (red by design): unit 54 of 461 red, in the seven new files and the six amended ones; integration 1031
   green (the golden included).
+- Added while coding: `tests/unit/us-7.4-wording.test.ts` (T-7.4-E: every table literal was changed in turn; the 47
+  read by no other test are pinned as written, five of them by key — two occur twice, one inside another); two wiring
+  checks tightened (the gear's call with this plugin's id at G2; Compile's `setDisabled(!this.enabled)` at T-7.4-C,
+  both had matched a type annotation). Per ticket on the real code: A 11, B 15, C 17, D 10, E 8 structural + 75
+  wording mutants, all caught at the end. After T-7.4-E: unit 516 of 516, integration 1031 of 1031.
 
 ### Epic 8 — Data safety and failsafes
 - Source vault file hashes are unchanged after compilation.

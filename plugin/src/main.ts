@@ -18,9 +18,9 @@ import { CompileDialog } from './compile-dialog.ts';
 import type { CompileRun } from './compile-dialog-rules.ts';
 import { debugInfo } from './debug-info.ts';
 import { failedNotice } from './notices.ts';
+import { DEFAULT_SETTINGS, type VaultCompilerSettings } from './settings-layout.ts';
 import { VaultCompilerSettingTab } from './settings-tab.ts';
 import { STRINGS } from './strings.ts';
-import { DEFAULT_SETTINGS, type VaultCompilerSettings } from './settings-layout.ts';
 import {
   getTextMapperPlugin,
   mapImageKey,
@@ -35,9 +35,6 @@ import {
 function isDesktopRuntime(): boolean {
   return typeof (window as any).require === 'function';
 }
-
-
-
 
 export default class VaultCompilerPlugin extends Plugin {
   settings: VaultCompilerSettings;
@@ -157,7 +154,7 @@ export default class VaultCompilerPlugin extends Plugin {
   async compileVault(run: CompileRun = this.settingsRun()) {
     const resolved = this.resolveOutputLocation(run);
     if (!resolved.ok) {
-      new Notice(`Compilation not started: ${resolved.reason}`);
+      new Notice(STRINGS.notices.notStarted(resolved.reason), 5000);
       return;
     }
     const location = resolved.location;
@@ -165,7 +162,7 @@ export default class VaultCompilerPlugin extends Plugin {
 
     const startingFile = this.app.vault.getAbstractFileByPath(run.startingFile);
     if (!(startingFile instanceof TFile)) {
-      new Notice('Starting file not found.');
+      new Notice(STRINGS.notices.noStartingFile, 5000);
       return;
     }
 
@@ -188,7 +185,7 @@ export default class VaultCompilerPlugin extends Plugin {
       const mapFont = await prepareMapFont(this.settings.mapFont);
       if (this.settings.enableTextMapper) {
         for (const family of mapFont.failed) {
-          new Notice(`Vault Compiler: map font "${family}" could not be embedded; maps use the next font in the list.`);
+          new Notice(STRINGS.notices.mapFontFailed(family), 5000);
         }
       }
 
@@ -244,7 +241,7 @@ export default class VaultCompilerPlugin extends Plugin {
 
         if (refs.size > 0 && getTextMapperPlugin(this.app) === null) {
           // US-4.2 | AC-5: one notice per compile; each map gets a placeholder below.
-          new Notice('Vault Compiler: the Text Mapper plugin is not installed or enabled, so maps are left as placeholders.');
+          new Notice(STRINGS.notices.noTextMapper, 5000);
         }
         const skippedSteps = new Set<string>();
         const skippedDirectives = new Set<string>();
@@ -267,7 +264,7 @@ export default class VaultCompilerPlugin extends Plugin {
             if (tidy.unbreakable) {
               // US-4.9 | AC-4: once per map.
               const alt = result.content.match(new RegExp('!\\[([^\\]]*)\\]\\(' + this.escapeRegExp(ref) + '\\)'))?.[1] ?? ref;
-              new Notice(`Vault Compiler: a label in map "${alt}" has a word too wide for its hex.`);
+              new Notice(STRINGS.notices.wideLabel(alt), 5000);
             }
           } catch (error) {
             const message = (error as Error).message;
@@ -279,14 +276,11 @@ export default class VaultCompilerPlugin extends Plugin {
         }
         if (skippedSteps.size > 0) {
           // US-4.9 | AC-6: once per compile.
-          new Notice(
-            `Vault Compiler: some maps were not tidied (${[...skippedSteps].join(', ')}): ` +
-            'the Text Mapper plugin drew them differently than expected.',
-          );
+          new Notice(STRINGS.notices.notTidied([...skippedSteps].join(', ')), 5000);
         }
         for (const directive of skippedDirectives) {
           // US-4.10 | AC-7: once per compile and directive.
-          new Notice(`Vault Compiler: map directive "${directive}" could not be applied; the map is drawn as the plugin made it.`);
+          new Notice(STRINGS.notices.directiveSkipped(directive), 5000);
         }
       }
 
@@ -337,10 +331,10 @@ export default class VaultCompilerPlugin extends Plugin {
       }
       const before = snapshot.get(file.path);
       if (before === undefined) {
-        throw new Error(`Unexpected new vault file created during compilation: ${file.path}`);
+        throw new Error(STRINGS.errors.newVaultFile(file.path));
       }
       if (before !== file.stat.mtime) {
-        throw new Error(`Source vault file was modified during compilation: ${file.path}`);
+        throw new Error(STRINGS.errors.vaultFileModified(file.path));
       }
     }
   }
@@ -361,7 +355,7 @@ export default class VaultCompilerPlugin extends Plugin {
     }
 
     if (remoteDialog) {
-      const result = await remoteDialog.showOpenDialog({ properties: ['openDirectory'], title: 'Choose output folder' });
+      const result = await remoteDialog.showOpenDialog({ properties: ['openDirectory'], title: STRINGS.dialog.pickerTitle });
       if (!result.canceled && result.filePaths?.length) {
         const absolute: string = result.filePaths[0];
         const vaultRoot = this.getVaultRoot();
@@ -370,7 +364,7 @@ export default class VaultCompilerPlugin extends Plugin {
       }
       return null;
     }
-    return window.prompt('Output folder', current);
+    return window.prompt(STRINGS.dialog.outputFolder, current);
   }
 
   /**
