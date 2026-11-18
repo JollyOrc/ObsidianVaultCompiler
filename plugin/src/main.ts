@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { App, Notice, Plugin, PluginSettingTab, Setting, TFile, apiVersion, normalizePath } from 'obsidian';
+import { Notice, Plugin, TFile, apiVersion, normalizePath } from 'obsidian';
 import { InMemoryVaultCompiler } from './compiler.ts';
 import { completionNotice, parseListSetting } from './entries.ts';
 import { ObsidianLinkResolver } from './resolver.ts';
@@ -14,11 +14,11 @@ import {
   foldersToIgnore,
 } from './output-location.ts';
 import { OutputWriter, type WriterFs } from './output-writer.ts';
-import { DelayedSave } from './delayed-save.ts';
 import { CompileDialog } from './compile-dialog.ts';
 import type { CompileRun } from './compile-dialog-rules.ts';
 import { debugInfo } from './debug-info.ts';
 import { failedNotice } from './notices.ts';
+import { VaultCompilerSettingTab } from './settings-tab.ts';
 import { STRINGS } from './strings.ts';
 import { DEFAULT_SETTINGS, type VaultCompilerSettings } from './settings-layout.ts';
 import {
@@ -37,14 +37,12 @@ function isDesktopRuntime(): boolean {
 }
 
 
-/** US-7.1 | AC-S1: how long a settings text field waits before it is saved. */
-const SAVE_DELAY_MS = 500;
 
 
 export default class VaultCompilerPlugin extends Plugin {
   settings: VaultCompilerSettings;
-  /** US-7.1 | AC-S1: saves the settings text fields after typing stops. */
-  settingsSaver = new DelayedSave(() => this.saveSettings(), SAVE_DELAY_MS);
+  /** US-7.4 | AC-12: the settings tab, flushed on unload. */
+  private settingTab: VaultCompilerSettingTab | null = null;
 
   async onload() {
     await this.loadSettings();
@@ -80,12 +78,13 @@ export default class VaultCompilerPlugin extends Plugin {
       })
     );
 
-    this.addSettingTab(new VaultCompilerSettingTab(this.app, this));
+    this.settingTab = new VaultCompilerSettingTab(this.app, this);
+    this.addSettingTab(this.settingTab);
   }
 
-  /** US-7.1 | AC-S1: a value typed just before switching off is still saved. */
+  /** US-7.4 | AC-12: a value typed just before switching off is still saved. */
   onunload() {
-    void this.settingsSaver.flush();
+    this.settingTab?.flushAll();
   }
 
   /** US-7.2 | AC-3: the run values stored in the settings. */
@@ -407,170 +406,5 @@ export default class VaultCompilerPlugin extends Plugin {
     });
     await navigator.clipboard.writeText(text);
     new Notice(STRINGS.notices.debugInfoCopied, 5000);
-  }
-}
-
-class VaultCompilerSettingTab extends PluginSettingTab {
-  plugin: VaultCompilerPlugin;
-
-  constructor(app: App, plugin: VaultCompilerPlugin) {
-    super(app, plugin);
-    this.plugin = plugin;
-  }
-
-  /** US-7.1 | AC-S1: a value typed just before the window closes is still saved. */
-  hide() {
-    void this.plugin.settingsSaver.flush();
-  }
-
-  /**
-   * US-0.3, US-7.1 | AC-S1, AC-S2: the settings. Text fields are saved after
-   * typing stops; the resolved output path follows every change at once.
-   */
-  display() {
-    const { containerEl } = this;
-    containerEl.empty();
-    const FOLDER_DESC =
-      'Vault-relative folder for the compiled master file, or an absolute folder outside the vault ' +
-      '(desktop app only). Resolved output path: ';
-    let folder: Setting | null = null;
-    let resolved: Setting | null = null;
-    // US-7.1 | AC-S2: both places that show the resolved path.
-    const showPaths = () => {
-      const path = this.plugin.getOutputPath();
-      folder?.setDesc(FOLDER_DESC + path);
-      resolved?.setDesc(path);
-    };
-
-    new Setting(containerEl)
-      .setName('Starting file')
-      .setDesc('Vault-relative path of the markdown file used as the compilation entry point.')
-      .addText(text =>
-        text
-          .setPlaceholder('index2compile.md')
-          .setValue(this.plugin.settings.startingFile)
-          .onChange(value => {
-            this.plugin.settings.startingFile = value;
-            this.plugin.settingsSaver.request();
-            showPaths();
-          })
-      );
-
-    folder = new Setting(containerEl)
-      .setName('Output folder')
-      .addText(text =>
-        text
-          .setPlaceholder('')
-          .setValue(this.plugin.settings.outputFolder)
-          .onChange(value => {
-            this.plugin.settings.outputFolder = value;
-            this.plugin.settingsSaver.request();
-            showPaths();
-          })
-      )
-      .addButton(button => button.setButtonText('Browse').onClick(async () => {
-        const chosen = await this.plugin.pickOutputFolder(this.plugin.settings.outputFolder);
-        if (chosen === null) return;
-        this.plugin.settings.outputFolder = chosen;
-        await this.plugin.saveSettings();
-        this.display();
-      }));
-
-    new Setting(containerEl)
-      .setName('Output filename')
-      .setDesc('Filename of the compiled master file.')
-      .addText(text =>
-        text
-          .setPlaceholder('compiledtext.md')
-          .setValue(this.plugin.settings.outputFile)
-          .onChange(value => {
-            this.plugin.settings.outputFile = value;
-            this.plugin.settingsSaver.request();
-            showPaths();
-          })
-      );
-
-    resolved = new Setting(containerEl).setName('Resolved output path');
-    showPaths();
-
-    new Setting(containerEl)
-      .setName('Enable TextMapper rendering')
-      .setDesc('Render text-mapper code blocks to PNG path references when supported.')
-      .addToggle(toggle =>
-        toggle
-          .setValue(this.plugin.settings.enableTextMapper)
-          .onChange(async value => {
-            this.plugin.settings.enableTextMapper = value;
-            await this.plugin.saveSettings();
-          })
-      );
-
-    new Setting(containerEl)
-      .setName('Map font')
-      .setDesc(
-        'Font for the text in compiled TextMapper maps, as a CSS font list (e.g. "Georgia, serif"). ' +
-        'Leave empty to use the font Obsidian shows your notes in.'
-      )
-      .addText(text =>
-        text
-          .setPlaceholder('Obsidian note font')
-          .setValue(this.plugin.settings.mapFont)
-          .onChange(value => {
-            this.plugin.settings.mapFont = value;
-            this.plugin.settingsSaver.request();
-          })
-      );
-
-    new Setting(containerEl)
-      .setName('Tidy map labels')
-      .setDesc(
-        'In compiled maps, leave out the hex numbers, centre each label in its hex and break ' +
-        'long labels into lines. Maps inside Obsidian are not changed.'
-      )
-      .addToggle(toggle =>
-        toggle
-          .setValue(this.plugin.settings.tidyMapLabels)
-          .onChange(async value => {
-            this.plugin.settings.tidyMapLabels = value;
-            await this.plugin.saveSettings();
-          })
-      );
-
-    new Setting(containerEl)
-      .setName('Normalise headings')
-      .setDesc(
-        'Automatically adjust heading levels when embedding files, so each file\u2019s headings ' +
-        'nest correctly within the document hierarchy. Files with a numeric prefix (e.g. "1.3.2 ") ' +
-        'are placed at the corresponding depth; unprefixed files inherit depth from their parent.'
-      )
-      .addToggle(toggle =>
-        toggle
-          .setValue(this.plugin.settings.normaliseHeadings)
-          .onChange(async value => {
-            this.plugin.settings.normaliseHeadings = value;
-            await this.plugin.saveSettings();
-          })
-      );
-
-    // Epic 9 (#108): entry data from note properties.
-    const listSetting = (name: string, desc: string, key: 'entryMarkerKeys' | 'entryExcludeKeys' | 'entryAssetKeys' | 'expectCompiledFolders' | 'detailMarkerKeys') =>
-      new Setting(containerEl)
-        .setName(name)
-        .setDesc(desc)
-        .addText(text =>
-          text
-            .setPlaceholder('')
-            .setValue(this.plugin.settings[key])
-            .onChange(value => {
-              this.plugin.settings[key] = value;
-              this.plugin.settingsSaver.request();
-            })
-        );
-    listSetting('Entry marker keys', 'A note with one of these properties (comma-separated) keeps its properties as an entry block. Empty: off.', 'entryMarkerKeys');
-    listSetting('Entry exclude keys', 'Properties never written into an entry block (comma-separated).', 'entryExcludeKeys');
-    listSetting('Entry image keys', 'Entry properties that name an image to copy (comma-separated).', 'entryAssetKeys');
-    listSetting('Expect compiled folders', 'Notes in these folders that are never compiled are listed in the warnings file (comma-separated). Empty: off.', 'expectCompiledFolders');
-    // US-9.5 (#118): detail data from note properties.
-    listSetting('Detail marker keys', 'A note with one of these properties (comma-separated) gets a details block with only these properties, in this order. Empty: off.', 'detailMarkerKeys');
   }
 }
