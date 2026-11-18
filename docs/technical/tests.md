@@ -556,6 +556,44 @@ AC-3 to AC-6; #81, #82; written 2026-11-01 before the code):
 - The manual described the old behaviour (the prompt's values saved in the
   settings) as intended; corrected with the stories.
 
+US-7.4, the preferred UI standard (G2 2026-11-18, written before the code; amends US-0.3's overwrite question,
+US-7.1 AC-S1, US-7.2 AC-2, US-7.3 AC-1 to AC-4):
+- `tests/unit/us-7.4-dialog.test.ts` (AC-2 to AC-4): `destinationLine` — the refusal's reason, `will be written.`,
+  `exists (from YYYY-MM-DD HH:MM) and will be replaced.` with padding and month; `dialogKey` — Enter only when enabled
+  and not composing (also keyCode 229), Escape cancels; `settingsAfterCompile` — file menu: folder and filename,
+  settings: also the starting file, a new object.
+- `tests/unit/us-7.4-notices.test.ts` (AC-10): `✅ Compiled <path>: …` with US-9.4 AC-5's additions; `❌ Compilation
+  failed: …`.
+- `tests/unit/us-7.4-settings.test.ts` (AC-11): the four sections in order, every key in exactly one, each section's
+  keys, the Maps feature row, the defaults of 0.24.0; `sectionReset` for every section with values in all (SCAR-019),
+  the input not changed; the question.
+- `tests/unit/us-7.4-commit.test.ts` (AC-12): typing saves nothing, blur saves once, Enter saves (not while
+  composing), an unchanged value is not saved again, `flush` saves a value being typed.
+- `tests/unit/us-7.4-debug-info.test.ts` (AC-13): the text, sorted plugins, no settings file.
+- `tests/unit/us-7.4-wiring.test.ts` (AC-1 to AC-4, AC-10 to AC-13): text checks over `main.ts`, `compile-dialog.ts`,
+  `settings-tab.ts`, `confirm-modal.ts` — the ribbon `combine`, the two commands, the file menu, the modal title, the
+  lines and keys, saving through `settingsAfterCompile`, the gear's `openTabById` with this plugin's id, no
+  `window.confirm`, the notices, the header row, the sections and their reset behind `ConfirmModal` (Cancel first),
+  `attachCommit`, no delayed save, the debug info copied.
+- `tests/unit/us-7.4-string-table.test.ts` (AC-14): every text-like literal of `plugin/src` (read with the TypeScript
+  parser) is in `strings.ts` or a named exemption (warning texts of the warnings file, comments of the compiled
+  output, SVG markup, guards, key names, the debug-info format; `compiler.ts` as a whole); no stale exemption; the
+  reader checks itself.
+- `tests/integration/us-7.4-golden.test.ts` (AC-6): the whole fixture vault compiles to the output of 0.24.0
+  (`tests/fixtures/basic-vault.compiled.expected.md`, `basic-vault.warnings.expected.json`, written by 0.24.0).
+- Amended: `settings-writes.test.ts` (rewritten for AC-4 and AC-12: the dialog saves only through
+  `settingsAfterCompile`, once, on Compile; text rows through `attachCommit`; flush on hide and unload; the file menu
+  saves nothing, a compile reads its run, `main.ts` assigns only while loading — kept), `entry-settings.test.ts` (the
+  completion notice's new form; the defaults read in `settings-layout.ts`), `detail-settings.test.ts`,
+  `map-labels.test.ts`, `textmapper-plugin.test.ts` (defaults in `settings-layout.ts`), `map-directives.test.ts` (the
+  notice text in `strings.ts`). Removed: `delayed-save.test.ts` (AC-12 replaces the delayed save; its module goes).
+- Proven on a throwaway reference (outside the repository; swapped into `plugin/src` with a checksum list and
+  restored, 13 of 13 equal): whole suite green there (unit 468, integration 1031), typecheck and lint clean. Mutation
+  round on the reference: 32 mutants, 31 caught first, one gap closed (the gear's check matched a type annotation;
+  tightened to the call) and then caught.
+- On 0.24.0 (red by design): unit 54 of 461 red, in the seven new files and the six amended ones; integration 1031
+  green (the golden included).
+
 ### Epic 8 — Data safety and failsafes
 - Source vault file hashes are unchanged after compilation.
 - Temporary/rendering artifacts are not written into the source vault unless they
