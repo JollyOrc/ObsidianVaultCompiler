@@ -16,6 +16,7 @@ import {
 import { OutputWriter, type WriterFs } from './output-writer.ts';
 import { DelayedSave } from './delayed-save.ts';
 import { isConfirmKey } from './prompt-keys.ts';
+import { DEFAULT_SETTINGS, type VaultCompilerSettings } from './settings-layout.ts';
 import {
   getTextMapperPlugin,
   mapImageKey,
@@ -31,24 +32,6 @@ function isDesktopRuntime(): boolean {
   return typeof (window as any).require === 'function';
 }
 
-interface VaultCompilerSettings {
-  startingFile: string;
-  outputFolder: string;
-  outputFile: string;
-  enableTextMapper: boolean;
-  normaliseHeadings: boolean;
-  /** US-4.8 | AC-1: map font; empty means Obsidian's note font. */
-  mapFont: string;
-  /** US-4.9 | AC-7: no hex numbers, centred and wrapped labels in compiled maps. */
-  tidyMapLabels: boolean;
-  /** Epic 9 | Settings: comma-separated lists, read with `parseListSetting`. */
-  entryMarkerKeys: string;
-  entryExcludeKeys: string;
-  entryAssetKeys: string;
-  expectCompiledFolders: string;
-  detailMarkerKeys: string;
-}
-
 /**
  * US-7.2 | AC-3, US-7.3 | AC-3: the values one compile runs with — from the
  * settings, or from the export prompt for that run only.
@@ -62,20 +45,6 @@ interface CompileRun {
 /** US-7.1 | AC-S1: how long a settings text field waits before it is saved. */
 const SAVE_DELAY_MS = 500;
 
-const DEFAULT_SETTINGS: VaultCompilerSettings = {
-  startingFile: 'index2compile.md',
-  outputFolder: '',
-  outputFile: 'compiledtext.md',
-  enableTextMapper: true,
-  normaliseHeadings: false,
-  mapFont: '',
-  tidyMapLabels: true,
-  entryMarkerKeys: '',
-  entryExcludeKeys: 'aliases, cssclasses, publish',
-  entryAssetKeys: 'illustration',
-  expectCompiledFolders: '',
-  detailMarkerKeys: '',
-};
 
 export default class VaultCompilerPlugin extends Plugin {
   settings: VaultCompilerSettings;
