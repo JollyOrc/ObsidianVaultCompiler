@@ -43,7 +43,8 @@ describe('US-7.4 AC-2 to AC-4: the dialog (compile-dialog.ts)', () => {
     const dialog = read('compile-dialog.ts');
     assert.match(dialog, /destinationLine\(/);
     assert.match(dialog, /dialogKey\(/);
-    assert.match(dialog, /setDisabled\(/, 'Compile is disabled while refused');
+    // Tightened at T-7.4-C (SCAR-023): the call, not the type annotation of the button field.
+    assert.match(dialog, /\.setDisabled\(!this\.enabled\)/, 'Compile is disabled while refused');
   });
   it('Compile saves through settingsAfterCompile; Choose folder saves nothing', () => {
     const dialog = read('compile-dialog.ts');

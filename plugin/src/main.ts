@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { App, Modal, Notice, Plugin, PluginSettingTab, Setting, TFile } from 'obsidian';
+import { App, Notice, Plugin, PluginSettingTab, Setting, TFile, apiVersion, normalizePath } from 'obsidian';
 import { InMemoryVaultCompiler } from './compiler.ts';
 import { completionNotice, parseListSetting } from './entries.ts';
 import { ObsidianLinkResolver } from './resolver.ts';
@@ -15,7 +15,11 @@ import {
 } from './output-location.ts';
 import { OutputWriter, type WriterFs } from './output-writer.ts';
 import { DelayedSave } from './delayed-save.ts';
-import { isConfirmKey } from './prompt-keys.ts';
+import { CompileDialog } from './compile-dialog.ts';
+import type { CompileRun } from './compile-dialog-rules.ts';
+import { debugInfo } from './debug-info.ts';
+import { failedNotice } from './notices.ts';
+import { STRINGS } from './strings.ts';
 import { DEFAULT_SETTINGS, type VaultCompilerSettings } from './settings-layout.ts';
 import {
   getTextMapperPlugin,
@@ -32,15 +36,6 @@ function isDesktopRuntime(): boolean {
   return typeof (window as any).require === 'function';
 }
 
-/**
- * US-7.2 | AC-3, US-7.3 | AC-3: the values one compile runs with — from the
- * settings, or from the export prompt for that run only.
- */
-interface CompileRun {
-  startingFile: string;
-  outputFolder: string;
-  outputFile: string;
-}
 
 /** US-7.1 | AC-S1: how long a settings text field waits before it is saved. */
 const SAVE_DELAY_MS = 500;
@@ -54,22 +49,31 @@ export default class VaultCompilerPlugin extends Plugin {
   async onload() {
     await this.loadSettings();
 
+    // US-7.4 AC-1: the direct command, the dialog command and the ribbon icon.
     this.addCommand({
       id: 'compile-vault',
-      name: 'Compile vault',
+      name: STRINGS.commands.compile,
       callback: () => void this.compileVault(),
     });
+    this.addCommand({
+      id: 'compile-vault-dialog',
+      name: STRINGS.commands.compileDialog,
+      callback: () => new CompileDialog(this.app, this, this.settingsRun(), 'settings').open(),
+    });
+    this.addRibbonIcon('combine', STRINGS.commands.ribbon, () =>
+      new CompileDialog(this.app, this, this.settingsRun(), 'settings').open(),
+    );
 
     this.registerEvent(
       this.app.workspace.on('file-menu', (menu, file) => {
         if (file instanceof TFile && file.extension.toLowerCase() === 'md') {
           menu.addItem(item => {
             item
-              .setTitle('Compile vault from this file')
+              .setTitle(STRINGS.menus.compileFromFile)
               .setIcon('document')
               .onClick(() => {
-                // US-7.2 | AC-3: one-shot — the chosen note is used for this run only.
-                new ExportPathModal(this.app, this, { ...this.settingsRun(), startingFile: file.path }).open();
+                // US-7.2 | AC-3, US-7.4 AC-1: the dialog; the note is this run's starting file.
+                new CompileDialog(this.app, this, { ...this.settingsRun(), startingFile: file.path }, 'file-menu').open();
               });
           });
         }
@@ -166,13 +170,8 @@ export default class VaultCompilerPlugin extends Plugin {
       return;
     }
 
+    // US-7.4 AC-3: the tool replaces its own output; no question, no start notice.
     const outputFile = location.outputPath;
-    if (writer.exists(outputFile) && !window.confirm(`Overwrite existing file ${outputFile}?`)) {
-      new Notice('Compilation cancelled.');
-      return;
-    }
-
-    new Notice('Vault compilation started.');
 
     try {
       const sourceSnapshot = new Map(this.app.vault.getFiles().map(file => [file.path, file.stat.mtime]));
@@ -318,9 +317,9 @@ export default class VaultCompilerPlugin extends Plugin {
       await this.verifySourceVaultUnchanged(sourceSnapshot, writer);
 
       // US-9.4 | AC-5: the wording lives in entries.ts.
-      new Notice(completionNotice(result, warningsName, location.outputPath));
+      new Notice(completionNotice(result, warningsName, location.outputPath), 5000);
     } catch (error) {
-      new Notice(`Compilation failed: ${(error as Error).message}`);
+      new Notice(failedNotice((error as Error).message), 5000);
     }
   }
 
@@ -374,84 +373,40 @@ export default class VaultCompilerPlugin extends Plugin {
     }
     return window.prompt('Output folder', current);
   }
-}
 
-/**
- * US-7.2, US-7.3 | AC-1 to AC-6: the export prompt of a file-menu compile.
- * Its values are used for this run only and never saved.
- */
-class ExportPathModal extends Modal {
-  private plugin: VaultCompilerPlugin;
-  private run: CompileRun;
-
-  constructor(app: App, plugin: VaultCompilerPlugin, run: CompileRun) {
-    super(app);
-    this.plugin = plugin;
-    this.run = run;
+  /**
+   * US-7.4 | AC-3: The existing output file's modification time, or null when
+   * there is none (or the location is refused).
+   */
+  outputModified(result: OutputLocationResult): Date | null {
+    if (!result.ok) return null;
+    const { location } = result;
+    if (location.kind === 'vault') {
+      const file = this.app.vault.getAbstractFileByPath(location.outputPath);
+      return file instanceof TFile ? new Date(file.stat.mtime) : null;
+    }
+    const fs = this.getNodeFs() as unknown as { existsSync(p: string): boolean; statSync(p: string): { mtime: Date } } | null;
+    return fs && fs.existsSync(location.outputPath) ? fs.statSync(location.outputPath).mtime : null;
   }
 
-  /** US-7.3 | AC-1 to AC-6: folder and filename, the live path, Compile and Cancel. */
-  onOpen() {
-    const { contentEl } = this;
-    contentEl.empty();
-    contentEl.createEl('h2', { text: 'Export compiled markdown' });
-
-    const folder = new Setting(contentEl).setName('Output folder');
-    // US-7.3 | AC-6: the resolved path is computed from this prompt's values.
-    const showPath = () => folder.setDesc(`Resolved output path: ${this.plugin.getOutputPath(this.run)}`);
-    showPath();
-    let folderInput: { setValue(value: string): unknown } | null = null;
-    folder
-      .addText(text => {
-        folderInput = text;
-        text.setValue(this.run.outputFolder).onChange(value => {
-          this.run.outputFolder = value;
-          showPath();
-        });
-        this.confirmOnEnter(text.inputEl);
-      })
-      .addButton(button => button.setButtonText('Browse').onClick(async () => {
-        // US-7.3 | AC-4: the picked folder goes into this prompt only.
-        const chosen = await this.plugin.pickOutputFolder(this.run.outputFolder);
-        if (chosen === null) return;
-        this.run.outputFolder = chosen;
-        folderInput?.setValue(chosen);
-        showPath();
-      }));
-
-    new Setting(contentEl)
-      .setName('Output filename')
-      .addText(text => {
-        text.setValue(this.run.outputFile).onChange(value => {
-          this.run.outputFile = value;
-          showPath();
-        });
-        this.confirmOnEnter(text.inputEl);
-      });
-
-    new Setting(contentEl)
-      .addButton(button => button.setButtonText('Compile').setCta().onClick(() => this.compile()))
-      .addButton(button => button.setButtonText('Cancel').onClick(() => this.close()));
-  }
-
-  /** US-7.3 | AC-3: compiles with this prompt's values; nothing is saved. */
-  private compile(): void {
-    const run = { ...this.run };
-    this.close();
-    void this.plugin.compileVault(run);
-  }
-
-  /** US-7.3 | AC-5: Enter in a field compiles, not while an input method composes. */
-  private confirmOnEnter(input: HTMLInputElement): void {
-    input.addEventListener('keydown', event => {
-      if (!isConfirmKey(event)) return;
-      event.preventDefault();
-      this.compile();
+  /**
+   * US-7.4 | AC-13: Gathers the debug info at the click, copies it, then a
+   * notice. The enabled plugins are private API: a structural type.
+   */
+  async copyDebugInfo(): Promise<void> {
+    const adapter = this.app.vault.adapter;
+    const file = normalizePath(`${this.manifest.dir ?? ''}/data.json`);
+    const plugins = (this.app as unknown as {
+      plugins?: { enabledPlugins?: Set<string>; manifests?: Record<string, { version: string }> };
+    }).plugins;
+    const text = debugInfo({
+      pluginVersion: this.manifest.version,
+      obsidianVersion: apiVersion,
+      settingsText: (await adapter.exists(file)) ? await adapter.read(file) : null,
+      plugins: [...(plugins?.enabledPlugins ?? [])].map((id) => ({ id, version: plugins?.manifests?.[id]?.version ?? '?' })),
     });
-  }
-
-  onClose() {
-    this.contentEl.empty();
+    await navigator.clipboard.writeText(text);
+    new Notice(STRINGS.notices.debugInfoCopied, 5000);
   }
 }
 
