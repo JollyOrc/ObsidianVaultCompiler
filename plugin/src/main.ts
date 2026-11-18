@@ -349,7 +349,7 @@ export default class VaultCompilerPlugin extends Plugin {
       await this.verifySourceVaultUnchanged(sourceSnapshot, writer);
 
       // US-9.4 | AC-5: the wording lives in entries.ts.
-      new Notice(completionNotice(result, warningsName));
+      new Notice(completionNotice(result, warningsName, location.outputPath));
     } catch (error) {
       new Notice(`Compilation failed: ${(error as Error).message}`);
     }

@@ -2338,7 +2338,9 @@ runs (AC-4), which replaces AC-3 and AC-4 below.)*
 
 *(G1 2026-11-18, Draft. Follows the preferred UI standard for Obsidian plugins (Obsidian Knowledge
 `ui-standard.md`) and the owner's decisions of 2026-11-17/18 (VC-1 to VC-8). Amends US-0.3 (the overwrite
-question), US-7.1 AC-S1 (saving while typing), US-7.2 AC-2, US-7.3 AC-1 to AC-4. Planned for 0.25.0.)*
+question), US-7.1 AC-S1 (saving while typing), US-7.2 AC-2, US-7.3 AC-1 to AC-4. Planned for 0.25.0.
+Issue [#127](https://github.com/JollyOrc/ObsidianVaultCompiler/issues/127); tickets #128 (T-7.4-A) to #133 (T-7.4-F),
+G3 2026-11-18.)*
 
 **As an** Obsidian user  
 **I want** the compile to follow the same patterns as my other plugins — a dialog when I want to choose, a direct
