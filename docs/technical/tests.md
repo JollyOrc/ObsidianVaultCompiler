@@ -1136,6 +1136,13 @@ compile writes below `Export/`, which git ignores.
 10. Is anything missing, odd or ugly that this list did not ask about? Report
     it even if it seems unrelated.
 
+### M23 — The preferred UI standard (US-7.4, #127)
+
+The steps and the decision rules: `tests/manual/M23-ui-standard.md`. Build `0.25.0-m23.1`; the fixture vault for the
+UI, the author's book vault read only for AC-6 (the book compiled by 0.24.0 and by the test build into folders
+outside the vault, compared by SHA-256). Result 2026-11-18 (owner): passed — parts A, B and C;
+AC-6 holds, 68 of 68 files with the same SHA-256 (details in the M23 file).
+
 ### M22 — Detail data from note properties (Epic 9, US-9.5, #118, #122)
 
 Result 2026-11-09 with `0.23.0-m22.1` and Obsidian2Typst 0.14.0: passed
