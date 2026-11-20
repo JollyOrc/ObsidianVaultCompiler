@@ -49,7 +49,7 @@ main() {
 
   # Tests, documents and process files.
   copy tests txt-loader.mjs docs scars development CLAUDE.md AGENTS.md LICENSE \
-    manual.md
+    manual
   rm -rf "${OUT}/development/publish" "${OUT}/development/scripts"
   cp "${ROOT}"/releases/v*.md "${ROOT}/releases/RELEASES.md" \
     "${ROOT}"/releases/*.zip "${OUT}/releases/"
