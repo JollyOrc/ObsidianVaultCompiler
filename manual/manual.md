@@ -8,7 +8,7 @@ heading, copies the pictures and files once, turns links between notes into
 jump links inside the document, and draws hex maps of the Text Mapper plugin
 as pictures. Your notes are only read, never changed.
 
-This manual describes version 0.25.0.
+This manual describes version 0.26.0.
 
 ## Contents
 
@@ -179,7 +179,7 @@ Open **Settings → Obsidian Vault Compiler**, or click the gear of **More
 options** in the compile window.
 
 The first line shows the installed version, for example `Vault Compiler
-0.25.0`, with a bug icon at its right: **Copy debug info**. It copies the
+0.26.0`, with a bug icon at its right: **Copy debug info**. It copies the
 plugin's and Obsidian's versions, your enabled plugins and the plugin's
 settings as plain text for a bug report; nothing is sent anywhere.
 

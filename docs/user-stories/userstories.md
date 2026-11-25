@@ -3260,7 +3260,7 @@ embed that has at least one top-level key of `detailMarkerKeys` and no key of
   the block; nothing is cut and no warning is given.
 
 ### US-9.6 Turn an encounter list into an `o2t-encounter` block
-*(Ready 2026-11-25, G1 2026-11-25. Cross-plugin: control project
+*(Released in 0.26.0, 2026-11-25; M24 passed. Ready 2026-11-25, G1 2026-11-25. Cross-plugin: control project
 `spec/Encounter Sheets Questions.md`, ES-1 to ES-17, answered by the user
 2026-11-25: "Yes, all proposals". Reader: Obsidian2Typst US-043, release
 0.17.0. Tickets [#134](https://github.com/JollyOrc/ObsidianVaultCompiler/issues/134),
