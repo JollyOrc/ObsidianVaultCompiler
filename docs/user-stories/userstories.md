@@ -2468,7 +2468,7 @@ tab (VC-5) on these numbers.
 quick-switcher picker; the plugin has a text field since its first release. Recorded, not part of this story.
 
 ### US-7.5 The starting note names its compile target and carries its preset
-*(Ready 2026-11-26: G2 tests written. G1 2026-11-26. Cross-plugin: control project `spec/Note Settings Questions.md`, NS-1 to NS-9, answered by
+*(Released in 0.27.0, 2026-11-26; M25 passed with Obsidian2Typst M36. Ready 2026-11-26, G1 2026-11-26. Cross-plugin: control project `spec/Note Settings Questions.md`, NS-1 to NS-9, answered by
 the user 2026-11-26: "Yes, all proposals". Partner: Obsidian2Typst US-045, release 0.19.0, reads the carried key.
 Amends US-7.4 (the dialog saves its choices) and US-8.1 (the one write outside a compile). Tickets
 [#137](https://github.com/JollyOrc/ObsidianVaultCompiler/issues/137),
@@ -2536,6 +2536,7 @@ refused: `Property compile-folder must be text`):
 ## Epic 8 — Data safety and failsafes
 
 ### US-8.1 Never alter source vault files
+*(Amended 2026-11-26 by US-7.5 AC-7: compiles are unchanged; outside a compile the plugin writes to a source note only through `Compile target…`, on the user's action, and only `compile-folder` and `compile-file`.)*
 **As a** vault owner  
 **I want** compilation to be strictly read-only with respect to the source vault  
 **So that** running the plugin can never damage or modify my original files.
