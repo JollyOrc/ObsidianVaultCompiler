@@ -2907,7 +2907,10 @@ compilation
 **So that** one bad reference cannot destroy the output.
 
 **Acceptance criteria**
-- Missing includes produce `<!-- Warning: Missing include: filename.md -->`.
+- Missing includes produce `<!-- Warning: Missing include -->`; the warnings
+  list names the link, the note and the line *(amended 2026-12-02 to match
+  the code and the later stories, owner's decision; the name was never
+  written)*.
 - Unreadable files produce `<!-- Warning: Unreadable file: filename.md -->`.
 - Compilation continues after these warnings.
 - The final report lists all missing and unreadable references.
