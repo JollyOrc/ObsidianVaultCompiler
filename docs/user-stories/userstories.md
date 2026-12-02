@@ -2533,6 +2533,104 @@ refused: `Property compile-folder must be text`):
 - **AC-9 Release 0.27.0.** Versions, notes, the manual (`starting-note.md`, `output-location.md`), and the manual
   check M25 run with Obsidian2Typst's M36 (the compiled note carries `typst-preset`; its export uses that preset).
 
+### US-7.6 The development toolchain matches the sibling plugins
+
+*Status: Ready (2026-12-02; owner: Q1 yes — a classified `main.js` change from the esbuild upgrade is accepted under AC-6; Q2 yes — the licence list of AC-4). No change to what the plugin does; this story
+is about how it is built, tested and released. Source: the cross-plugin
+review of 2026-12-02 (findings PR-10, PR-12, PR-13, PR-15 and the owner's
+decision to align this repository's toolchain with Obsidian2Typst and Game
+Card Creator). Tickets [#141](https://github.com/JollyOrc/ObsidianVaultCompiler/issues/141) T-7.6-A,
+[#142](https://github.com/JollyOrc/ObsidianVaultCompiler/issues/142) T-7.6-B,
+[#143](https://github.com/JollyOrc/ObsidianVaultCompiler/issues/143) T-7.6-C,
+[#144](https://github.com/JollyOrc/ObsidianVaultCompiler/issues/144) T-7.6-D,
+[#145](https://github.com/JollyOrc/ObsidianVaultCompiler/issues/145) T-7.6-E,
+[#146](https://github.com/JollyOrc/ObsidianVaultCompiler/issues/146) T-7.6-F, in this order (SCAR-044).*
+
+**As the** maintainer  
+**I want** this repository built, checked, tested and released with the same
+tools and the same safety as its sibling plugins  
+**So that** a build never changes files I did not ask for, a release cannot
+ship an unchecked or private artefact, and the same commands work in every
+repository.
+
+**Users of what is replaced (SCAR-027).** `plugin/package.json` scripts
+(`build`, `deploy`, `release`, `test`, `test:unit`, `test:integration`,
+`typecheck`, `lint`); `txt-loader.mjs`; `CLAUDE.md` ("Quality gate",
+"Release checklist", "Build and development commands", "Local development
+workflow"); `README.md` ("Build it yourself"); `tests/README.md`;
+`docs/technical/tests.md` and `docs/technical/dependencies.md`; manual
+checks under `tests/manual/` that name a command. Each is updated in the
+ticket that changes the command it names.
+
+**Acceptance criteria**
+
+- **AC-1 `build` only builds.** `npm run build` type-checks, lints, runs
+  every test and bundles `plugin/main.js`, and writes nothing else. Example:
+  on a clean checkout, after `npm run build`, `git status` is empty and the
+  checksums of `releases/` and of the fixture vault's plugin folder are the
+  same as before. *(0.27.0: `build` also ran `deploy` and `release`; on
+  2026-11-26 that rewrote the tracked 0.26.0 zip.)*
+- **AC-2 `deploy` runs only when asked.** `npm run deploy` copies
+  `main.js`, `manifest.json` and `styles.css` to `OBSIDIAN_PLUGIN_DIR`, or to
+  the fixture vault's plugin folder when it is unset; it is part of no other
+  script.
+- **AC-3 `release` is explicit and never overwrites.** `npm run release`
+  runs `build`, the licence check (AC-4) and
+  `development/scripts/check-private-words.sh`, then writes
+  `releases/obsidian-vault-compiler-v<version>.zip` and updates
+  `releases/RELEASES.md` as before. If that zip already exists, it stops
+  before writing anything, with exit status 1 and the message
+  `release: releases/obsidian-vault-compiler-v0.27.0.zip exists; a released
+  version is never rebuilt`; the file is unchanged. The zip is the same byte
+  for byte for the same commit (fixed entry dates, fixed order): two
+  releases of one commit, the zip deleted in between, give the same sha256.
+- **AC-4 Licence check (SCAR-036).** Before the zip is written, every package
+  whose files are in the bundle (esbuild's metafile inputs, not
+  `package.json`) is read from its own `package.json`; a licence not in
+  `MIT`, `ISC`, `BSD-2-Clause`, `BSD-3-Clause`, `Apache-2.0`, `0BSD` (SPDX
+  `OR`: one allowed; `AND`: all), or no licence, stops the release with one
+  line per package: `release: <name> <version> has the licence GPL-3.0, not
+  on the allowed list`. Today's bundle passes (`yaml` 2.9.1, ISC). The check
+  is copied from Game Card Creator's `build/licences.mjs` with its origin
+  recorded (SCAR-001).
+- **AC-5 Pinned versions and one toolchain.** `plugin/package.json` has no
+  `^`, `~` or `latest`. The shared tools have the versions Game Card Creator
+  and Obsidian2Typst use: `typescript` 5.9.3, `esbuild` 0.28.2, `eslint`
+  10.12.0, `@eslint/js` 10.0.1, `typescript-eslint` 8.71.2, `obsidian`
+  1.14.4, `prettier` 3.9.10, `vitest` 5.0.5, `yaml` 2.9.1. `npm ci` installs
+  exactly the lock file. `README.md` states the real requirement: Node.js
+  22.12 or later (vitest 5's own `engines`). *(0.27.0: "Node.js 18 or
+  later", but the tests need 22.6 for `--experimental-strip-types`.)*
+- **AC-6 The shipped artefact is accounted for (SCAR-042).** The sha256 of
+  `plugin/main.js` built from the same source is recorded before the first
+  tool change and after each ticket. A difference without a source change is
+  classified: which package moved, and a diff of the bundle. A difference
+  that changes no behaviour (all tests green, the diff read) is accepted by
+  the owner and recorded; any other stops the ticket.
+- **AC-7 vitest runs the tests.** `npm test` runs unit and fuzz tests,
+  `npm run test:integration` runs integration and sanity tests, both with
+  vitest; the counts equal 0.27.0's (unit and fuzz 566, integration and
+  sanity 1157) and all pass. No test file imports `node:test`.
+  `txt-loader.mjs` and the `.txt` loader in `esbuild.config.mjs` are gone.
+  `testTimeout` is 30 s as in the siblings (SCAR-030). No two test files
+  write the same folder (SCAR-047; today only `output-writer.test.ts`
+  writes, to its own temporary folder).
+- **AC-8 Strict types, tests included.** `tsconfig.json` has
+  `"strict": true`; `npm run typecheck` checks `plugin/src` and `tests`, with
+  0 errors. *(2026-12-02, measured: 1 error in `src` with `strict`; 126 with
+  the tests, 82 of them TS1259.)* A cast added to reach 0 carries a comment
+  saying why.
+- **AC-9 Prettier.** `.prettierrc.json` equals Game Card Creator's;
+  `npm run lint` is `eslint` plus `prettier --check`. The reformat is its own
+  commit and changes no behaviour: `plugin/main.js` built before and after
+  it is the same byte for byte.
+- **AC-10 The documents follow (SCAR-027).** Every user listed above names
+  the new commands; `docs/technical/dependencies.md` lists the pinned tools
+  and the Node requirement.
+
+**Not in this story.** The old release zips in git (cross-plugin review
+WP-9); sharing release scripts through `scars/` (WP-4).
+
 ## Epic 8 — Data safety and failsafes
 
 ### US-8.1 Never alter source vault files
