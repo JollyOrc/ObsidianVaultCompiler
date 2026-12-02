@@ -1,5 +1,5 @@
 import type {OutputWriter} from './output-writer.ts';
-import {computeContentHash} from './utils.ts';
+import {commentText, computeContentHash} from './utils.ts';
 
 /**
  * US-4.2 | AC-1, AC-2: the part of the installed Text Mapper plugin the
@@ -54,7 +54,7 @@ export function buildPlaceholder(
 ): string {
   // code parameter intentionally ignored — we must not leak it into the output
   void code;
-  return `\n<!-- Warning: TextMapper placeholder — ${message} -->\n`;
+  return `\n<!-- Warning: TextMapper placeholder — ${commentText(message)} -->\n`;
 }
 
 /**

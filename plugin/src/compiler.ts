@@ -18,6 +18,7 @@ import {
   stripLeadingHeading,
   splitFrontmatter,
   isMarkdownFilename,
+  commentText,
   computeContentHash,
   encodeAssetPath,
   normalizeAssetFilename,
@@ -885,9 +886,8 @@ export class InMemoryVaultCompiler {
     const source = note.body.split('\n')[line - 1 - note.lines] ?? '';
     const written = source.trim().replace(/^(?:[-*+]|\d+\.)\s+/, '');
     this.report('Duplicate entry omitted', written, file, line);
-    let name = this.basename(path).replace(/\.md$/i, '');
-    while (name.includes('--')) name = name.replace(/--/g, '- -');
-    return `\n<!-- repeat of "${name}" omitted -->\n`;
+    const name = this.basename(path).replace(/\.md$/i, '');
+    return `\n<!-- repeat of "${commentText(name)}" omitted -->\n`;
   }
 
   /** US-9.3 | AC-5: the 1-based line of `file` (as stored) that holds `text` first; 0 if none. */
@@ -1263,7 +1263,7 @@ export class InMemoryVaultCompiler {
     }
 
     if (this.processedStack.includes(path)) {
-      return `\n<!-- Circular dependency avoided: ${this.basename(path)} -->\n`;
+      return `\n<!-- Circular dependency avoided: ${commentText(this.basename(path))} -->\n`;
     }
 
     this.processedStack.push(path);
@@ -1297,7 +1297,7 @@ export class InMemoryVaultCompiler {
     } catch {
       this.warnings.push(`Warning: Unreadable file: ${this.basename(path)}`);
       this.processedStack.pop();
-      return `\n<!-- Warning: Unreadable file: ${this.basename(path)} -->\n`;
+      return `\n<!-- Warning: Unreadable file: ${commentText(this.basename(path))} -->\n`;
     }
 
     const originalFirstIsHeading = startsWithHeading(content);
@@ -2359,7 +2359,7 @@ export class InMemoryVaultCompiler {
     const message = `Missing heading anchor: ${anchorRef}`;
     this.warnings.push(`Warning: ${message}`);
     this.warningDetails.push({message, link: anchorRef, file, line});
-    return `\n<!-- Warning: ${message} -->\n`;
+    return `\n<!-- Warning: ${commentText(message)} -->\n`;
   }
 
   /**
@@ -2765,7 +2765,7 @@ export class InMemoryVaultCompiler {
           file: loc.file,
           line: loc.line,
         });
-        return `<!-- Warning: ${message} -->`;
+        return `<!-- Warning: ${commentText(message)} -->`;
       },
     );
     return result;
@@ -2938,7 +2938,7 @@ export class InMemoryVaultCompiler {
       const message = `Missing wiki link`;
       this.stats.missingReferences += 1;
       this.report(message, raw, loc.file, loc.line);
-      return `<!-- Warning: ${message} -->`;
+      return `<!-- Warning: ${commentText(message)} -->`;
     }
     if (resolved.ambiguity !== null) {
       const loc = this.locate(at);
@@ -2959,7 +2959,7 @@ export class InMemoryVaultCompiler {
         file: loc.file,
         line: loc.line,
       });
-      return `<!-- Warning: link target '${raw}' not embedded in compiled output -->`;
+      return `<!-- Warning: link target '${commentText(raw)}' not embedded in compiled output -->`;
     }
     if (toHeading) {
       return this.headingLink(resolved.path, headingPart, label, raw, at);
@@ -2992,7 +2992,7 @@ export class InMemoryVaultCompiler {
         const message = `Missing markdown link`;
         this.stats.missingReferences += 1;
         this.report(message, rawPath, loc.file, loc.line);
-        return `<!-- Warning: ${message} -->`;
+        return `<!-- Warning: ${commentText(message)} -->`;
       }
       // Generated or existing asset references should not be reported as
       // missing source files.
@@ -3011,7 +3011,7 @@ export class InMemoryVaultCompiler {
       const message = `Missing asset link`;
       this.stats.missingReferences += 1;
       this.report(message, rawPath, loc.file, loc.line);
-      return `<!-- Warning: ${message} -->`;
+      return `<!-- Warning: ${commentText(message)} -->`;
     }
     if (resolved.ambiguity !== null) {
       const loc = this.locate(at);

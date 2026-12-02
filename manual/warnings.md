@@ -43,6 +43,11 @@ such as `<!-- Warning: Missing include -->`. It is invisible when the
 document is displayed (Obsidian's reading view, or after converting to PDF),
 but you can see it in Obsidian's source mode or in a text editor.
 
+A note name or a message inside a hidden note is written so that the note
+stays one hidden note: two hyphens `--` become `- -` and a line break becomes
+a space (`Part 1--Intro.md` appears as `Part 1- -Intro.md`). The list of
+warnings and the notices show names and messages as they are.
+
 ## Every warning
 
 ### Notes and embeds

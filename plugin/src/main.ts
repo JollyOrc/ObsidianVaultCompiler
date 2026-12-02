@@ -3,7 +3,7 @@ import {InMemoryVaultCompiler} from './compiler.ts';
 import {completionNotice, parseListSetting} from './entries.ts';
 import {ObsidianLinkResolver} from './resolver.ts';
 import {ObsidianAssetManager} from './assets.ts';
-import {computeContentHash, splitFrontmatter} from './utils.ts';
+import {commentText, computeContentHash, splitFrontmatter} from './utils.ts';
 import {
   joinOutputPath,
   outputPathText,
@@ -379,7 +379,7 @@ export default class VaultCompilerPlugin extends Plugin {
                 '!\\[[^\\]]*\\]\\(' + this.escapeRegExp(ref) + '\\)',
                 'g',
               ),
-              `<!-- TextMapper Render Failure: ${message} -->`,
+              `<!-- TextMapper Render Failure: ${commentText(message)} -->`,
             );
             continue;
           }
@@ -413,7 +413,7 @@ export default class VaultCompilerPlugin extends Plugin {
                 '!\\[[^\\]]*\\]\\(' + this.escapeRegExp(ref) + '\\)',
                 'g',
               ),
-              `<!-- TextMapper Render Failure: ${message} -->`,
+              `<!-- TextMapper Render Failure: ${commentText(message)} -->`,
             );
           }
         }

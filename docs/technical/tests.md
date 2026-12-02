@@ -691,6 +691,24 @@ US-8.4 AC-6, warnings that are not about a link (#56, 2026-11-10):
   marker is reached by no test (checked with a throw); it names the note
   part or the starting note, never `compiled-output`.
 
+US-8.6, outside text in HTML comments (#148, #149; G2 and G4 2026-12-02):
+- `tests/unit/us-8.6-comment-text.test.ts` — 12 tests. AC-1: `commentText`
+  (`plugin/src/utils.ts`), 10 rows (`-->`, `--!>`, 3 and 4 hyphens, three
+  kinds of line break, plain text, one hyphen, empty) and no `--` in the
+  result for 2 to 9 hyphens. AC-4: the TypeScript parser reads every
+  template literal of `plugin/src`; every `${…}` between `<!--` and `-->` is
+  `commentText(…)`, the compiler's internal markers (`__v…__`) excepted;
+  guard: at least 12 insertions found.
+- `tests/integration/us-8.6-comments.test.ts` — 6 tests on one book (a
+  renderer failing with `bad --> input`, `Part 1--Intro` embedding itself,
+  `Fen--Hare` embedded twice, unreadable `Bin--Data`): AC-2, AC-3 (circular,
+  repeat, unreadable), AC-5 (as many `-->` as `<!--`, nothing of a comment
+  outside one), AC-6 (warnings keep the text as written). AC-6's
+  byte-identity for books without such text: the golden tests unchanged.
+- Mutation check (#149, 2026-12-02): line breaks kept (3 fail), one pass of
+  the replacement only (3 fail), the `main.ts` render failure not routed
+  (1 fail) — all caught.
+
 ### Epic 9 — Entry data from note properties (#108, G2 2026-11-07)
 
 Written before the code; 175 tests, 144 red until the code exists, 31 green

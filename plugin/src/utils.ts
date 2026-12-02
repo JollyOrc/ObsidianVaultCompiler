@@ -589,3 +589,18 @@ export function holdsSentence(line: string): boolean {
     body.replace(/!\[\[[^\]]+\]\]|!\[[^\]]*\]\([^)]*\)/g, '').trim() !== ''
   );
 }
+
+/**
+ * US-8.6 | AC-1: Text made safe for an HTML comment of the compiled book.
+ *
+ * Replaces every `--` with `- -` until none is left, so neither `-->` nor
+ * `--!>` can end the comment early, and every line break (`\r\n`, `\n`, `\r`)
+ * with one space, so the comment stays on its line. Nothing else changes.
+ * The one function for this format (rule 6): every text inserted between
+ * `<!--` and `-->` goes through it, a fixed message included (AC-4).
+ */
+export function commentText(text: string): string {
+  let out = text.replace(/\r\n|\n|\r/g, ' ');
+  while (out.includes('--')) out = out.replace(/--/g, '- -');
+  return out;
+}
