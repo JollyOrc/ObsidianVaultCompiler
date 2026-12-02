@@ -14,7 +14,7 @@
  *   - `<a href>` in a note: the note and the line it is written on.
  */
 
-import { describe, it } from 'node:test';
+import { describe, it } from 'vitest';
 import assert from 'node:assert/strict';
 import { InMemoryVaultCompiler } from '../../plugin/src/compiler.ts';
 import type { CompilerOptions, CompileResult } from '../../plugin/src/compiler.ts';

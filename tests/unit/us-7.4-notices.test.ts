@@ -3,7 +3,7 @@
  * Written before the code.
  */
 
-import { describe, it } from 'node:test';
+import { describe, it } from 'vitest';
 import assert from 'node:assert/strict';
 import type { CompileResult } from '../../plugin/src/compiler.ts';
 

@@ -3,7 +3,7 @@
  * resolved-output-path line. Written before the code (#104).
  */
 
-import { describe, it } from 'node:test';
+import { describe, it } from 'vitest';
 import assert from 'node:assert/strict';
 
 

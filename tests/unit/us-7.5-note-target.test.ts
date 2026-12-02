@@ -7,7 +7,7 @@
  * Red until US-7.5 is implemented (G2, 2026-11-26).
  */
 
-import { describe, it } from 'node:test';
+import { describe, it } from 'vitest';
 import assert from 'node:assert/strict';
 import { resolveOutputLocation } from '../../plugin/src/output-location.ts';
 import { STRINGS } from '../../plugin/src/strings.ts';

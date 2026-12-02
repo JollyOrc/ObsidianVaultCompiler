@@ -5,7 +5,7 @@
  * Written before the code (G2, 2026-11-07): red until US-9.3 exists.
  */
 
-import { describe, it } from 'node:test';
+import { describe, it } from 'vitest';
 import assert from 'node:assert/strict';
 import { InMemoryVaultCompiler } from '../../plugin/src/compiler.ts';
 import type { CompileResult } from '../../plugin/src/compiler.ts';

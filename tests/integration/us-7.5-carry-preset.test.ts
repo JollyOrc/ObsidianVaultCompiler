@@ -7,7 +7,7 @@
  * Red until US-7.5 is implemented (G2, 2026-11-26).
  */
 
-import { describe, it } from 'node:test';
+import { describe, it } from 'vitest';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { InMemoryVaultCompiler } from '../../plugin/src/compiler.ts';

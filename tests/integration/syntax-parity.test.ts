@@ -12,7 +12,7 @@
  * referenced, this file contains at least one representative test for that
  * block using markdown syntax.
  */
-import { describe, it } from 'node:test';
+import { describe, it } from 'vitest';
 import assert from 'node:assert/strict';
 import { InMemoryVaultCompiler } from '../../plugin/src/compiler.ts';
 

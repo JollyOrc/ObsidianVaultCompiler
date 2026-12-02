@@ -5,7 +5,7 @@
  * compilation in v0.18.0 ("URI malformed"). Written before the code.
  */
 
-import { describe, it } from 'node:test';
+import { describe, it } from 'vitest';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';

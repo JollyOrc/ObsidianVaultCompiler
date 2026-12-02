@@ -3,7 +3,7 @@
  * heading — examples K-1 to K-7 of userstories.md.
  */
 
-import { describe, it } from 'node:test';
+import { describe, it } from 'vitest';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { InMemoryVaultCompiler } from '../../plugin/src/compiler.ts';

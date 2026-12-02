@@ -15,7 +15,7 @@
  * InMemoryVaultCompiler so the tests run without any Obsidian runtime.
  */
 
-import { describe, it, before } from 'node:test';
+import { describe, it, beforeAll } from 'vitest';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -57,7 +57,7 @@ describe('fixture vault — integration', () => {
   let files: Record<string, string>;
   let result: CompileResult;
 
-  before(() => {
+  beforeAll(() => {
     files = loadVault(VAULT_DIR);
     const compiler = new InMemoryVaultCompiler(files);
     result = compiler.compile('index2compile.md');
@@ -200,7 +200,7 @@ describe('fixture vault — integration', () => {
 describe('fixture vault — ToC order', () => {
   let orderedResult: CompileResult;
 
-  before(() => {
+  beforeAll(() => {
     const orderedFiles = loadVault(VAULT_DIR);
     orderedResult = new InMemoryVaultCompiler(orderedFiles).compile('index2compile.md');
   });
@@ -241,7 +241,7 @@ describe('fixture vault — ToC order', () => {
 describe('fixture vault — asset handling', () => {
   let assetResult: CompileResult;
 
-  before(() => {
+  beforeAll(() => {
     const assetFiles = loadVault(VAULT_DIR);
     assetResult = new InMemoryVaultCompiler(assetFiles).compile('index2compile.md');
   });
@@ -285,7 +285,7 @@ describe('fixture vault — asset handling', () => {
 describe('fixture vault — internal link rewriting', () => {
   let linkResult: CompileResult;
 
-  before(() => {
+  beforeAll(() => {
     const linkFiles = loadVault(VAULT_DIR);
     linkResult = new InMemoryVaultCompiler(linkFiles).compile('index2compile.md');
   });
@@ -326,7 +326,7 @@ describe('fixture vault — internal link rewriting', () => {
 describe('fixture vault — TextMapper block handling', () => {
   let tmResult: CompileResult;
 
-  before(() => {
+  beforeAll(() => {
     const tmFiles = loadVault(VAULT_DIR);
     // Compile without a renderer (no `renderer` option) so we exercise the
     // placeholder / disabled path, which is testable without a real SVG engine.

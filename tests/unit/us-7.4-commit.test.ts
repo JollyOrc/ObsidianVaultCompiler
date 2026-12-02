@@ -4,7 +4,7 @@
  * fake input stands in for Obsidian's (only the two events the rule reads).
  */
 
-import { describe, it } from 'node:test';
+import { describe, it } from 'vitest';
 import assert from 'node:assert/strict';
 
 type Listener = (event: { key?: string; isComposing?: boolean; keyCode?: number; preventDefault?: () => void }) => void;

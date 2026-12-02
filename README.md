@@ -85,9 +85,9 @@ Without it, `npm run deploy` copies the build into the fixture vault
 `tests/fixtures/basic-vault/`; open that folder as a vault in Obsidian to try
 the plugin.
 
-Other commands (run in `plugin/`): `npm test`, `npm run test:unit`,
-`npm run test:integration`, `npm run lint`, `npm run typecheck`, and
-`npm run dev` (watch mode).
+Other commands (run in `plugin/`): `npm test` (unit, fuzz and tooling tests,
+with vitest), `npm run test:integration`, `npm run lint`, `npm run typecheck`,
+and `npm run dev` (watch mode).
 
 ## Usage
 

@@ -11,7 +11,7 @@
  * rather than runtime surprises.
  */
 
-import { describe, it } from 'node:test';
+import { describe, it } from 'vitest';
 import assert from 'node:assert/strict';
 
 // New exports required by US-4.4 / US-4.5 / US-4.6.

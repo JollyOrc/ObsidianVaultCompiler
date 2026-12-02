@@ -9,7 +9,7 @@
  * paragraph of US-9.6). Warnings: message / link / file / line as fixed there.
  */
 
-import { describe, it } from 'node:test';
+import { describe, it } from 'vitest';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { InMemoryVaultCompiler } from '../../plugin/src/compiler.ts';

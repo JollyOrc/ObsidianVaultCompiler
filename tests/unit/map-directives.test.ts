@@ -23,7 +23,7 @@
  * only, then passed with it.
  */
 
-import { describe, it } from 'node:test';
+import { describe, it } from 'vitest';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { applyMapDirectives as apply, parseMapDirectives as parse, prepareMapSvg, tidyMapLabels } from '../../plugin/src/textmapper.ts';

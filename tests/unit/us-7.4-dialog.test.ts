@@ -3,7 +3,7 @@
  * and grey lines, the keys, what Compile saves. Written before the code.
  */
 
-import { describe, it } from 'node:test';
+import { describe, it } from 'vitest';
 import assert from 'node:assert/strict';
 
 const rules = () => import('../../plugin/src/compile-dialog-rules.ts');

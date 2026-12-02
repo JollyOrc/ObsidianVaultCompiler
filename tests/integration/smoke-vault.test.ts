@@ -25,7 +25,7 @@
  * warnings-once.test.ts (US-8.5; the false map warnings of #88 are gone).
  */
 
-import { describe, it, before } from 'node:test';
+import { describe, it, beforeAll } from 'vitest';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
@@ -65,7 +65,7 @@ function compileSmokeBook(normaliseHeadings: boolean): CompileResult {
 
 describe('smoke book — "Normalise headings" on', () => {
   let result: CompileResult;
-  before(() => { result = compileSmokeBook(true); });
+  beforeAll(() => { result = compileSmokeBook(true); });
 
   it('US-6.3 to US-6.5, US-1.2, US-1.3: every heading at its level, in ToC order', () => {
     assert.deepEqual(headings(result.content), [
@@ -105,7 +105,7 @@ describe('smoke book — "Normalise headings" on', () => {
 
 describe('smoke book — "Normalise headings" off', () => {
   let result: CompileResult;
-  before(() => { result = compileSmokeBook(false); });
+  beforeAll(() => { result = compileSmokeBook(false); });
 
   it('US-6.1: the wrapper gets its own heading instead of passing through', () => {
     const lines = headings(result.content);
@@ -117,7 +117,7 @@ describe('smoke book — "Normalise headings" off', () => {
 for (const normaliseHeadings of [true, false]) {
   describe(`smoke book — both values ("Normalise headings" ${normaliseHeadings ? 'on' : 'off'})`, () => {
     let result: CompileResult;
-    before(() => { result = compileSmokeBook(normaliseHeadings); });
+    beforeAll(() => { result = compileSmokeBook(normaliseHeadings); });
 
     it('US-5.2: no frontmatter reaches the output', () => {
       assert.doesNotMatch(result.content, /^tags:/m);

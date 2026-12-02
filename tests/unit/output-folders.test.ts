@@ -5,7 +5,7 @@
  * run before `entries.ts` exists.
  */
 
-import { describe, it } from 'node:test';
+import { describe, it } from 'vitest';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { foldersToIgnore } from '../../plugin/src/output-location.ts';

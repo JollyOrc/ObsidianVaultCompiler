@@ -5,7 +5,7 @@
  * manual check (AC-15). Written before the code.
  */
 
-import { describe, it } from 'node:test';
+import { describe, it } from 'vitest';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 

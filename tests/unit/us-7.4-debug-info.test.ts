@@ -3,7 +3,7 @@
  * the code.
  */
 
-import { describe, it } from 'node:test';
+import { describe, it } from 'vitest';
 import assert from 'node:assert/strict';
 
 describe('US-7.4 AC-13: the debug info text', () => {

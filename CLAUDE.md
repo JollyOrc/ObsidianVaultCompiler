@@ -288,11 +288,14 @@ check via Obsidian APIs and fail gracefully if absent.
 
 ```bash
 npm run typecheck
-npm run build
 npm run lint
-npm run test:unit
-npm run test:integration
+npm test                  # vitest: tests/unit, tests/fuzz, tests/tooling
+npm run test:integration  # vitest: tests/integration, tests/sanity
+npm run build             # all of the above, then the production bundle
 ```
+
+Report the pass counts of both test commands; a lower count than before is a
+finding, not noise (SCAR-023).
 
 Also run the manual smoke tests in `docs/technical/tests.md` §6 against the fixture vault
 `tests/fixtures/basic-vault/`.

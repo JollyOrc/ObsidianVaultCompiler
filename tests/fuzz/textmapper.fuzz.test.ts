@@ -7,7 +7,7 @@
  * type matches the declared signature.
  */
 
-import { describe, it } from 'node:test';
+import { describe, it } from 'vitest';
 import assert from 'node:assert/strict';
 import { mapAlt } from '../../plugin/src/textmapper.ts';
 

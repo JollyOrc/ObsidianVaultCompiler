@@ -7,7 +7,7 @@
  * `foldersToIgnore`, tests/unit/entry-settings.test.ts).
  */
 
-import { describe, it } from 'node:test';
+import { describe, it } from 'vitest';
 import assert from 'node:assert/strict';
 import { InMemoryVaultCompiler } from '../../plugin/src/compiler.ts';
 import type { CompileResult } from '../../plugin/src/compiler.ts';

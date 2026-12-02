@@ -121,7 +121,7 @@ ISC, and nothing else.
 
 | Tool | Purpose | Required |
 |---|---|---|
-| Node.js `node:test` (built-in) | Unit and integration tests — no additional test runner needed | Yes |
+| `vitest` 5.0.5 | Runs all tests (`plugin/vitest.config.ts`, 30 s per test), as in the sibling plugins (US-7.6, #144) | Yes |
 | Obsidian plugin test harness / manual vault smoke tests | Validate vault API calls and file output | Recommended |
 | Playwright or manual browser checks | Optional visual validation of generated PNGs | Optional |
 

@@ -12,7 +12,7 @@
  * later `---` rules, is returned as written.
  */
 
-import { describe, it } from 'node:test';
+import { describe, it } from 'vitest';
 import assert from 'node:assert/strict';
 import { splitFrontmatter } from '../../plugin/src/utils.ts';
 

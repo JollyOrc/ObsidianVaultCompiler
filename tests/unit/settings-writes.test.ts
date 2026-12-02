@@ -6,7 +6,7 @@
  * is the manual check of US-7.4 (AC-15).
  */
 
-import { describe, it } from 'node:test';
+import { describe, it } from 'vitest';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 

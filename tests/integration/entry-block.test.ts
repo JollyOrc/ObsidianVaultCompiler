@@ -10,7 +10,7 @@
  * lower case; absent = the defaults of the settings table).
  */
 
-import { describe, it } from 'node:test';
+import { describe, it } from 'vitest';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { InMemoryVaultCompiler } from '../../plugin/src/compiler.ts';

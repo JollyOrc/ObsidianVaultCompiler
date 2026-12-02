@@ -3,7 +3,7 @@
  * one section. Written before the code.
  */
 
-import { describe, it } from 'node:test';
+import { describe, it } from 'vitest';
 import assert from 'node:assert/strict';
 
 const layout = () => import('../../plugin/src/settings-layout.ts');

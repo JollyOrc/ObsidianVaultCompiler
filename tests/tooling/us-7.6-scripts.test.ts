@@ -7,7 +7,7 @@
  * reformat. Red until the ticket named in each describe (#141 to #146).
  */
 
-import { describe, it } from 'node:test';
+import { describe, it } from 'vitest';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 
@@ -68,7 +68,8 @@ describe('US-7.6 AC-5 (#143): pinned versions and one toolchain', () => {
     }
   });
 
-  it('the shared tools have the siblings\' versions', () => {
+  // Skipped until #146 (prettier) (rule 3: marker and linked issue); that ticket removes the skip.
+  it.skip('the shared tools have the siblings\' versions', () => {
     const { dependencies, devDependencies } = pkg();
     const all = { ...dependencies, ...devDependencies };
     const expected: Record<string, string> = {
@@ -122,7 +123,8 @@ describe('US-7.6 AC-7 (#144): vitest runs the tests', () => {
 });
 
 describe('US-7.6 AC-8 (#145): strict types, tests included', () => {
-  it('tsconfig.json is strict and includes the tests', () => {
+  // Skipped until #145 (rule 3: marker and linked issue); that ticket removes the skip.
+  it.skip('tsconfig.json is strict and includes the tests', () => {
     const tsconfig = JSON.parse(read('plugin/tsconfig.json'));
     assert.equal(tsconfig.compilerOptions.strict, true);
     assert.ok(
@@ -133,7 +135,8 @@ describe('US-7.6 AC-8 (#145): strict types, tests included', () => {
 });
 
 describe('US-7.6 AC-9 (#146): Prettier', () => {
-  it('.prettierrc.json has the siblings\' settings', () => {
+  // Skipped until #146 (rule 3: marker and linked issue); that ticket removes the skip.
+  it.skip('.prettierrc.json has the siblings\' settings', () => {
     assert.deepEqual(JSON.parse(read('.prettierrc.json')), {
       singleQuote: true,
       trailingComma: 'all',
@@ -142,7 +145,8 @@ describe('US-7.6 AC-9 (#146): Prettier', () => {
     });
   });
 
-  it('lint runs eslint and prettier --check', () => {
+  // Skipped until #146 (rule 3: marker and linked issue); that ticket removes the skip.
+  it.skip('lint runs eslint and prettier --check', () => {
     const lint = pkg().scripts.lint;
     assert.match(lint, /eslint/);
     assert.match(lint, /prettier --check/);

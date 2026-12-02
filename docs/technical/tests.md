@@ -913,10 +913,9 @@ Run from `plugin/`:
 ```bash
 npm run typecheck          # tsc -noEmit -skipLibCheck
 npm run lint               # eslint . (plugin sources and build scripts)
-npm run test:unit          # tests/unit + tests/fuzz
-npm run test:integration   # tests/integration + tests/sanity
-npm test                   # both test scripts
-npm run build              # typecheck → lint → test:unit → test:integration → bundle
+npm test                   # vitest: tests/unit + tests/fuzz + tests/tooling
+npm run test:integration   # vitest: tests/integration + tests/sanity
+npm run build              # typecheck → lint → test → test:integration → bundle
 npm run deploy             # copy the build into the fixture vault (only when asked)
 npm run release            # refuse a released version → build → zip (only when asked)
 ```

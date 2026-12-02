@@ -8,7 +8,7 @@
  * and wrappers that stop being pass-throughs when their frontmatter counts.
  */
 
-import { describe, it } from 'node:test';
+import { describe, it } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { InMemoryVaultCompiler } from '../../plugin/src/compiler.ts';

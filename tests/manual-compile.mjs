@@ -2,7 +2,7 @@
  * Compiles a vault folder outside Obsidian for a quick look at the output.
  *
  * Usage (from plugin/):
- *   node --loader ../txt-loader.mjs --experimental-strip-types ../tests/manual-compile.mjs <vault folder> [start note] [output file]
+ *   node --experimental-strip-types ../tests/manual-compile.mjs <vault folder> [start note] [output file]
  */
 import fs from 'node:fs';
 import path from 'node:path';

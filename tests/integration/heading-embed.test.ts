@@ -11,7 +11,7 @@
  *   - Missing heading anchor → warning comment + WarningDetail
  *   - Plain ![[file.md]] still embeds the whole file (regression guard)
  */
-import { describe, it } from 'node:test';
+import { describe, it } from 'vitest';
 import assert from 'node:assert/strict';
 import { InMemoryVaultCompiler } from '../../plugin/src/compiler.ts';
 

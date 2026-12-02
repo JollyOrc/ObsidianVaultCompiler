@@ -10,7 +10,7 @@
  * kept as written.
  */
 
-import { describe, it } from 'node:test';
+import { describe, it } from 'vitest';
 import assert from 'node:assert/strict';
 import { titleFromBasename } from '../../plugin/src/utils.ts';
 

@@ -6,7 +6,7 @@
  * map: the first caption, with `\`, `[` and `]` escaped, else empty.
  */
 
-import { describe, it } from 'node:test';
+import { describe, it } from 'vitest';
 import assert from 'node:assert/strict';
 import { mapAlt, parseMapDirectives } from '../../plugin/src/textmapper.ts';
 

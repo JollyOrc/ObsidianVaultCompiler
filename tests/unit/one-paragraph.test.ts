@@ -7,7 +7,7 @@
  * starts a block. One test per block start of the definition.
  */
 
-import { describe, it } from 'node:test';
+import { describe, it } from 'vitest';
 import assert from 'node:assert/strict';
 import { isOneParagraph } from '../../plugin/src/utils.ts';
 

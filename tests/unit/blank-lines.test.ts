@@ -3,7 +3,7 @@
  * Lines are joined with \n; `''` is an empty line.
  */
 
-import { describe, it } from 'node:test';
+import { describe, it } from 'vitest';
 import assert from 'node:assert/strict';
 import { tidyBlankLines } from '../../plugin/src/utils.ts';
 

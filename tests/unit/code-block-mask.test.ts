@@ -1,6 +1,6 @@
 /** KD-3 (US-6.6): the shared helpers for headings and code blocks. */
 
-import { describe, it } from 'node:test';
+import { describe, it } from 'vitest';
 import assert from 'node:assert/strict';
 import { codeBlockMask, codeLines, matchHeading, unclosedFence } from '../../plugin/src/utils.ts';
 
