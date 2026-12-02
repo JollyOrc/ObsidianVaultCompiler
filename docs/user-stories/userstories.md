@@ -2535,7 +2535,7 @@ refused: `Property compile-folder must be text`):
 
 ### US-7.6 The development toolchain matches the sibling plugins
 
-*Status: Done in code (2026-12-02: #141 to #146, commits `be252ec` to `9a59127`; the tickets close with the next release). Ready since 2026-12-02 (owner: Q1 yes — a classified `main.js` change from the esbuild upgrade is accepted under AC-6; Q2 yes — the licence list of AC-4). No change to what the plugin does; this story
+*Status: Released in 0.27.1 (2026-12-02, `fec2741`; #141 to #146 closed). Ready since 2026-12-02 (owner: Q1 yes — a classified `main.js` change from the esbuild upgrade is accepted under AC-6; Q2 yes — the licence list of AC-4). No change to what the plugin does; this story
 is about how it is built, tested and released. Source: the cross-plugin
 review of 2026-12-02 (findings PR-10, PR-12, PR-13, PR-15 and the owner's
 decision to align this repository's toolchain with Obsidian2Typst and Game
@@ -2911,6 +2911,65 @@ compilation
 - Unreadable files produce `<!-- Warning: Unreadable file: filename.md -->`.
 - Compilation continues after these warnings.
 - The final report lists all missing and unreadable references.
+
+### US-8.6 Outside text cannot break out of a comment
+
+*Status: Ready (2026-12-02, owner: "ok"). From [#148](https://github.com/JollyOrc/ObsidianVaultCompiler/issues/148)
+(found in the code while type-checking the tests, US-7.6 #145; not seen in a
+real compile). Owner's decisions 2026-12-02: Q1 every `--` becomes `- -`;
+Q2 every comment that holds outside text goes through the one function.*
+
+**As a** vault owner  
+**I want** every HTML comment the compiler writes to stay one comment, whatever
+text another plugin or a note's name puts into it  
+**So that** no stray text appears in my compiled book.
+
+Today (read in the code, 0.27.0): a map that fails to render gives
+`<!-- Warning: TextMapper placeholder — <message> -->`, with the renderer's
+error message as it is. A message `bad --> input` gives
+`<!-- Warning: TextMapper placeholder — bad --> input -->`: the comment ends
+after `bad`, and ` input -->` is text in the book. Note names go into three
+comments unchanged (`repeat of "<name>" omitted`, `Circular dependency
+avoided: <name>`, `Warning: Unreadable file: <name>`). Obsidian does not
+create names with `>`; a file named outside Obsidian may hold one (not
+measured).
+
+**Acceptance criteria**
+- **AC-1 One function.** The text that goes into a comment passes through one
+  function (rule 6). It replaces every `--` with `- -` until none is left, and
+  every line break (`\r\n`, `\n`, `\r`) with one space; everything else stays.
+  | Text | In the comment |
+  |---|---|
+  | `bad --> input` | `bad - -> input` |
+  | `x --!> y` | `x - -!> y` |
+  | `a---b` | `a- - -b` |
+  | `two` + line break + `lines` | `two lines` |
+  | `Fen Hare` | `Fen Hare` (unchanged) |
+- **AC-2 The renderer's message.** A map whose renderer fails with the
+  message `bad --> input` gives
+  `<!-- Warning: TextMapper placeholder — bad - -> input -->` and nothing after
+  it on that line.
+- **AC-3 Note names.** The note name in `repeat of "…" omitted`,
+  `Circular dependency avoided: …` and `Warning: Unreadable file: …` passes
+  through the function: a note `Part 1--Intro.md` that embeds itself gives
+  `<!-- Circular dependency avoided: Part 1- -Intro.md -->`.
+- **AC-4 Every comment.** Every comment the compiler writes into the book that
+  holds text from outside the compiler (a message, a name, a path) goes
+  through the function; a check over `plugin/src` finds no other place that
+  puts outside text between `<!--` and `-->`. The compiler's internal markers
+  (removed before output) are not comments of the book and are left as they
+  are.
+- **AC-5 One comment each.** In a compiled book with the cases of AC-2 and
+  AC-3, every `<!--` has its own `-->` and no text is left between comments
+  that was not in the notes.
+- **AC-6 Elsewhere unchanged.** The warnings file, the warning list and the
+  notices keep the message and the names as written; only the comments in the
+  book change. A book with no `--` and no line break in these texts compiles
+  byte-identical to 0.27.1.
+
+Readers (SCAR-040): Obsidian (a comment is hidden in reading view) and
+Obsidian2Typst (drops comments); both need each comment to be one well-formed
+comment, which AC-5 checks.
 
 ## Epic 9 — Entry data from note properties
 
