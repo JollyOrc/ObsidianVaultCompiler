@@ -2914,7 +2914,7 @@ compilation
 
 ### US-8.6 Outside text cannot break out of a comment
 
-*Status: Done in code (2026-12-02, #149; released with the next version). Ready since 2026-12-02 (owner: "ok"). From [#148](https://github.com/JollyOrc/ObsidianVaultCompiler/issues/148)
+*Status: Released in 0.27.2 (2026-12-02, `0357f34`; #148, #149 closed). Ready since 2026-12-02 (owner: "ok"). From [#148](https://github.com/JollyOrc/ObsidianVaultCompiler/issues/148)
 (found in the code while type-checking the tests, US-7.6 #145; not seen in a
 real compile). Owner's decisions 2026-12-02: Q1 every `--` becomes `- -`;
 Q2 every comment that holds outside text goes through the one function.
