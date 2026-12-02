@@ -2596,7 +2596,7 @@ ticket that changes the command it names.
 - **AC-5 Pinned versions and one toolchain.** `plugin/package.json` has no
   `^`, `~` or `latest`. The shared tools have the versions Game Card Creator
   and Obsidian2Typst use: `typescript` 5.9.3, `esbuild` 0.28.2, `eslint`
-  10.12.0, `@eslint/js` 10.0.1, `typescript-eslint` 8.71.2, `obsidian`
+  10.16.0, `@eslint/js` 10.0.1, `typescript-eslint` 8.74.0, `obsidian`
   1.14.4, `prettier` 3.9.10, `vitest` 5.0.5, `yaml` 2.9.1. `npm ci` installs
   exactly the lock file. `README.md` states the real requirement: Node.js
   22.13 or later (the highest of the tools' own `engines` in the 22 line:
@@ -2606,6 +2606,13 @@ ticket that changes the command it names.
   and the configuration switched on none of its rules (amended 2026-12-02 at
   #143, owner; 22.12 corrected to 22.13 the same day; revisit:
   [#147](https://github.com/JollyOrc/ObsidianVaultCompiler/issues/147)).
+  *(Amended 2026-12-02, owner, control project review PR-86: `eslint`
+  10.12.0 → 10.16.0 and `typescript-eslint` 8.71.2 → 8.74.0 in all three
+  plugins, for the `npm audit` findings in minimatch. Still reported:
+  cross-spawn 7.0.6 (critical, Windows batch files only, development tool
+  only; the fix is cross-spawn 8, which eslint does not yet accept) — not
+  forced, rechecked at the next tool update. `main.js` stays byte-identical
+  (AC-6); no release for this alone, owner's decision.)*
 - **AC-6 The shipped artefact is accounted for (SCAR-042).** The sha256 of
   `plugin/main.js` built from the same source is recorded before the first
   tool change and after each ticket. A difference without a source change is

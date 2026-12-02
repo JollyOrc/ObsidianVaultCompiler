@@ -90,9 +90,9 @@ describe('US-7.6 AC-5 (#143): pinned versions and one toolchain', () => {
     const expected: Record<string, string> = {
       typescript: '5.9.3',
       esbuild: '0.28.2',
-      eslint: '10.12.0',
+      eslint: '10.16.0',
       '@eslint/js': '10.0.1',
-      'typescript-eslint': '8.71.2',
+      'typescript-eslint': '8.74.0',
       obsidian: '1.14.4',
       prettier: '3.9.10',
       vitest: '5.0.5',
