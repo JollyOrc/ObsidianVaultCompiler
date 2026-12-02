@@ -13,6 +13,7 @@ import { describe, it } from 'vitest';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 import {
+  type FontFaceSource,
   embedFontFaces,
   getTextMapperPlugin,
   mapAssetName,
@@ -222,7 +223,7 @@ describe('US-4.8 AC-2: parseFontList', () => {
 describe('US-4.8 AC-3, AC-4: embedFontFaces', () => {
   const LIST = '"??", its-Bookerly, Bookerly, Inter, sans-serif';
   const BASE = 'app://obsidian.md/app.css';
-  const faces = [
+  const faces: FontFaceSource[] = [
     { family: '"Source Code Pro"', src: 'url("public/fonts/scp.ttf")', baseUrl: BASE, descriptors: {} },
     { family: 'Inter', src: 'url("public/fonts/c504.woff2") format("woff2")', baseUrl: BASE, descriptors: { 'font-weight': '100 900', 'font-style': 'normal' } },
     { family: 'INTER', src: 'url("public/fonts/01dc.woff2")', baseUrl: BASE, descriptors: { 'font-style': 'italic', 'unicode-range': 'U+0000-00FF' } },

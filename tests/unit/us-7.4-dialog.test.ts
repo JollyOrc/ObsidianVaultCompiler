@@ -65,16 +65,16 @@ describe('US-7.4 AC-4 (P1): what Compile saves', () => {
   const run = { startingFile: 'Chapter 2.md', outputFolder: 'Drafts', outputFile: 'compiledtext.md' };
   it('from the file menu: folder and filename, not the starting file', async () => {
     const { settingsAfterCompile } = await rules();
-    assert.deepEqual(settingsAfterCompile(run, 'file-menu'), { outputFolder: 'Drafts', outputFile: 'compiledtext.md' });
+    assert.deepEqual(settingsAfterCompile(run, 'file-menu', false), { outputFolder: 'Drafts', outputFile: 'compiledtext.md' });
   });
   it('from the ribbon or "Compile vault…": the starting file too', async () => {
     const { settingsAfterCompile } = await rules();
-    assert.deepEqual(settingsAfterCompile(run, 'settings'), run);
+    assert.deepEqual(settingsAfterCompile(run, 'settings', false), run);
   });
   it('the run is not changed (a copy is returned)', async () => {
     const { settingsAfterCompile } = await rules();
     const copy = { ...run };
-    const saved = settingsAfterCompile(copy, 'settings');
+    const saved = settingsAfterCompile(copy, 'settings', false);
     assert.notEqual(saved, copy);
     assert.deepEqual(copy, run);
   });

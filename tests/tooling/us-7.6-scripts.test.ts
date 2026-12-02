@@ -123,8 +123,7 @@ describe('US-7.6 AC-7 (#144): vitest runs the tests', () => {
 });
 
 describe('US-7.6 AC-8 (#145): strict types, tests included', () => {
-  // Skipped until #145 (rule 3: marker and linked issue); that ticket removes the skip.
-  it.skip('tsconfig.json is strict and includes the tests', () => {
+  it('tsconfig.json is strict and includes the tests', () => {
     const tsconfig = JSON.parse(read('plugin/tsconfig.json'));
     assert.equal(tsconfig.compilerOptions.strict, true);
     assert.ok(

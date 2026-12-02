@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 import type { OutputWriter } from './output-writer.ts';
 import { computeContentHash } from './utils.ts';
 
@@ -100,14 +99,20 @@ export function computePngDimensions(
   };
 }
 
+/** The part of Obsidian's `App` that holds the enabled community plugins (not in its public types). */
+interface AppWithPlugins {
+  plugins?: { plugins?: Record<string, TextMapperPluginLike | undefined> };
+}
+
 /**
  * US-4.2 | AC-1: the installed and enabled Text Mapper plugin, or null.
  *
  * Obsidian lists only enabled plugins in `app.plugins.plugins`; an entry
  * without `processMarkdown` is not a usable engine.
  */
-export function getTextMapperPlugin(app: any): TextMapperPluginLike | null {
-  const plugin = app?.plugins?.plugins?.['text-mapper'];
+export function getTextMapperPlugin(app: unknown): TextMapperPluginLike | null {
+  // Obsidian's public `App` type does not list `plugins`; read it as data.
+  const plugin = (app as AppWithPlugins | null | undefined)?.plugins?.plugins?.['text-mapper'];
   return plugin && typeof plugin.processMarkdown === 'function' ? plugin : null;
 }
 
@@ -399,7 +404,7 @@ export function readObsidianNoteFont(): string | null {
  * allow (US-4.10 AC-7).
  */
 export async function renderTextMapperBlock(
-  app: any,
+  app: unknown,
   code: string,
   destinationPath: string,
   writer: OutputWriter,

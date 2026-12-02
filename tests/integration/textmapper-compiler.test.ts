@@ -340,7 +340,7 @@ describe('US-4.7: identical text-mapper blocks are deduplicated', () => {
     const renderer = new SpyRenderer();
     const result = await new InMemoryVaultCompiler(files, { renderer }).compileAsync('index2compile.md');
     assert.equal(result.stats.mapsRendered, 1);
-    assert.ok(result.stats.mapsDeduplicated >= 1);
+    assert.ok((result.stats.mapsDeduplicated ?? 0) >= 1);
   });
 
   it('does not deduplicate two blocks with different sources', async () => {

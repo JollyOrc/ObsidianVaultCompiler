@@ -911,7 +911,7 @@ For every integration and manual test:
 Run from `plugin/`:
 
 ```bash
-npm run typecheck          # tsc -noEmit -skipLibCheck
+npm run typecheck          # tsc -noEmit -skipLibCheck, strict, over plugin/src and tests/
 npm run lint               # eslint . (plugin sources and build scripts)
 npm test                   # vitest: tests/unit + tests/fuzz + tests/tooling
 npm run test:integration   # vitest: tests/integration + tests/sanity

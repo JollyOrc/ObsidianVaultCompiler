@@ -157,7 +157,7 @@ describe('fuzz — buildPlaceholder', () => {
     for (let i = 0; i < SAMPLES; i++) {
       const errMsg = randomErrorMessage(rand);
       assert.doesNotThrow(
-        () => buildPlaceholder(errMsg),
+        () => buildPlaceholder('', errMsg),
         `buildPlaceholder threw for error: ${JSON.stringify(errMsg)}`,
       );
     }
@@ -167,7 +167,7 @@ describe('fuzz — buildPlaceholder', () => {
     const rand = lcg(0xdeadf00d);
     for (let i = 0; i < SAMPLES; i++) {
       const errMsg = randomErrorMessage(rand);
-      const result = buildPlaceholder(errMsg);
+      const result = buildPlaceholder('', errMsg);
       assert.ok(
         typeof result === 'string' && result.length > 0,
         `buildPlaceholder returned empty for error: ${JSON.stringify(errMsg)}`,
@@ -184,7 +184,7 @@ describe('fuzz — buildPlaceholder', () => {
     const rand = lcg(0xcafed00d);
     for (let i = 0; i < SAMPLES; i++) {
       const errMsg = randomErrorMessage(rand);
-      const result = buildPlaceholder(errMsg);
+      const result = buildPlaceholder('', errMsg);
       assert.doesNotMatch(
         result,
         /^```/m,

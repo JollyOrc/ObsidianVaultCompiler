@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 import { Notice, Plugin, TFile, apiVersion, normalizePath } from 'obsidian';
 import { InMemoryVaultCompiler } from './compiler.ts';
 import { completionNotice, parseListSetting } from './entries.ts';
@@ -35,11 +34,20 @@ import {
  * US-0.3 | AC-OL-2: true in the desktop app, where Node's `require` exists.
  */
 function isDesktopRuntime(): boolean {
-  return typeof (window as any).require === 'function';
+  return typeof (window as NodeWindow).require === 'function';
+}
+
+/** Electron's renderer has Node's `require` on `window` (desktop only; not in the DOM types). */
+type NodeWindow = Window & { require?: (id: string) => unknown };
+
+/** The part of Electron's `dialog` (from `@electron/remote`) the folder picker uses. */
+interface RemoteDialog {
+  showOpenDialog(options: { properties: string[]; title: string }): Promise<{ canceled: boolean; filePaths?: string[] }>;
 }
 
 export default class VaultCompilerPlugin extends Plugin {
-  settings: VaultCompilerSettings;
+  // Set in onload() (loadSettings) before any use; Obsidian constructs the plugin.
+  settings!: VaultCompilerSettings;
   /** US-7.4 | AC-12: the settings tab, flushed on unload. */
   private settingTab: VaultCompilerSettingTab | null = null;
 
@@ -128,7 +136,8 @@ export default class VaultCompilerPlugin extends Plugin {
    * `null` on mobile.
    */
   private getVaultRoot(): string | null {
-    const adapter = this.app.vault.adapter as any;
+    // Only the desktop FileSystemAdapter has getBasePath; checked before the call.
+    const adapter = this.app.vault.adapter as { getBasePath?: () => string };
     return typeof adapter.getBasePath === 'function' ? adapter.getBasePath() : null;
   }
 
@@ -136,7 +145,8 @@ export default class VaultCompilerPlugin extends Plugin {
    * US-0.3 | AC-OL-2: Node.js fs on the desktop app, `null` on mobile.
    */
   private getNodeFs(): WriterFs | null {
-    return isDesktopRuntime() ? (window as any).require('fs') : null;
+    // isDesktopRuntime() has just checked that `require` exists.
+    return isDesktopRuntime() ? ((window as NodeWindow).require!('fs') as WriterFs) : null;
   }
 
   /**
@@ -398,9 +408,9 @@ export default class VaultCompilerPlugin extends Plugin {
    * (US-7.3 | AC-4).
    */
   async pickOutputFolder(current: string): Promise<string | null> {
-    let remoteDialog: any;
+    let remoteDialog: RemoteDialog | undefined;
     try {
-      remoteDialog = (window as any).require?.('@electron/remote')?.dialog;
+      remoteDialog = ((window as NodeWindow).require?.('@electron/remote') as { dialog?: RemoteDialog } | undefined)?.dialog;
     } catch {
       remoteDialog = undefined;
     }

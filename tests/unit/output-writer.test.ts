@@ -54,7 +54,11 @@ class FakeVault implements WriterVault {
   }
 }
 
-function location(folder: string, file: string, folderExists = () => true): OutputLocation {
+function location(
+  folder: string,
+  file: string,
+  folderExists: (path: string) => boolean = () => true,
+): OutputLocation {
   const result = resolveOutputLocation({
     folder,
     file,

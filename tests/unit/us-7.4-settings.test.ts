@@ -74,13 +74,16 @@ describe('US-7.4 AC-11: the reset of one section', () => {
       startingFile: 'Book.md', outputFolder: 'Exports', outputFile: 'b.md', enableTextMapper: false,
       normaliseHeadings: true, mapFont: 'Georgia', tidyMapLabels: false, entryMarkerKeys: 'might',
       entryExcludeKeys: 'x', entryAssetKeys: 'y', expectCompiledFolders: 'Creatures', detailMarkerKeys: 'z',
+      encounterCalloutType: 'w', // added at #145: the type check found the key missing (US-9.6)
     };
     for (const section of SETTINGS_SECTIONS) {
-      const after = sectionReset(changed, section.name) as Record<string, unknown>;
+      const after: Record<string, unknown> = { ...sectionReset(changed, section.name) };
+      const defaults: Record<string, unknown> = { ...DEFAULT_SETTINGS };
+      const before: Record<string, unknown> = { ...changed };
       for (const key of Object.keys(changed)) {
         const expected = section.keys.includes(key as never)
-          ? (DEFAULT_SETTINGS as Record<string, unknown>)[key]
-          : (changed as Record<string, unknown>)[key];
+          ? defaults[key]
+          : before[key];
         assert.equal(after[key], expected, `${section.name}: ${key}`);
       }
     }

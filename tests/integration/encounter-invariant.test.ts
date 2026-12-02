@@ -170,7 +170,7 @@ describe('US-9.6 AC-12: the setting\'s row (SCAR-031, US-7.1 AC-S1, US-7.4)', ()
 
   it('US-9.6 AC-12: default encounter, in the section that holds detailMarkerKeys, directly after it', async () => {
     const { DEFAULT_SETTINGS, SETTINGS_SECTIONS } = await import('../../plugin/src/settings-layout.ts');
-    assert.equal((DEFAULT_SETTINGS as Record<string, unknown>).encounterCalloutType, 'encounter');
+    assert.equal(DEFAULT_SETTINGS.encounterCalloutType, 'encounter');
     const section = SETTINGS_SECTIONS.find(s => (s.keys as readonly string[]).includes('detailMarkerKeys'));
     assert.ok(section, 'the section of detailMarkerKeys');
     const keys = section.keys as readonly string[];
