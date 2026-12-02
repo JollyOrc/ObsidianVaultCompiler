@@ -2535,7 +2535,7 @@ refused: `Property compile-folder must be text`):
 
 ### US-7.6 The development toolchain matches the sibling plugins
 
-*Status: Ready (2026-12-02; owner: Q1 yes — a classified `main.js` change from the esbuild upgrade is accepted under AC-6; Q2 yes — the licence list of AC-4). No change to what the plugin does; this story
+*Status: Done in code (2026-12-02: #141 to #146, commits `be252ec` to `9a59127`; the tickets close with the next release). Ready since 2026-12-02 (owner: Q1 yes — a classified `main.js` change from the esbuild upgrade is accepted under AC-6; Q2 yes — the licence list of AC-4). No change to what the plugin does; this story
 is about how it is built, tested and released. Source: the cross-plugin
 review of 2026-12-02 (findings PR-10, PR-12, PR-13, PR-15 and the owner's
 decision to align this repository's toolchain with Obsidian2Typst and Game
