@@ -2599,8 +2599,13 @@ ticket that changes the command it names.
   10.12.0, `@eslint/js` 10.0.1, `typescript-eslint` 8.71.2, `obsidian`
   1.14.4, `prettier` 3.9.10, `vitest` 5.0.5, `yaml` 2.9.1. `npm ci` installs
   exactly the lock file. `README.md` states the real requirement: Node.js
-  22.12 or later (vitest 5's own `engines`). *(0.27.0: "Node.js 18 or
-  later", but the tests need 22.6 for `--experimental-strip-types`.)*
+  22.13 or later (the highest of the tools' own `engines` in the 22 line:
+  eslint 10 ^22.13, vitest 5 ^22.12). *(0.27.0: "Node.js 18 or later", but
+  the tests need 22.6 for `--experimental-strip-types`.)*
+  `eslint-plugin-obsidianmd` is dropped: no version installs with eslint 10,
+  and the configuration switched on none of its rules (amended 2026-12-02 at
+  #143, owner; 22.12 corrected to 22.13 the same day; revisit:
+  [#147](https://github.com/JollyOrc/ObsidianVaultCompiler/issues/147)).
 - **AC-6 The shipped artefact is accounted for (SCAR-042).** The sha256 of
   `plugin/main.js` built from the same source is recorded before the first
   tool change and after each ticket. A difference without a source change is

@@ -22,20 +22,28 @@ bundles no TextMapper code and no terrain files of its own.
 
 ## 2. Build and development tools
 
-| Tool | Purpose | Required |
-|---|---|---|
-| Node.js 16+ | Build, bundle and test the plugin | Yes |
-| npm or yarn | Package management | Yes |
-| TypeScript | Type-safe plugin source code | Recommended |
-| esbuild | Standard Obsidian plugin bundler (produces `main.js`) | Recommended |
-| Git | Version control and plugin release workflow | Recommended |
-| ESLint / Prettier | Code quality and formatting | Optional |
+Every version in `plugin/package.json` is exact, and `npm ci` installs
+exactly the lock file (US-7.6 AC-5, #143). The shared tools have the versions
+of the sibling plugins Game Card Creator and Obsidian2Typst.
 
-### Example install (development)
-```bash
-npm install --save-dev typescript esbuild obsidian
-npm install --save-dev @types/node
-```
+| Tool | Version | Purpose |
+|---|---|---|
+| Node.js | 22.13 or later | Build, bundle and test (eslint 10 needs ^22.13; vitest 5 ^22.12) |
+| npm | with Node | Package management (`npm ci`) |
+| `typescript` | 5.9.3 | Type check (`npm run typecheck`) |
+| `esbuild` | 0.28.2 | Bundler (produces `main.js` and `main.meta.json`) |
+| `eslint`, `@eslint/js` | 10.12.0, 10.0.1 | Lint (`npm run lint`) |
+| `typescript-eslint` | 8.71.2 | TypeScript rules for ESLint |
+| `globals` | 17.13.0 | Browser and Node globals for the ESLint config |
+| `obsidian` | 1.14.4 | Type definitions of the Obsidian API |
+| `@types/node` | 22.20.5 | Type definitions of Node |
+| Git | any | Version control and the release workflow |
+
+`eslint-plugin-obsidianmd` was dropped on 2026-12-02: no version installs with
+eslint 10, and none of its rules were switched on
+([#147](https://github.com/JollyOrc/ObsidianVaultCompiler/issues/147)).
+An upgrade changes the bundle's bytes; its sha256 is recorded and the
+difference classified (SCAR-042; US-7.6 AC-6).
 
 ## 3. Plugin source/runtime modules
 
@@ -120,9 +128,9 @@ ISC, and nothing else.
 ## 7. Summary
 
 Minimum plugin build:
-- Node.js 16+
-- TypeScript + esbuild
-- `obsidian` package
+- Node.js 22.13 or later
+- the exact versions of `plugin/package.json` (`npm ci`)
 
 Maps additionally need the Text Mapper community plugin installed and enabled
-in the vault. The plugin has no runtime npm dependencies.
+in the vault. The plugin's one runtime npm package, `yaml`, is bundled into
+`main.js` (section 3).

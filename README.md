@@ -64,7 +64,7 @@ How to install and use the plugin: [`manual/manual.md`](manual/manual.md).
 
 ### Build it yourself
 
-Requires Node.js 18 or later.
+Requires Node.js 22.13 or later.
 
 ```bash
 cd plugin

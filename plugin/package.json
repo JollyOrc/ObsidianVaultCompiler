@@ -19,15 +19,14 @@
   "keywords": [],
   "license": "Unlicense",
   "devDependencies": {
-    "@eslint/js": "^9.39.4",
-    "@types/node": "^22.15.17",
-    "esbuild": "0.25.5",
-    "eslint": "^9.39.4",
-    "eslint-plugin-obsidianmd": "^0.4.0",
-    "globals": "^17.6.0",
-    "obsidian": "latest",
-    "typescript": "^5.8.3",
-    "typescript-eslint": "^8.59.1"
+    "@eslint/js": "10.0.1",
+    "@types/node": "22.20.5",
+    "esbuild": "0.28.2",
+    "eslint": "10.12.0",
+    "globals": "17.13.0",
+    "obsidian": "1.14.4",
+    "typescript": "5.9.3",
+    "typescript-eslint": "8.71.2"
   },
   "dependencies": {
     "yaml": "2.9.1"

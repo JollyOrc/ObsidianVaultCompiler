@@ -89,7 +89,7 @@ describe('US-7.6 AC-5 (#143): pinned versions and one toolchain', () => {
 
   it('the README states the real Node requirement', () => {
     const readme = read('README.md');
-    assert.match(readme, /Node\.js 22\.12 or later/);
+    assert.match(readme, /Node\.js 22\.13 or later/); // AC-5 amended at #143 (eslint 10)
     assert.doesNotMatch(readme, /Node\.js 18/);
   });
 });

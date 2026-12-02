@@ -140,7 +140,9 @@ names, book or vault titles, local paths or e-mail addresses (SCAR-035).
 
 ## Code style
 
-Shared rules, plus: `eslint-plugin-obsidianmd`, with all findings resolved
+Shared rules. `eslint-plugin-obsidianmd` was dropped on 2026-12-02 (no
+version installs with eslint 10, and none of its rules were on; to revisit:
+[#147](https://github.com/JollyOrc/ObsidianVaultCompiler/issues/147)). Lint findings are resolved
 before release.
 
 ---
@@ -219,7 +221,7 @@ npm run dev        # watch mode: compile src/main.ts → main.js
 npm run build      # type check, lint, all tests, production bundle (main.js only)
 npm run deploy     # copy the build to the fixture vault or OBSIDIAN_PLUGIN_DIR
 npm run release    # refuse a released version, build, write the release zip
-npm run lint       # ESLint with eslint-plugin-obsidianmd
+npm run lint       # ESLint (typescript-eslint)
 npm version <x.y.z> # set the version in package, manifest and versions.json
 ```
 
