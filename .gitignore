@@ -9,12 +9,12 @@ data.json
 # settings, the deployed plugin and compiled output stay out of the repository
 /tests/fixtures/basic-vault/.obsidian/
 /tests/fixtures/basic-vault/Export/
-# Public copy built by development/scripts/prepare-github-publish.sh (its own repository)
+# The former generated public copy (retired 2026-12-02; this repository is public now)
 /github-publish/
 
 # init.d working state (CLAUDE.md, agent rule 9) and private local instructions
 docs/state/
 CLAUDE.local.md
 
-# Private word list for the public-copy check (WP-10, 2026-12-02)
+# Private word list read by development/scripts/check-private-words.sh (never commit)
 development/scripts/private-words.sh
