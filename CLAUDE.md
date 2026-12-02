@@ -61,7 +61,7 @@ project rule V6); 4 to 8 → V1 to V5; 9 → 3.
 - **Rule 1.** The source of truth is `userstories.md`.
 - **Rule 2.** Never modify notes under `tests/fixtures/basic-vault/` except
   configured compiler output and assets; a fixture change is a test change
-  (steps 1–2). The example vault `Example Vault/` was removed on 2026-10-30
+  (steps 1–2). The former example vault (real notes) was removed on 2026-10-30
   because it held real data (SCAR-035); its leftovers in tests and documents
   were replaced in [#87](https://github.com/JollyOrc/ObsidianVaultCompiler/issues/87) (closed).
 - **Rules 6 to 8.** The compiled markdown is valid for its named reader

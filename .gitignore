@@ -15,3 +15,6 @@ data.json
 # init.d working state (CLAUDE.md, agent rule 9) and private local instructions
 docs/state/
 CLAUDE.local.md
+
+# Private word list for the public-copy check (WP-10, 2026-12-02)
+development/scripts/private-words.sh

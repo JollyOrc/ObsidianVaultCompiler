@@ -11,8 +11,16 @@ readonly ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 readonly OUT="${ROOT}/github-publish"
 readonly TEMPLATES="${ROOT}/development/publish"
 
-# Words that must not appear in the published copy (checked at the end).
-readonly FORBIDDEN='user|user|employer|Book|Vault|Example Vault|Artist|Artist'
+# The words that must not appear in the published copy (checked at the end)
+# and their replacements (FORBIDDEN, REPLACE) live in a git-ignored file, so
+# the list itself is never published.
+readonly PRIVATE_WORDS="${ROOT}/development/scripts/private-words.sh"
+if [[ ! -f "${PRIVATE_WORDS}" ]]; then
+  echo "prepare-github-publish: ${PRIVATE_WORDS} is missing" >&2
+  exit 1
+fi
+# shellcheck source=/dev/null
+source "${PRIVATE_WORDS}"
 # The GitHub account name, spelt exactly so, is public (repository address,
 # manifest author) and the only allowed match of FORBIDDEN; the local user
 # name in paths is lowercase and stays forbidden.
@@ -63,15 +71,7 @@ main() {
   # Replace personal names in every text file (longest phrases first).
   find "${OUT}" -type f \( -name '*.md' -o -name '*.ts' -o -name '*.mjs' \
     -o -name '*.json' -o -name '*.css' -o -name '.gitignore' -o -name 'LICENSE' \) \
-    -print0 | xargs -0 perl -pi -e '
-      s/Example Vault/Example Vault/g;
-      s/My Book/My Book/g;
-      s/Example Vault/Example Vault/g;
-      s/user/user/g;
-      s/Artist/Artist/g;
-      s/Vault/Vault/g;
-      s/Book/Book/g;
-    '
+    -print0 | xargs -0 perl -pi -e "${REPLACE}"
 
   # Stop when anything personal is left.
   if (cd "${OUT}" && grep -rIEin --exclude-dir=.git "${FORBIDDEN}" .) \
