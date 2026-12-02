@@ -216,17 +216,20 @@ The build must produce `main.js` in the plugin root.
 ```bash
 npm install
 npm run dev        # watch mode: compile src/main.ts → main.js
-npm run build      # type check + production bundle
+npm run build      # type check, lint, all tests, production bundle (main.js only)
+npm run deploy     # copy the build to the fixture vault or OBSIDIAN_PLUGIN_DIR
+npm run release    # refuse a released version, build, write the release zip
 npm run lint       # ESLint with eslint-plugin-obsidianmd
-npm run version    # bump version and update versions.json
+npm version <x.y.z> # set the version in package, manifest and versions.json
 ```
 
-Use `npm run build` before every release. Use `npm run dev` during local development.
+`npm run build` writes nothing but `plugin/main.js`; deploy and release run
+only when called. Use `npm run dev` during local development.
 Do not manually edit generated `main.js`; change TypeScript source and rebuild.
 
 ### Local development workflow
 
-1. `npm run deploy` (also part of `npm run build`) copies `main.js`,
+1. `npm run deploy` (after `npm run build` or `npm run dev`) copies `main.js`,
    `manifest.json` and `styles.css` to
    `tests/fixtures/basic-vault/.obsidian/plugins/obsidian-vault-compiler/`, or
    to `OBSIDIAN_PLUGIN_DIR` when set.
@@ -306,10 +309,11 @@ least `0.0.1`, a new feature `0.1`.
    committing or tagging (rule 14); staging is its own command at the commit.
 2. Write `releases/v<version>.md` (contents: shared rules, "Versioning";
    issues as `#n`).
-3. Run `npm run build`. It stops on any type, lint or test failure; otherwise it
-   bundles, deploys to the fixture vault, writes
-   `releases/obsidian-vault-compiler-v<version>.zip` and updates
-   `releases/RELEASES.md` (hand-written notes are kept).
+3. Run `npm run release`. It refuses (exit 1, nothing written) when
+   `releases/obsidian-vault-compiler-v<version>.zip` exists; otherwise it runs
+   `npm run build`, which stops on any type, lint or test failure, then writes
+   the zip (the same files give the same bytes) and updates
+   `releases/RELEASES.md` (hand-written notes are kept). It does not deploy.
 4. Run `development/scripts/check-private-words.sh`; on the user's go, push
    (`main` and the tag), then create the GitHub release tagged with the exact
    version number.

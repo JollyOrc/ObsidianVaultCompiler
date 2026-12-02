@@ -73,15 +73,17 @@ npm run build
 ```
 
 `npm run build` type-checks, lints and runs the whole test suite before it
-bundles `plugin/main.js`; it stops at the first failure. To copy the build
-straight into a vault, set `OBSIDIAN_PLUGIN_DIR`:
+bundles `plugin/main.js`; it stops at the first failure and writes nothing
+else. To copy the build into a vault, run `npm run deploy` with
+`OBSIDIAN_PLUGIN_DIR` set:
 
 ```bash
-OBSIDIAN_PLUGIN_DIR="/path/to/vault/.obsidian/plugins/obsidian-vault-compiler" npm run build
+OBSIDIAN_PLUGIN_DIR="/path/to/vault/.obsidian/plugins/obsidian-vault-compiler" npm run deploy
 ```
 
-Without it, the build goes into the fixture vault `tests/fixtures/basic-vault/`;
-open that folder as a vault in Obsidian to try the plugin.
+Without it, `npm run deploy` copies the build into the fixture vault
+`tests/fixtures/basic-vault/`; open that folder as a vault in Obsidian to try
+the plugin.
 
 Other commands (run in `plugin/`): `npm test`, `npm run test:unit`,
 `npm run test:integration`, `npm run lint`, `npm run typecheck`, and

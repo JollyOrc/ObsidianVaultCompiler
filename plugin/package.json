@@ -11,7 +11,7 @@
     "test:unit": "node --loader ../txt-loader.mjs --experimental-strip-types --test '../tests/unit/*.test.ts' '../tests/fuzz/*.test.ts'",
     "test:integration": "node --loader ../txt-loader.mjs --experimental-strip-types --test '../tests/integration/*.test.ts' '../tests/sanity/*.test.ts'",
     "test": "npm run test:unit && npm run test:integration",
-    "build": "npm run typecheck && npm run lint && npm test && node esbuild.config.mjs production && npm run deploy && npm run release",
+    "build": "npm run typecheck && npm run lint && npm run test:unit && npm run test:integration && node esbuild.config.mjs production",
     "deploy": "node deploy.mjs",
     "release": "node release.mjs",
     "version": "node version-bump.mjs"

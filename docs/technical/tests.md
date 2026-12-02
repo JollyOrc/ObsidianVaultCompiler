@@ -860,8 +860,8 @@ frontmatter or the pass-through in the fixture fails it).
 ## 6. Manual smoke tests in Obsidian
 
 Vault: `tests/fixtures/basic-vault/` (since 2026-10-30; the former example
-vault held real data and was removed, SCAR-035). `npm run build` deploys the
-plugin there; set the output folder to `Export` (ignored by git) so no
+vault held real data and was removed, SCAR-035). `npm run build` followed by
+`npm run deploy` puts the plugin there; set the output folder to `Export` (ignored by git) so no
 compiled file lands beside the fixture notes, which the fixture integration
 test reads.
 
@@ -916,13 +916,17 @@ npm run lint               # eslint . (plugin sources and build scripts)
 npm run test:unit          # tests/unit + tests/fuzz
 npm run test:integration   # tests/integration + tests/sanity
 npm test                   # both test scripts
-npm run build              # typecheck → lint → test → bundle → deploy → release
+npm run build              # typecheck → lint → test:unit → test:integration → bundle
+npm run deploy             # copy the build into the fixture vault (only when asked)
+npm run release            # refuse a released version → build → zip (only when asked)
 ```
 
 `npm run build` stops at the first failing step, so a type error, a lint error
-or a failing test leaves `main.js`, the deployed copy in the example vault and
-`releases/` unchanged (proven 2026-10-27 with a deliberately failing test,
-T-7.1-B). `deploy` (`plugin/deploy.mjs`) copies `main.js`, `manifest.json`
+or a failing test leaves `main.js` unchanged (proven 2026-10-27 with a
+deliberately failing test, T-7.1-B); it writes nothing but `main.js`
+(US-7.6, #141). `npm run release` refuses, with exit 1 and nothing written,
+when the version's zip exists, and writes the same bytes for the same files.
+`deploy` (`plugin/deploy.mjs`) copies `main.js`, `manifest.json`
 and `styles.css` into
 `tests/fixtures/basic-vault/.obsidian/plugins/obsidian-vault-compiler/`, or
 into `OBSIDIAN_PLUGIN_DIR` when set, so the version Obsidian shows is always

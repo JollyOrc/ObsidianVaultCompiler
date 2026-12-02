@@ -1,6 +1,10 @@
 /**
  * release.mjs — Post-build release packager
  *
+ * 0. Refuses when releases/<plugin-id>-v<version>.zip exists (exit 1, nothing
+ *    written: a released version is never rebuilt), then runs `npm run build`
+ *    (the whole gate and the production bundle; it stops on any failure).
+ *
  * 1. Creates releases/<plugin-id>-v<version>.zip containing main.js,
  *    manifest.json, styles.css — everything needed to install the plugin
  *    into any Obsidian vault's .obsidian/plugins/<id>/ directory.
@@ -11,13 +15,15 @@
  * 3. Rewrites releases/RELEASES.md listing the last 5 versions with links
  *    to their release notes and zip files.
  *
- * Usage: called automatically by `npm run build` → `npm run release`.
- *   Can also be run standalone: node release.mjs
+ * Usage: `npm run release` (only when asked; `npm run build` never calls it).
+ * The zip writer is in release-lib.mjs; the same files give the same bytes.
  */
 
+import { execSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { buildZip, releaseRefusal } from './release-lib.mjs';
 
 const __dirname   = dirname(fileURLToPath(import.meta.url));
 const root        = resolve(__dirname, '..');
@@ -27,82 +33,6 @@ const releasesDir = join(root, 'releases');
 // ─── helpers ──────────────────────────────────────────────────────────────────
 
 function readJson(p) { return JSON.parse(readFileSync(p, 'utf8')); }
-
-/** Minimal pure-JS ZIP writer (no dependencies). Stores files uncompressed. */
-function buildZip(entries) {
-  const localHeaders = [];
-  const centralHeaders = [];
-  let offset = 0;
-
-  for (const { name, data } of entries) {
-    const nameBytes = Buffer.from(name, 'utf8');
-    const crc       = crc32(data);
-    const size      = data.length;
-    const date      = dosDateTime(new Date());
-
-    const local = Buffer.alloc(30 + nameBytes.length);
-    local.writeUInt32LE(0x04034b50, 0);
-    local.writeUInt16LE(20, 4); local.writeUInt16LE(0, 6); local.writeUInt16LE(0, 8);
-    local.writeUInt32LE(date, 10); local.writeUInt32LE(crc, 14);
-    local.writeUInt32LE(size, 18); local.writeUInt32LE(size, 22);
-    local.writeUInt16LE(nameBytes.length, 26); local.writeUInt16LE(0, 28);
-    nameBytes.copy(local, 30);
-
-    localHeaders.push({ local, data, nameBytes, crc, size, date, offset });
-    offset += local.length + size;
-  }
-
-  for (const e of localHeaders) {
-    const cd = Buffer.alloc(46 + e.nameBytes.length);
-    cd.writeUInt32LE(0x02014b50, 0);
-    cd.writeUInt16LE(20, 4); cd.writeUInt16LE(20, 6);
-    cd.writeUInt16LE(0, 8); cd.writeUInt16LE(0, 10);
-    cd.writeUInt32LE(e.date, 12); cd.writeUInt32LE(e.crc, 16);
-    cd.writeUInt32LE(e.size, 20); cd.writeUInt32LE(e.size, 24);
-    cd.writeUInt16LE(e.nameBytes.length, 28);
-    cd.writeUInt16LE(0, 30); cd.writeUInt16LE(0, 32);
-    cd.writeUInt16LE(0, 34); cd.writeUInt16LE(0, 36);
-    cd.writeUInt32LE(0, 38); cd.writeUInt32LE(e.offset, 42);
-    e.nameBytes.copy(cd, 46);
-    centralHeaders.push(cd);
-  }
-
-  const centralOffset = offset;
-  const centralSize   = centralHeaders.reduce((s, b) => s + b.length, 0);
-  const eocd = Buffer.alloc(22);
-  eocd.writeUInt32LE(0x06054b50, 0);
-  eocd.writeUInt16LE(0, 4); eocd.writeUInt16LE(0, 6);
-  eocd.writeUInt16LE(localHeaders.length, 8);
-  eocd.writeUInt16LE(localHeaders.length, 10);
-  eocd.writeUInt32LE(centralSize, 12); eocd.writeUInt32LE(centralOffset, 16);
-  eocd.writeUInt16LE(0, 20);
-
-  return Buffer.concat([
-    ...localHeaders.flatMap(e => [e.local, e.data]),
-    ...centralHeaders,
-    eocd,
-  ]);
-}
-
-function dosDateTime(d) {
-  const time = ((d.getHours() & 0x1f) << 11) | ((d.getMinutes() & 0x3f) << 5) | ((d.getSeconds() >> 1) & 0x1f);
-  const date = (((d.getFullYear() - 1980) & 0x7f) << 9) | (((d.getMonth() + 1) & 0x0f) << 5) | (d.getDate() & 0x1f);
-  return (date << 16) | time;
-}
-
-function crc32(buf) {
-  if (!crc32.table) {
-    crc32.table = new Uint32Array(256);
-    for (let i = 0; i < 256; i++) {
-      let c = i;
-      for (let j = 0; j < 8; j++) c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1);
-      crc32.table[i] = c;
-    }
-  }
-  let crc = 0xffffffff;
-  for (let i = 0; i < buf.length; i++) crc = crc32.table[(crc ^ buf[i]) & 0xff] ^ (crc >>> 8);
-  return (crc ^ 0xffffffff) >>> 0;
-}
 
 function sortVersions(vs) {
   return [...vs].sort((a, b) => {
@@ -122,6 +52,14 @@ const zipName      = `${id}-v${version}.zip`;
 const notesName    = `v${version}.md`;
 const zipPath      = join(releasesDir, zipName);
 const notesPath    = join(releasesDir, notesName);
+
+// 0. Refuse a released version; then the whole gate and the bundle ----------
+const refusal = releaseRefusal(`releases/${zipName}`, existsSync(zipPath));
+if (refusal) {
+  console.error(refusal);
+  process.exit(1);
+}
+execSync('npm run build', { cwd: pluginDir, stdio: 'inherit' });
 
 mkdirSync(releasesDir, { recursive: true });
 
