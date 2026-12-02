@@ -187,8 +187,8 @@ describe('US-9.6 AC-12: the setting\'s row (SCAR-031, US-7.1 AC-S1, US-7.4)', ()
 
   it('US-9.6 AC-12: the row is a text field like detailMarkerKeys (same ROWS table, same commit rule)', () => {
     const tab = read('settings-tab.ts');
-    assert.match(tab, /encounterCalloutType: \{ name: STRINGS\.tab\.encounterCallout, desc: STRINGS\.tab\.encounterCalloutDesc \}/);
-    assert.match(tab, /detailMarkerKeys: \{ name: STRINGS\.tab\.detailMarker/);
+    assert.match(tab, /encounterCalloutType: \{\s*name: STRINGS\.tab\.encounterCallout,\s*desc: STRINGS\.tab\.encounterCalloutDesc,?\s*\}/);
+    assert.match(tab, /detailMarkerKeys: \{\s*name: STRINGS\.tab\.detailMarker/);
   });
 
   it('US-9.6 AC-12: main.ts passes the setting unchanged and decides nothing about encounters (SCAR-031)', () => {

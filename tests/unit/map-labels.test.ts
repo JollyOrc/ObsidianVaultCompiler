@@ -295,7 +295,7 @@ describe('US-4.9 AC-7: one setting, on by default, read at compile time', () => 
   it('the setting defaults to true and is passed to the renderer', () => {
     // US-7.4 AC-11 (amended at G2): the default is in settings-layout.ts.
     assert.match(readFileSync(new URL('src/settings-layout.ts', root), 'utf8'), /tidyMapLabels: true/);
-    assert.match(main, /renderTextMapperBlock\(this\.app, code, destinationPath, writer, mapFont, this\.settings\.tidyMapLabels\)/);
+    assert.match(main, /renderTextMapperBlock\(\s*this\.app,\s*code,\s*destinationPath,\s*writer,\s*mapFont,\s*this\.settings\.tidyMapLabels,?\s*\)/);
   });
 
   it('the renderer tidies only when the setting is on', () => {

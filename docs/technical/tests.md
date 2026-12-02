@@ -912,7 +912,7 @@ Run from `plugin/`:
 
 ```bash
 npm run typecheck          # tsc -noEmit -skipLibCheck, strict, over plugin/src and tests/
-npm run lint               # eslint . (plugin sources and build scripts)
+npm run lint               # eslint . and prettier --check (code and JSON; .prettierignore)
 npm test                   # vitest: tests/unit + tests/fuzz + tests/tooling
 npm run test:integration   # vitest: tests/integration + tests/sanity
 npm run build              # typecheck → lint → test → test:integration → bundle

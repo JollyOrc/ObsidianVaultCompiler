@@ -318,6 +318,6 @@ describe('US-4.8 AC-5, AC-6: one place builds and parses map names; fonts are pr
     assert.ok(calls[0].index! < main.indexOf('new InMemoryVaultCompiler('));
     // Narrowed by T-4.9-A: the key now also records tidying (US-4.9 AC-9).
     assert.match(main, /mapFontKey: mapImageKey\(mapFont\.key, this\.settings\.tidyMapLabels\)/);
-    assert.match(main, /renderTextMapperBlock\(this\.app, code, destinationPath, writer, mapFont, /);
+    assert.match(main, /renderTextMapperBlock\(\s*this\.app,\s*code,\s*destinationPath,\s*writer,\s*mapFont,\s*/);
   });
 });

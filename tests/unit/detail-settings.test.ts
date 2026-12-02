@@ -55,7 +55,7 @@ describe('US-9.5: main.ts decides nothing about details (SCAR-031)', () => {
   it('the settings row exists, in Entry data, and commits like every text row', () => {
     const tab = readFileSync(new URL('../../plugin/src/settings-tab.ts', import.meta.url), 'utf8');
     const strings = readFileSync(new URL('../../plugin/src/strings.ts', import.meta.url), 'utf8');
-    assert.match(tab, /detailMarkerKeys: \{ name: STRINGS\.tab\.detailMarker/);
+    assert.match(tab, /detailMarkerKeys: \{\s*name: STRINGS\.tab\.detailMarker/);
     assert.match(strings, /detailMarker: 'Detail marker keys'/);
     assert.match(readFileSync(new URL('../../plugin/src/settings-layout.ts', import.meta.url), 'utf8'), /'detailMarkerKeys'[,\]]/); // #135: narrowed to the criterion (in Entry data), not "last" (SCAR-023)
   });

@@ -68,8 +68,7 @@ describe('US-7.6 AC-5 (#143): pinned versions and one toolchain', () => {
     }
   });
 
-  // Skipped until #146 (prettier) (rule 3: marker and linked issue); that ticket removes the skip.
-  it.skip('the shared tools have the siblings\' versions', () => {
+  it('the shared tools have the siblings\' versions', () => {
     const { dependencies, devDependencies } = pkg();
     const all = { ...dependencies, ...devDependencies };
     const expected: Record<string, string> = {
@@ -134,8 +133,7 @@ describe('US-7.6 AC-8 (#145): strict types, tests included', () => {
 });
 
 describe('US-7.6 AC-9 (#146): Prettier', () => {
-  // Skipped until #146 (rule 3: marker and linked issue); that ticket removes the skip.
-  it.skip('.prettierrc.json has the siblings\' settings', () => {
+  it('.prettierrc.json has the siblings\' settings', () => {
     assert.deepEqual(JSON.parse(read('.prettierrc.json')), {
       singleQuote: true,
       trailingComma: 'all',
@@ -144,8 +142,7 @@ describe('US-7.6 AC-9 (#146): Prettier', () => {
     });
   });
 
-  // Skipped until #146 (rule 3: marker and linked issue); that ticket removes the skip.
-  it.skip('lint runs eslint and prettier --check', () => {
+  it('lint runs eslint and prettier --check', () => {
     const lint = pkg().scripts.lint;
     assert.match(lint, /eslint/);
     assert.match(lint, /prettier --check/);

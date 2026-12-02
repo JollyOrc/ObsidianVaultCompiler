@@ -7,7 +7,8 @@
   "scripts": {
     "dev": "node esbuild.config.mjs",
     "typecheck": "tsc -noEmit -skipLibCheck",
-    "lint": "eslint .",
+    "lint": "eslint . && prettier --check .. --ignore-path ../.gitignore --ignore-path ../.prettierignore",
+    "format": "prettier --write .. --ignore-path ../.gitignore --ignore-path ../.prettierignore",
     "test": "vitest run tests/unit tests/fuzz tests/tooling",
     "test:integration": "vitest run tests/integration tests/sanity",
     "build": "npm run typecheck && npm run lint && npm test && npm run test:integration && node esbuild.config.mjs production",
@@ -28,6 +29,7 @@
     "typescript-eslint": "8.71.2"
   },
   "dependencies": {
+    "prettier": "3.9.10",
     "vitest": "5.0.5",
     "yaml": "2.9.1"
   }

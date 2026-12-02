@@ -1,0 +1,12 @@
+# As in Game Card Creator and Obsidian2Typst (US-7.6, #146): code and JSON are
+# formatted; Markdown, documents, archives and generated files are left as written.
+node_modules
+main.js
+main.meta.json
+package-lock.json
+releases
+scars
+docs
+development
+*.md
+tests/fixtures

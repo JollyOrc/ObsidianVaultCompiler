@@ -221,7 +221,8 @@ npm run dev        # watch mode: compile src/main.ts → main.js
 npm run build      # type check, lint, all tests, production bundle (main.js only)
 npm run deploy     # copy the build to the fixture vault or OBSIDIAN_PLUGIN_DIR
 npm run release    # refuse a released version, build, write the release zip
-npm run lint       # ESLint (typescript-eslint)
+npm run lint       # ESLint (typescript-eslint) and prettier --check
+npm run format     # Prettier rewrites code and JSON (siblings' settings)
 npm version <x.y.z> # set the version in package, manifest and versions.json
 ```
 

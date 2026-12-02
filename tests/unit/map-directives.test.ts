@@ -216,7 +216,7 @@ describe('US-4.10 AC-6: with "Tidy map labels" (US-4.9)', () => {
     assert.ok(at('parseMapDirectives(code)') > 0, 'directives read from the block source');
     // SCAR-023: the whole statement, at function level (two spaces), so the
     // directives run with tidying on and off and always read the block source.
-    assert.match(body, /\n {2}const directives = applyMapDirectives\(svg, mapDocId\(code\), parseMapDirectives\(code\)\);\n/,
+    assert.match(body, /\n {2}const directives = applyMapDirectives\(\s*svg,\s*mapDocId\(code\),\s*parseMapDirectives\(code\),?\s*\);\n/,
       'directives also run with tidying off');
   });
 });

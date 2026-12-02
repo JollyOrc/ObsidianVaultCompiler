@@ -235,7 +235,7 @@ describe('US-5.2 AC-1: every note read goes through the frontmatter rule (SCAR-0
     const src = fs.readFileSync(new URL('../../plugin/src/compiler.ts', import.meta.url), 'utf8');
     const reads = src.match(/this\.files\.get\(/g) ?? [];
     assert.equal(reads.length, 1, 'only readNote may call this.files.get(');
-    const readNote = src.match(/private readNote\([^)]*\)[^{]*\{([\s\S]*?)\n  \}/);
+    const readNote = src.match(/private readNote\([^)]*\)(?::\s*\{[^}]*\})?\s*\{([\s\S]*?)\n  \}/);
     assert.ok(readNote, 'readNote exists');
     assert.match(readNote[1], /splitFrontmatter\(this\.files\.get\(path\)!\)/);
   });

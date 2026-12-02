@@ -35,6 +35,8 @@ of the sibling plugins Game Card Creator and Obsidian2Typst.
 | `eslint`, `@eslint/js` | 10.12.0, 10.0.1 | Lint (`npm run lint`) |
 | `typescript-eslint` | 8.71.2 | TypeScript rules for ESLint |
 | `globals` | 17.13.0 | Browser and Node globals for the ESLint config |
+| `prettier` | 3.9.10 | Formatting, checked in `npm run lint` (`.prettierrc.json` as the siblings'; Markdown and documents left as written) |
+| `vitest` | 5.0.5 | Test runner (section 6) |
 | `obsidian` | 1.14.4 | Type definitions of the Obsidian API |
 | `@types/node` | 22.20.5 | Type definitions of Node |
 | Git | any | Version control and the release workflow |

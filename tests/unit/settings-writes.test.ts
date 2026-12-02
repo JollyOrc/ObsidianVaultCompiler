@@ -67,7 +67,7 @@ describe('US-7.4 AC-12 (amends US-7.1 AC-S1): settings text fields commit on Ent
   });
 
   it('US-7.1 AC-S2 kept: the starting file, folder and filename refresh both resolved-path places while typing', () => {
-    assert.match(between(TAB, 't.onChange(', 'this.commits.push('), /key === 'startingFile' \|\| key === 'outputFolder' \|\| key === 'outputFile'[\s\S]*this\.showPaths\(\)/);
+    assert.match(between(TAB, 't.onChange(', 'this.commits.push('), /key === 'startingFile' \|\|\s*key === 'outputFolder' \|\|\s*key === 'outputFile'[\s\S]*this\.showPaths\(\)/);
     assert.match(between(TAB, 'this.showPaths = () => {', '};'), /folderRow\?\.setDesc[\s\S]*resolvedRow\?\.setDesc/);
   });
 
