@@ -2917,7 +2917,8 @@ compilation
 *Status: Ready (2026-12-02, owner: "ok"). From [#148](https://github.com/JollyOrc/ObsidianVaultCompiler/issues/148)
 (found in the code while type-checking the tests, US-7.6 #145; not seen in a
 real compile). Owner's decisions 2026-12-02: Q1 every `--` becomes `- -`;
-Q2 every comment that holds outside text goes through the one function.*
+Q2 every comment that holds outside text goes through the one function.
+Ticket [#149](https://github.com/JollyOrc/ObsidianVaultCompiler/issues/149) T-8.6-A.*
 
 **As a** vault owner  
 **I want** every HTML comment the compiler writes to stay one comment, whatever
@@ -2929,10 +2930,16 @@ Today (read in the code, 0.27.0): a map that fails to render gives
 error message as it is. A message `bad --> input` gives
 `<!-- Warning: TextMapper placeholder — bad --> input -->`: the comment ends
 after `bad`, and ` input -->` is text in the book. Note names go into three
-comments unchanged (`repeat of "<name>" omitted`, `Circular dependency
-avoided: <name>`, `Warning: Unreadable file: <name>`). Obsidian does not
-create names with `>`; a file named outside Obsidian may hold one (not
-measured).
+comments (`repeat of "<name>" omitted`, by hand already free of `--`;
+`Circular dependency avoided: <name>`, `Warning: Unreadable file: <name>`).
+Obsidian does not create names with `>`; a file named outside Obsidian may
+hold one (not measured). Measured at G2 (2026-12-02, the TypeScript parser
+over `plugin/src`): 12 insertions into comments of the book. Seven hold
+outside text: the renderer's message in Obsidian (`TextMapper Render
+Failure: <message>`, `main.ts`) and in the in-memory compiler (the
+placeholder), a missing anchor (`Missing heading anchor: <anchor>`), a link
+target (`link target '<link>' not embedded`) and the three note names. Five
+hold fixed messages (`Missing wiki link` and others).
 
 **Acceptance criteria**
 - **AC-1 One function.** The text that goes into a comment passes through one
@@ -2953,10 +2960,11 @@ measured).
   `Circular dependency avoided: …` and `Warning: Unreadable file: …` passes
   through the function: a note `Part 1--Intro.md` that embeds itself gives
   `<!-- Circular dependency avoided: Part 1- -Intro.md -->`.
-- **AC-4 Every comment.** Every comment the compiler writes into the book that
-  holds text from outside the compiler (a message, a name, a path) goes
-  through the function; a check over `plugin/src` finds no other place that
-  puts outside text between `<!--` and `-->`. The compiler's internal markers
+- **AC-4 Every comment.** Every text inserted into a comment of the book goes
+  through the function, a fixed message included (it changes nothing there
+  and keeps the rule checkable: a check over `plugin/src` cannot tell a fixed
+  message from outside text); the check finds no insertion between `<!--`
+  and `-->` that does not (amended at G2, 2026-12-02). The compiler's internal markers
   (removed before output) are not comments of the book and are left as they
   are.
 - **AC-5 One comment each.** In a compiled book with the cases of AC-2 and
