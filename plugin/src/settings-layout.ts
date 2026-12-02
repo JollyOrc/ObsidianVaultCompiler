@@ -1,5 +1,5 @@
 // US-7.4 AC-11: the settings, their defaults and their sections. No Obsidian import.
-import { STRINGS } from './strings.ts';
+import {STRINGS} from './strings.ts';
 
 /** US-0.3, US-4.8, US-4.9, US-6.3, US-7.1, Epic 9: the plugin's settings. */
 export interface VaultCompilerSettings {
@@ -45,21 +45,31 @@ export interface SettingsSection {
   name: string;
   keys: readonly Key[];
   /** A feature row: its toggle, and the keys behind its gear. */
-  feature?: { toggle: Key; gear: readonly Key[] };
+  feature?: {toggle: Key; gear: readonly Key[]};
 }
 
 /** US-7.4 | AC-11: the four sections, in order; every key in exactly one. */
 export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
-  { name: STRINGS.sections.compile, keys: ['startingFile', 'outputFolder', 'outputFile'] },
+  {
+    name: STRINGS.sections.compile,
+    keys: ['startingFile', 'outputFolder', 'outputFile'],
+  },
   {
     name: STRINGS.sections.maps,
     keys: ['enableTextMapper', 'mapFont', 'tidyMapLabels'],
-    feature: { toggle: 'enableTextMapper', gear: ['mapFont', 'tidyMapLabels'] },
+    feature: {toggle: 'enableTextMapper', gear: ['mapFont', 'tidyMapLabels']},
   },
-  { name: STRINGS.sections.headings, keys: ['normaliseHeadings'] },
+  {name: STRINGS.sections.headings, keys: ['normaliseHeadings']},
   {
     name: STRINGS.sections.entryData,
-    keys: ['entryMarkerKeys', 'entryExcludeKeys', 'entryAssetKeys', 'expectCompiledFolders', 'detailMarkerKeys', 'encounterCalloutType'],
+    keys: [
+      'entryMarkerKeys',
+      'entryExcludeKeys',
+      'entryAssetKeys',
+      'expectCompiledFolders',
+      'detailMarkerKeys',
+      'encounterCalloutType',
+    ],
   },
 ];
 
@@ -67,8 +77,11 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
  * US-7.4 | AC-11: A copy of `settings` with the keys of the section `name`
  * at their defaults; every other value kept; `settings` is not changed.
  */
-export function sectionReset(settings: VaultCompilerSettings, name: string): VaultCompilerSettings {
-  const copy: VaultCompilerSettings = { ...settings };
+export function sectionReset(
+  settings: VaultCompilerSettings,
+  name: string,
+): VaultCompilerSettings {
+  const copy: VaultCompilerSettings = {...settings};
   const section = SETTINGS_SECTIONS.find((s) => s.name === name);
   for (const key of section?.keys ?? []) {
     (copy as unknown as Record<string, unknown>)[key] = DEFAULT_SETTINGS[key];

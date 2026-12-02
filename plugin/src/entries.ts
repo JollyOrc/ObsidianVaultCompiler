@@ -5,22 +5,25 @@
  * Pure functions: no Obsidian API, so the tests run them directly.
  */
 
-import { LineCounter, parseDocument, stringify, isMap, isScalar } from 'yaml';
-import type { CompileResult } from './compiler.ts';
-import { decodeLink } from './utils.ts';
-import { STRINGS } from './strings.ts';
+import {LineCounter, parseDocument, stringify, isMap, isScalar} from 'yaml';
+import type {CompileResult} from './compiler.ts';
+import {decodeLink} from './utils.ts';
+import {STRINGS} from './strings.ts';
 
 /**
  * Epic 9 | Settings: a comma-separated setting as a list. Items are trimmed
  * and empty items dropped; key lists (`lowerCase`) are compared without case,
  * folder lists keep their case. `' Might , attacks,,'` → `might`, `attacks`.
  */
-export function parseListSetting(text: string, options: { lowerCase: boolean }): string[] {
+export function parseListSetting(
+  text: string,
+  options: {lowerCase: boolean},
+): string[] {
   return text
     .split(',')
-    .map(item => item.trim())
-    .filter(item => item !== '')
-    .map(item => (options.lowerCase ? item.toLowerCase() : item));
+    .map((item) => item.trim())
+    .filter((item) => item !== '')
+    .map((item) => (options.lowerCase ? item.toLowerCase() : item));
 }
 
 /** US-9.1: the entry settings of one compile, lists already parsed. */
@@ -49,15 +52,23 @@ const SIZE = /^\d+(?:x\d+)?$/;
  * itself, ``. `destination` reads a Markdown link's target as the embed
  * steps do (`parseEmbedDestination`).
  */
-export function imageLink(value: string, destination: (raw: string) => string): { path: string; credit: string } {
+export function imageLink(
+  value: string,
+  destination: (raw: string) => string,
+): {path: string; credit: string} {
   const text = value.trim();
   const credit = (alias: string | undefined) =>
-    (alias ?? '').split('|').map(part => part.trim()).filter(part => part !== '' && !SIZE.test(part)).join('|');
+    (alias ?? '')
+      .split('|')
+      .map((part) => part.trim())
+      .filter((part) => part !== '' && !SIZE.test(part))
+      .join('|');
   const wiki = text.match(/^!?\[\[([^\]|]*)(?:\|([^\]]*))?\]\]$/);
-  if (wiki) return { path: wiki[1].trim(), credit: credit(wiki[2]) };
+  if (wiki) return {path: wiki[1].trim(), credit: credit(wiki[2])};
   const markdown = text.match(/^!?\[([^\]]*)\]\((.*)\)$/);
-  if (markdown) return { path: destination(markdown[2]), credit: credit(markdown[1]) };
-  return { path: text, credit: '' };
+  if (markdown)
+    return {path: destination(markdown[2]), credit: credit(markdown[1])};
+  return {path: text, credit: ''};
 }
 
 /**
@@ -95,7 +106,9 @@ function flattenValue(value: unknown): unknown {
   if (typeof value === 'string') return flattenLinks(value);
   if (Array.isArray(value)) return value.map(flattenValue);
   if (value !== null && typeof value === 'object') {
-    return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, flattenValue(item)]));
+    return Object.fromEntries(
+      Object.entries(value).map(([key, item]) => [key, flattenValue(item)]),
+    );
   }
   return value;
 }
@@ -135,7 +148,10 @@ export interface EntryResult {
 export function entryBlock(yaml: string, options: EntryOptions): EntryResult {
   const result = entryData(yaml, options);
   return {
-    block: result.data === null ? null : fencedBlock('o2t-entry', stringify(result.data, { nullStr: '' })),
+    block:
+      result.data === null
+        ? null
+        : fencedBlock('o2t-entry', stringify(result.data, {nullStr: ''})),
     warnings: result.warnings,
   };
 }
@@ -154,28 +170,38 @@ export interface EntryDataResult {
  * when it returns `undefined`), every other value's links flattened. Null
  * when the YAML is invalid (warned), not a map, or has no marker key.
  */
-export function entryData(yaml: string, options: EntryOptions): EntryDataResult {
-  if (options.markerKeys.length === 0) return { data: null, warnings: [] };
+export function entryData(
+  yaml: string,
+  options: EntryOptions,
+): EntryDataResult {
+  if (options.markerKeys.length === 0) return {data: null, warnings: []};
   const lineCounter = new LineCounter();
-  const doc = parseDocument(yaml, { lineCounter, version: '1.2' });
+  const doc = parseDocument(yaml, {lineCounter, version: '1.2'});
   const lineOf = (offset: number) => 1 + lineCounter.linePos(offset).line;
 
   if (doc.errors.length > 0) {
     const error = doc.errors[0];
     return {
       data: null,
-      warnings: [{ message: 'Frontmatter is not valid YAML', link: '', line: lineOf(error.pos[0]) }],
+      warnings: [
+        {
+          message: 'Frontmatter is not valid YAML',
+          link: '',
+          line: lineOf(error.pos[0]),
+        },
+      ],
     };
   }
-  if (!isMap(doc.contents)) return { data: null, warnings: [] };
+  if (!isMap(doc.contents)) return {data: null, warnings: []};
 
-  const pairs = doc.contents.items.map(pair => {
+  const pairs = doc.contents.items.map((pair) => {
     const key = isScalar(pair.key) ? String(pair.key.value) : String(pair.key);
     const offset = isScalar(pair.key) && pair.key.range ? pair.key.range[0] : 0;
-    return { key, lower: key.toLowerCase(), offset, value: pair.value };
+    return {key, lower: key.toLowerCase(), offset, value: pair.value};
   });
   const markers = new Set(options.markerKeys);
-  if (!pairs.some(pair => markers.has(pair.lower))) return { data: null, warnings: [] };
+  if (!pairs.some((pair) => markers.has(pair.lower)))
+    return {data: null, warnings: []};
 
   const excluded = new Set(options.excludeKeys);
   const assetKeys = new Set(options.assetKeys ?? []);
@@ -194,19 +220,22 @@ export function entryData(yaml: string, options: EntryOptions): EntryDataResult 
     }
     firstOf.set(pair.lower, pair.key);
     if (excluded.has(pair.lower)) continue;
-    const value = pair.value === null || pair.value === undefined
-      ? null
-      : (pair.value as { toJSON: () => unknown }).toJSON();
+    const value =
+      pair.value === null || pair.value === undefined
+        ? null
+        : (pair.value as {toJSON: () => unknown}).toJSON();
     if (assetKeys.has(pair.lower)) {
       // US-9.2: an image key is resolved and copied by the caller.
-      const written = options.asset ? options.asset(value, lineOf(pair.offset)) : value;
+      const written = options.asset
+        ? options.asset(value, lineOf(pair.offset))
+        : value;
       if (written !== undefined) data[pair.lower] = written;
       continue;
     }
     data[pair.lower] = flattenValue(value);
   }
 
-  return { data, warnings };
+  return {data, warnings};
 }
 
 /**
@@ -214,7 +243,10 @@ export function entryData(yaml: string, options: EntryOptions): EntryDataResult 
  * one more than the longest backtick run in the text, at least three.
  */
 export function fencedBlock(language: string, text: string): string {
-  const longest = Math.max(0, ...[...text.matchAll(/`+/g)].map(run => run[0].length));
+  const longest = Math.max(
+    0,
+    ...[...text.matchAll(/`+/g)].map((run) => run[0].length),
+  );
   const fence = '`'.repeat(Math.max(3, longest + 1));
   return `${fence}${language}\n${text}${fence}`;
 }
@@ -233,7 +265,7 @@ export interface DetailPlan {
   /** True when a top-level key of the setting is in the note (the note is a detail note). */
   hasDetailKeys: boolean;
   /** The first listed key the note has, as written, with its line (for the both-kinds warning). */
-  first: { key: string; line: number } | null;
+  first: {key: string; line: number} | null;
   warnings: EntryWarning[];
 }
 
@@ -253,35 +285,61 @@ export interface DetailPlan {
  *   `Frontmatter is not valid YAML` (the entry rule reports it already when
  *   both settings are set).
  */
-export function detailPlan(yaml: string, options: { keys: readonly string[]; reportInvalid: boolean }): DetailPlan {
-  const none: DetailPlan = { items: null, hasDetailKeys: false, first: null, warnings: [] };
+export function detailPlan(
+  yaml: string,
+  options: {keys: readonly string[]; reportInvalid: boolean},
+): DetailPlan {
+  const none: DetailPlan = {
+    items: null,
+    hasDetailKeys: false,
+    first: null,
+    warnings: [],
+  };
   if (options.keys.length === 0) return none;
   const lineCounter = new LineCounter();
-  const doc = parseDocument(yaml, { lineCounter, version: '1.2' });
+  const doc = parseDocument(yaml, {lineCounter, version: '1.2'});
   const lineOf = (offset: number) => 1 + lineCounter.linePos(offset).line;
   if (doc.errors.length > 0) {
     if (!options.reportInvalid) return none;
-    return { ...none, warnings: [{ message: 'Frontmatter is not valid YAML', link: '', line: lineOf(doc.errors[0].pos[0]) }] };
+    return {
+      ...none,
+      warnings: [
+        {
+          message: 'Frontmatter is not valid YAML',
+          link: '',
+          line: lineOf(doc.errors[0].pos[0]),
+        },
+      ],
+    };
   }
   if (!isMap(doc.contents)) return none;
 
   const wanted = new Set(options.keys);
-  const found = new Map<string, { key: string; line: number; value: unknown }>();
+  const found = new Map<string, {key: string; line: number; value: unknown}>();
   const warnings: EntryWarning[] = [];
-  let first: { key: string; line: number } | null = null;
+  let first: {key: string; line: number} | null = null;
   for (const pair of doc.contents.items) {
     const key = isScalar(pair.key) ? String(pair.key.value) : String(pair.key);
     const lower = key.toLowerCase();
     if (!wanted.has(lower)) continue;
-    const line = lineOf(isScalar(pair.key) && pair.key.range ? pair.key.range[0] : 0);
+    const line = lineOf(
+      isScalar(pair.key) && pair.key.range ? pair.key.range[0] : 0,
+    );
     const earlier = found.get(lower);
     if (earlier !== undefined) {
-      warnings.push({ message: `Detail keys differ only in case: ${earlier.key} / ${key}`, link: key, line });
+      warnings.push({
+        message: `Detail keys differ only in case: ${earlier.key} / ${key}`,
+        link: key,
+        line,
+      });
       continue;
     }
-    first ??= { key, line };
-    const value = pair.value === null || pair.value === undefined ? null : (pair.value as { toJSON: () => unknown }).toJSON();
-    found.set(lower, { key, line, value });
+    first ??= {key, line};
+    const value =
+      pair.value === null || pair.value === undefined
+        ? null
+        : (pair.value as {toJSON: () => unknown}).toJSON();
+    found.set(lower, {key, line, value});
   }
   if (found.size === 0) return none;
 
@@ -290,12 +348,25 @@ export function detailPlan(yaml: string, options: { keys: readonly string[]; rep
     const entry = found.get(lower);
     if (entry === undefined) continue;
     if (entry.value !== null && typeof entry.value === 'object') {
-      warnings.push({ message: `Detail value is not text: ${lower}`, link: entry.key, line: entry.line });
+      warnings.push({
+        message: `Detail value is not text: ${lower}`,
+        link: entry.key,
+        line: entry.line,
+      });
       continue;
     }
-    items.push({ key: lower, value: entry.value as DetailItem['value'], line: entry.line });
+    items.push({
+      key: lower,
+      value: entry.value as DetailItem['value'],
+      line: entry.line,
+    });
   }
-  return { items: items.length > 0 ? items : null, hasDetailKeys: true, first, warnings };
+  return {
+    items: items.length > 0 ? items : null,
+    hasDetailKeys: true,
+    first,
+    warnings,
+  };
 }
 
 /**
@@ -304,7 +375,12 @@ export function detailPlan(yaml: string, options: { keys: readonly string[]; rep
  * key such as `1` keeps its place), in a fence of the right length.
  */
 export function detailBlockText(items: readonly DetailItem[]): string {
-  return fencedBlock('o2t-details', stringify(new Map(items.map(item => [item.key, item.value])), { nullStr: '' }));
+  return fencedBlock(
+    'o2t-details',
+    stringify(new Map(items.map((item) => [item.key, item.value])), {
+      nullStr: '',
+    }),
+  );
 }
 
 /**
@@ -327,12 +403,25 @@ export function headingForm(link: string): string {
  * zero is not shown.
  * `… 0 deduplicated. 1 duplicate entry omitted, 2 notes not compiled: see warnings_….md.`
  */
-export function completionNotice(result: CompileResult, warningsFile: string | null, outputPath: string): string {
-  const { filesProcessed, assetsCopied, assetsDeduplicated } = result.stats;
-  const base = STRINGS.notices.compiled(outputPath, filesProcessed, assetsCopied, assetsDeduplicated);
-  const messages = result.warningDetails.map(detail => detail.message);
-  const repeats = messages.filter(message => message === 'Duplicate entry omitted').length;
-  const missing = messages.filter(message => message.startsWith('Not compiled')).length;
+export function completionNotice(
+  result: CompileResult,
+  warningsFile: string | null,
+  outputPath: string,
+): string {
+  const {filesProcessed, assetsCopied, assetsDeduplicated} = result.stats;
+  const base = STRINGS.notices.compiled(
+    outputPath,
+    filesProcessed,
+    assetsCopied,
+    assetsDeduplicated,
+  );
+  const messages = result.warningDetails.map((detail) => detail.message);
+  const repeats = messages.filter(
+    (message) => message === 'Duplicate entry omitted',
+  ).length;
+  const missing = messages.filter((message) =>
+    message.startsWith('Not compiled'),
+  ).length;
   const parts: string[] = [];
   if (repeats > 0) parts.push(STRINGS.notices.repeatsOmitted(repeats));
   if (missing > 0) parts.push(STRINGS.notices.notCompiled(missing));

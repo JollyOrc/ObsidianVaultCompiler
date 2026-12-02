@@ -11,7 +11,7 @@
  * rather than runtime surprises.
  */
 
-import { describe, it } from 'vitest';
+import {describe, it} from 'vitest';
 import assert from 'node:assert/strict';
 
 // New exports required by US-4.4 / US-4.5 / US-4.6.
@@ -24,7 +24,7 @@ import {
   buildPlaceholder,
 } from '../../plugin/src/textmapper.ts';
 
-import { computeContentHash } from '../../plugin/src/utils.ts';
+import {computeContentHash} from '../../plugin/src/utils.ts';
 
 // US-4.1 alt text: replaced by US-4.11 (#119); see map-caption.test.ts.
 
@@ -68,28 +68,32 @@ describe('computeContentHash for TextMapper deduplication', () => {
 
 describe('parseSvgDimensions', () => {
   it('extracts width and height from a viewBox attribute', () => {
-    const svg = '<svg viewBox="0 0 800 600" xmlns="http://www.w3.org/2000/svg"></svg>';
+    const svg =
+      '<svg viewBox="0 0 800 600" xmlns="http://www.w3.org/2000/svg"></svg>';
     const dims = parseSvgDimensions(svg);
     assert.equal(dims.width, 800);
     assert.equal(dims.height, 600);
   });
 
   it('extracts width and height from explicit width/height attributes', () => {
-    const svg = '<svg width="400" height="300" xmlns="http://www.w3.org/2000/svg"></svg>';
+    const svg =
+      '<svg width="400" height="300" xmlns="http://www.w3.org/2000/svg"></svg>';
     const dims = parseSvgDimensions(svg);
     assert.equal(dims.width, 400);
     assert.equal(dims.height, 300);
   });
 
   it('prefers viewBox over explicit width/height when both are present', () => {
-    const svg = '<svg viewBox="0 0 1200 900" width="400" height="300" xmlns="http://www.w3.org/2000/svg"></svg>';
+    const svg =
+      '<svg viewBox="0 0 1200 900" width="400" height="300" xmlns="http://www.w3.org/2000/svg"></svg>';
     const dims = parseSvgDimensions(svg);
     assert.equal(dims.width, 1200);
     assert.equal(dims.height, 900);
   });
 
   it('handles a non-zero viewBox origin', () => {
-    const svg = '<svg viewBox="50 50 800 600" xmlns="http://www.w3.org/2000/svg"></svg>';
+    const svg =
+      '<svg viewBox="50 50 800 600" xmlns="http://www.w3.org/2000/svg"></svg>';
     const dims = parseSvgDimensions(svg);
     assert.equal(dims.width, 800);
     assert.equal(dims.height, 600);
@@ -103,14 +107,16 @@ describe('parseSvgDimensions', () => {
   });
 
   it('handles floating-point viewBox values', () => {
-    const svg = '<svg viewBox="0 0 866.0 750.5" xmlns="http://www.w3.org/2000/svg"></svg>';
+    const svg =
+      '<svg viewBox="0 0 866.0 750.5" xmlns="http://www.w3.org/2000/svg"></svg>';
     const dims = parseSvgDimensions(svg);
     assert.ok(dims.width > 0);
     assert.ok(dims.height > 0);
   });
 
   it('handles single-quoted attribute values', () => {
-    const svg = "<svg viewBox='0 0 800 600' xmlns='http://www.w3.org/2000/svg'></svg>";
+    const svg =
+      "<svg viewBox='0 0 800 600' xmlns='http://www.w3.org/2000/svg'></svg>";
     const dims = parseSvgDimensions(svg);
     assert.equal(dims.width, 800);
     assert.equal(dims.height, 600);
@@ -148,7 +154,10 @@ describe('computePngDimensions', () => {
     // Aspect ratio must be preserved within 1px rounding
     const inputRatio = 800 / 600;
     const outputRatio = dims.width / dims.height;
-    assert.ok(Math.abs(inputRatio - outputRatio) < 0.01, 'aspect ratio not preserved');
+    assert.ok(
+      Math.abs(inputRatio - outputRatio) < 0.01,
+      'aspect ratio not preserved',
+    );
   });
 
   it('accepts an optional maxLong override', () => {
@@ -181,7 +190,10 @@ describe('extractIncludes', () => {
 
   it('extracts multiple include filenames in order', () => {
     const code = 'include gnomeyland.txt\ninclude traveller.txt\n0101 forest';
-    assert.deepEqual(extractIncludes(code), ['gnomeyland.txt', 'traveller.txt']);
+    assert.deepEqual(extractIncludes(code), [
+      'gnomeyland.txt',
+      'traveller.txt',
+    ]);
   });
 
   it('returns an empty array when no includes are present', () => {
@@ -213,7 +225,12 @@ describe('extractIncludes', () => {
       'include traveller.txt',
     ].join('\n');
     const result = extractIncludes(code);
-    assert.deepEqual(result, ['default.txt', 'gnomeyland.txt', 'apocalypse.txt', 'traveller.txt']);
+    assert.deepEqual(result, [
+      'default.txt',
+      'gnomeyland.txt',
+      'apocalypse.txt',
+      'traveller.txt',
+    ]);
   });
 });
 
@@ -286,10 +303,10 @@ describe('computePngDimensions — aspect ratio fidelity', () => {
   it('output aspect ratio differs from input by less than 1/longEdge (≤1 px distortion)', () => {
     // Test several irregular sizes to catch rounding bugs
     const cases: [number, number][] = [
-      [1280, 853],   // ~3:2
-      [2560, 1440],  // 16:9
-      [3508, 2480],  // A4 at 300dpi
-      [1000, 707],   // √2 aspect (A-series paper)
+      [1280, 853], // ~3:2
+      [2560, 1440], // 16:9
+      [3508, 2480], // A4 at 300dpi
+      [1000, 707], // √2 aspect (A-series paper)
     ];
     for (const [w, h] of cases) {
       const dims = computePngDimensions(w, h);

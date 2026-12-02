@@ -12,9 +12,9 @@
  * referenced, this file contains at least one representative test for that
  * block using markdown syntax.
  */
-import { describe, it } from 'vitest';
+import {describe, it} from 'vitest';
 import assert from 'node:assert/strict';
-import { InMemoryVaultCompiler } from '../../plugin/src/compiler.ts';
+import {InMemoryVaultCompiler} from '../../plugin/src/compiler.ts';
 
 // ---------------------------------------------------------------------------
 // Section extraction — content IS included
@@ -24,7 +24,8 @@ describe('syntax-parity: markdown embed ![](file#Heading) includes the named sec
   it('includes the named heading line', () => {
     const files = {
       'index.md': '![](spells.md#Fireball)\n',
-      'spells.md': '# Spells\n\n## Fireball\n\nDeals 8d6 fire damage.\n\n## Ice Storm\n\nDeals 4d8 cold damage.\n',
+      'spells.md':
+        '# Spells\n\n## Fireball\n\nDeals 8d6 fire damage.\n\n## Ice Storm\n\nDeals 4d8 cold damage.\n',
     };
     const result = new InMemoryVaultCompiler(files).compile('index.md');
     assert.match(result.content, /Fireball/);
@@ -34,7 +35,8 @@ describe('syntax-parity: markdown embed ![](file#Heading) includes the named sec
   it('includes subheadings beneath the target', () => {
     const files = {
       'index.md': '![](rules.md#Combat)\n',
-      'rules.md': '## Combat\n\nBattle rules.\n\n### Initiative\n\nRoll 1d20.\n\n## Magic\n\nSpell rules.\n',
+      'rules.md':
+        '## Combat\n\nBattle rules.\n\n### Initiative\n\nRoll 1d20.\n\n## Magic\n\nSpell rules.\n',
     };
     const result = new InMemoryVaultCompiler(files).compile('index.md');
     assert.match(result.content, /Battle rules/);
@@ -45,7 +47,8 @@ describe('syntax-parity: markdown embed ![](file#Heading) includes the named sec
   it('embeds to end of file when the target is the last heading', () => {
     const files = {
       'index.md': '![](rules.md#Appendix)\n',
-      'rules.md': '## Intro\n\nIntroduction.\n\n## Appendix\n\nThis is the appendix.\nIt continues to end of file.\n',
+      'rules.md':
+        '## Intro\n\nIntroduction.\n\n## Appendix\n\nThis is the appendix.\nIt continues to end of file.\n',
     };
     const result = new InMemoryVaultCompiler(files).compile('index.md');
     assert.match(result.content, /This is the appendix/);
@@ -61,7 +64,8 @@ describe('syntax-parity: markdown embed excludes content outside the section', (
   it('does not include content before the named heading', () => {
     const files = {
       'index.md': '![](spells.md#Fireball)\n',
-      'spells.md': '# Spells\n\nThis intro is before Fireball.\n\n## Fireball\n\nDeals 8d6 fire damage.\n',
+      'spells.md':
+        '# Spells\n\nThis intro is before Fireball.\n\n## Fireball\n\nDeals 8d6 fire damage.\n',
     };
     const result = new InMemoryVaultCompiler(files).compile('index.md');
     assert.doesNotMatch(result.content, /This intro is before Fireball/);
@@ -70,7 +74,8 @@ describe('syntax-parity: markdown embed excludes content outside the section', (
   it('stops at the next heading of equal level', () => {
     const files = {
       'index.md': '![](spells.md#Fireball)\n',
-      'spells.md': '## Fireball\n\nDeals 8d6 fire damage.\n\n## Ice Storm\n\nDeals 4d8 cold damage.\n',
+      'spells.md':
+        '## Fireball\n\nDeals 8d6 fire damage.\n\n## Ice Storm\n\nDeals 4d8 cold damage.\n',
     };
     const result = new InMemoryVaultCompiler(files).compile('index.md');
     assert.doesNotMatch(result.content, /Ice Storm/);
@@ -80,7 +85,8 @@ describe('syntax-parity: markdown embed excludes content outside the section', (
   it('stops at the next heading of higher level', () => {
     const files = {
       'index.md': '![](doc.md#Sub Section)\n',
-      'doc.md': '# Chapter One\n\n## Sub Section\n\nSub content here.\n\n# Chapter Two\n\nChapter two body.\n',
+      'doc.md':
+        '# Chapter One\n\n## Sub Section\n\nSub content here.\n\n# Chapter Two\n\nChapter two body.\n',
     };
     const result = new InMemoryVaultCompiler(files).compile('index.md');
     assert.doesNotMatch(result.content, /Chapter Two/);
@@ -96,7 +102,8 @@ describe('syntax-parity: markdown embed heading matching is case-insensitive', (
   it('matches regardless of capitalisation', () => {
     const files = {
       'index.md': '![](about.md#links are first-class citizens)\n',
-      'about.md': '## Links Are First-Class Citizens\n\nLinks matter in Obsidian.\n\n## Other\n\nOther content.\n',
+      'about.md':
+        '## Links Are First-Class Citizens\n\nLinks matter in Obsidian.\n\n## Other\n\nOther content.\n',
     };
     const result = new InMemoryVaultCompiler(files).compile('index.md');
     assert.match(result.content, /Links matter in Obsidian/);
@@ -112,7 +119,8 @@ describe('syntax-parity: markdown embed suppresses auto-heading when anchor is u
   it('does not prepend a filename-derived auto-heading', () => {
     const files = {
       'index.md': '![](2.1-intro.md#Overview)\n',
-      '2.1-intro.md': '## Overview\n\nOverview text.\n\n## Details\n\nDetails text.\n',
+      '2.1-intro.md':
+        '## Overview\n\nOverview text.\n\n## Details\n\nDetails text.\n',
     };
     const result = new InMemoryVaultCompiler(files).compile('index.md');
     assert.match(result.content, /Overview/);
@@ -123,7 +131,8 @@ describe('syntax-parity: markdown embed suppresses auto-heading when anchor is u
   it('the section heading from the file itself is present', () => {
     const files = {
       'index.md': '![](equipment.md#Armour)\n',
-      'equipment.md': '# Equipment\n\n## Weapons\n\nSword.\n\n## Armour\n\nChain mail.\n',
+      'equipment.md':
+        '# Equipment\n\n## Weapons\n\nSword.\n\n## Armour\n\nChain mail.\n',
     };
     const result = new InMemoryVaultCompiler(files).compile('index.md');
     assert.match(result.content, /## Armour/);
@@ -174,7 +183,9 @@ describe('syntax-parity: markdown embed emits warning for missing heading', () =
       'spells.md': '## Real\n\nContent.\n',
     };
     const result = new InMemoryVaultCompiler(files).compile('index.md');
-    const detail = result.warningDetails.find(d => d.link.includes('Nonexistent'));
+    const detail = result.warningDetails.find((d) =>
+      d.link.includes('Nonexistent'),
+    );
     assert.ok(detail, 'expected a WarningDetail for the missing anchor');
     assert.equal(detail!.file, 'index.md');
     assert.notEqual(detail!.file, 'compiled-output');
@@ -200,7 +211,8 @@ describe('syntax-parity: wiki and markdown anchor syntax coexist in one document
   it('wiki ![[file#A]] and markdown ![](file#B) can both extract from the same file', () => {
     const files = {
       'index.md': '![[rules.md#Weapons]]\n\n![](rules.md#Armour)\n',
-      'rules.md': '## Weapons\n\nSword and axe.\n\n## Armour\n\nChain mail.\n\n## Magic\n\nSpells.\n',
+      'rules.md':
+        '## Weapons\n\nSword and axe.\n\n## Armour\n\nChain mail.\n\n## Magic\n\nSpells.\n',
     };
     const result = new InMemoryVaultCompiler(files).compile('index.md');
     assert.match(result.content, /Sword and axe/);
@@ -227,7 +239,9 @@ describe('syntax-parity: wiki and markdown anchor syntax coexist in one document
     };
     const result = new InMemoryVaultCompiler(files).compile('index.md');
     assert.match(result.content, /Good content/);
-    const missingWarn = result.warningDetails.find(d => d.link.includes('missing.md'));
+    const missingWarn = result.warningDetails.find((d) =>
+      d.link.includes('missing.md'),
+    );
     assert.ok(missingWarn, 'missing-file warning should still appear');
   });
 });

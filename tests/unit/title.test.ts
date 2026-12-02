@@ -10,9 +10,9 @@
  * kept as written.
  */
 
-import { describe, it } from 'vitest';
+import {describe, it} from 'vitest';
 import assert from 'node:assert/strict';
-import { titleFromBasename } from '../../plugin/src/utils.ts';
+import {titleFromBasename} from '../../plugin/src/utils.ts';
 
 describe('US-6.4 title rule: titleFromBasename', () => {
   it('removes the numeric prefix and the extension', () => {
@@ -28,11 +28,17 @@ describe('US-6.4 title rule: titleFromBasename', () => {
 
   it('upper-cases only the first character', () => {
     assert.equal(titleFromBasename('notes.md'), 'Notes');
-    assert.equal(titleFromBasename('The Songbook (music spells).md'), 'The Songbook (music spells)');
+    assert.equal(
+      titleFromBasename('The Songbook (music spells).md'),
+      'The Songbook (music spells)',
+    );
   });
 
   it('leaves a name without a prefix unchanged apart from the first character', () => {
-    assert.equal(titleFromBasename('Combat Actions and Tracking.md'), 'Combat Actions and Tracking');
+    assert.equal(
+      titleFromBasename('Combat Actions and Tracking.md'),
+      'Combat Actions and Tracking',
+    );
   });
 
   it('does not treat digits followed by a hyphen as a prefix (US-6.3 AC-2)', () => {

@@ -6,14 +6,24 @@
  * Written before the code (G2, 2026-11-07).
  */
 
-import { describe, it } from 'vitest';
+import {describe, it} from 'vitest';
 import assert from 'node:assert/strict';
-import { InMemoryVaultCompiler } from '../../plugin/src/compiler.ts';
+import {InMemoryVaultCompiler} from '../../plugin/src/compiler.ts';
 
-const LANGUAGES = ['dataview', 'dataviewjs', 'meta-bind-embed', 'leaflet', 'calendarium', 'compressed-json'];
+const LANGUAGES = [
+  'dataview',
+  'dataviewjs',
+  'meta-bind-embed',
+  'leaflet',
+  'calendarium',
+  'compressed-json',
+];
 
 const compile = (body: string) =>
-  new InMemoryVaultCompiler({ 'index.md': `# Index\n\nLede.\n\n${body}\n\nAfter.\n` }, {}).compile('index.md').content;
+  new InMemoryVaultCompiler(
+    {'index.md': `# Index\n\nLede.\n\n${body}\n\nAfter.\n`},
+    {},
+  ).compile('index.md').content;
 
 /** US-6.6: no blank line between a heading and its first paragraph. */
 const EXPECTED = '# Index\nLede.\n\nAfter.\n';
@@ -31,9 +41,12 @@ describe('US-5.1 AC-F: every fence form, every control language', () => {
     }
 
     it(`${lang} inside a quote → removed with its prefixes, no empty > line`, () => {
-      const out = new InMemoryVaultCompiler({
-        'index.md': `# Index\n\n> Said.\n> \`\`\`${lang}\n> q\n> \`\`\`\n> More.\n`,
-      }, {}).compile('index.md').content;
+      const out = new InMemoryVaultCompiler(
+        {
+          'index.md': `# Index\n\n> Said.\n> \`\`\`${lang}\n> q\n> \`\`\`\n> More.\n`,
+        },
+        {},
+      ).compile('index.md').content;
       assert.equal(out, '# Index\n> Said.\n> More.\n');
     });
   }
@@ -44,18 +57,30 @@ describe('US-5.1 AC-F: every fence form, every control language', () => {
   });
 
   it('a block closed by the end of its quote is removed; the next line stays', () => {
-    const out = new InMemoryVaultCompiler({ 'index.md': '# Index\n\n> Said.\n> ```dataview\n> q\nAfter.\n' }, {}).compile('index.md').content;
+    const out = new InMemoryVaultCompiler(
+      {'index.md': '# Index\n\n> Said.\n> ```dataview\n> q\nAfter.\n'},
+      {},
+    ).compile('index.md').content;
     assert.equal(out, '# Index\n> Said.\nAfter.\n');
   });
 
   it('an unclosed control block is kept and reported (US-1.4 AC-6)', () => {
-    const r = new InMemoryVaultCompiler({ 'index.md': '# Index\n\nLede.\n\n```dataview\nq\n\nAfter.\n' }, {}).compile('index.md');
+    const r = new InMemoryVaultCompiler(
+      {'index.md': '# Index\n\nLede.\n\n```dataview\nq\n\nAfter.\n'},
+      {},
+    ).compile('index.md');
     assert.match(r.content, /```dataview\nq/);
-    assert.deepEqual(r.warningDetails.map(w => w.message), ['Code block not closed; closed at the end of the note']);
+    assert.deepEqual(
+      r.warningDetails.map((w) => w.message),
+      ['Code block not closed; closed at the end of the note'],
+    );
   });
 
   it('a block between two paragraph lines keeps them apart', () => {
-    const out = new InMemoryVaultCompiler({ 'index.md': '# Index\n\nText.\n```dataview\nq\n```\nMore.\n' }, {}).compile('index.md').content;
+    const out = new InMemoryVaultCompiler(
+      {'index.md': '# Index\n\nText.\n```dataview\nq\n```\nMore.\n'},
+      {},
+    ).compile('index.md').content;
     assert.equal(out, '# Index\nText.\n\nMore.\n');
   });
 
@@ -69,13 +94,23 @@ describe('US-5.1 AC-F: every fence form, every control language', () => {
   });
 
   it('lede, blank, dataviewjs, blank, heading → one blank line', () => {
-    const out = new InMemoryVaultCompiler({ 'index.md': '# Index\n\nLede.\n\n```dataviewjs\nx\n```\n\n### Signs\n' }, {}).compile('index.md').content;
+    const out = new InMemoryVaultCompiler(
+      {'index.md': '# Index\n\nLede.\n\n```dataviewjs\nx\n```\n\n### Signs\n'},
+      {},
+    ).compile('index.md').content;
     assert.equal(out, '# Index\nLede.\n\n### Signs\n');
   });
 
   it('one table of languages (SCAR-017 text check)', async () => {
-    const { readFileSync } = await import('node:fs');
-    const src = readFileSync(new URL('../../plugin/src/compiler.ts', import.meta.url), 'utf8');
-    assert.equal((src.match(/'dataviewjs'/g) ?? []).length, 1, 'dataviewjs is named once, in the table');
+    const {readFileSync} = await import('node:fs');
+    const src = readFileSync(
+      new URL('../../plugin/src/compiler.ts', import.meta.url),
+      'utf8',
+    );
+    assert.equal(
+      (src.match(/'dataviewjs'/g) ?? []).length,
+      1,
+      'dataviewjs is named once, in the table',
+    );
   });
 });

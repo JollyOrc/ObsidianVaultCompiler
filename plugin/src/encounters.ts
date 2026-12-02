@@ -6,9 +6,9 @@
  * Obsidian API and no lookups; the compiler resolves targets and reports.
  */
 
-import { Document, Scalar } from 'yaml';
-import { fencedBlock, flattenLinks } from './entries.ts';
-import { splitQuote } from './utils.ts';
+import {Document, Scalar} from 'yaml';
+import {fencedBlock, flattenLinks} from './entries.ts';
+import {splitQuote} from './utils.ts';
 
 /** US-9.6 | AC-1: one encounter callout of a note, by line index (0-based). */
 export interface EncounterCallout {
@@ -22,9 +22,9 @@ export interface EncounterCallout {
 
 /** US-9.6 | AC-3: how a row names its creature. */
 export type EncounterTarget =
-  | { kind: 'wiki'; link: string }
-  | { kind: 'markdown'; destination: string }
-  | { kind: 'plain'; text: string };
+  | {kind: 'wiki'; link: string}
+  | {kind: 'markdown'; destination: string}
+  | {kind: 'plain'; text: string};
 
 /** US-9.6 | AC-3: one row line of a callout, as written. */
 export interface EncounterLine {
@@ -60,7 +60,11 @@ const HEADER = /^\[!([^\]\s]+)\]([+-]?)(?:[ \t]+(.*))?$/;
  * header on a line of block code (`code[i]`) is no callout. The callout runs
  * over every following line with at least one quote marker.
  */
-export function findEncounterCallouts(lines: readonly string[], type: string, code: readonly boolean[]): EncounterCallout[] {
+export function findEncounterCallouts(
+  lines: readonly string[],
+  type: string,
+  code: readonly boolean[],
+): EncounterCallout[] {
   if (type === '') return [];
   const found: EncounterCallout[] = [];
   for (let i = 0; i < lines.length; i++) {
@@ -72,7 +76,7 @@ export function findEncounterCallouts(lines: readonly string[], type: string, co
     if (!m || m[1].toLowerCase() !== type) continue;
     let end = i + 1;
     while (end < lines.length && splitQuote(lines[end], 1).depth === 1) end++;
-    found.push({ start: i, end, title: (m[3] ?? '').trim() });
+    found.push({start: i, end, title: (m[3] ?? '').trim()});
     i = end - 1;
   }
   return found;
@@ -86,7 +90,8 @@ function unquote(line: string): string {
 /** `- COUNT × TARGET` with spaces around the sign. */
 const ROW_SPACED = /^[-*+][ \t]+(\S+)[ \t]+[×xX][ \t]+(\S.*)$/;
 /** `- 2×TARGET`, `- **1d4**x TARGET`: no space before the sign, a numeric count only. */
-const ROW_TIGHT = /^[-*+][ \t]+((?:\*\*|__)?\d*d?\d+(?:\*\*|__)?)[ \t]*[×xX][ \t]*(\S.*)$/;
+const ROW_TIGHT =
+  /^[-*+][ \t]+((?:\*\*|__)?\d*d?\d+(?:\*\*|__)?)[ \t]*[×xX][ \t]*(\S.*)$/;
 const WIKI = /^\[\[([^\]|]*)(?:\|[^\]]*)?\]\]$/;
 const MARKDOWN = /^\[[^\]]*\]\(([^)]*)\)$/;
 
@@ -110,10 +115,15 @@ export function readEncounterLine(line: string): EncounterLine | null {
     rest = rest.slice(0, dash).trim();
   }
   const wiki = rest.match(WIKI);
-  if (wiki) return { count, target: { kind: 'wiki', link: wiki[1].trim() }, note };
+  if (wiki) return {count, target: {kind: 'wiki', link: wiki[1].trim()}, note};
   const markdown = rest.match(MARKDOWN);
-  if (markdown) return { count, target: { kind: 'markdown', destination: markdown[1].trim() }, note };
-  return { count, target: { kind: 'plain', text: rest }, note };
+  if (markdown)
+    return {
+      count,
+      target: {kind: 'markdown', destination: markdown[1].trim()},
+      note,
+    };
+  return {count, target: {kind: 'plain', text: rest}, note};
 }
 
 /**
@@ -121,11 +131,14 @@ export function readEncounterLine(line: string): EncounterLine | null {
  * lines (blank `>`, paragraphs, lines without `×`, every line of a fenced
  * code block inside it), as indexes into `lines`; and the row lines.
  */
-export function readEncounterCallout(lines: readonly string[], callout: EncounterCallout): {
-  rows: Array<{ index: number; line: EncounterLine }>;
+export function readEncounterCallout(
+  lines: readonly string[],
+  callout: EncounterCallout,
+): {
+  rows: Array<{index: number; line: EncounterLine}>;
   unread: number[];
 } {
-  const rows: Array<{ index: number; line: EncounterLine }> = [];
+  const rows: Array<{index: number; line: EncounterLine}> = [];
   const unread: number[] = [];
   let fence: string | null = null;
   for (let i = callout.start + 1; i < callout.end; i++) {
@@ -133,7 +146,12 @@ export function readEncounterCallout(lines: readonly string[], callout: Encounte
     const opener = text.match(/^[ \t]{0,3}(`{3,}|~{3,})/);
     if (fence !== null) {
       unread.push(i);
-      if (opener && opener[1][0] === fence[0] && opener[1].length >= fence.length) fence = null;
+      if (
+        opener &&
+        opener[1][0] === fence[0] &&
+        opener[1].length >= fence.length
+      )
+        fence = null;
       continue;
     }
     if (opener) {
@@ -143,9 +161,9 @@ export function readEncounterCallout(lines: readonly string[], callout: Encounte
     }
     const line = readEncounterLine(lines[i]);
     if (line === null) unread.push(i);
-    else rows.push({ index: i, line });
+    else rows.push({index: i, line});
   }
-  return { rows, unread };
+  return {rows, unread};
 }
 
 /**
@@ -153,16 +171,24 @@ export function readEncounterCallout(lines: readonly string[], callout: Encounte
  * when set, then `rows`, each row's keys in the order name, count, note,
  * data; `count` always double-quoted; the YAML writer of US-9.1.
  */
-export function encounterBlockText(title: string, rows: readonly EncounterRow[]): string {
+export function encounterBlockText(
+  title: string,
+  rows: readonly EncounterRow[],
+): string {
   // Two rows of one creature hold equal maps; YAML anchors would make the reader see one map (`&a1`).
-  const doc = new Document({
-    ...(title === '' ? {} : { title }),
-    rows: rows.map(row => ({
-      name: row.name,
-      count: Object.assign(new Scalar(row.count), { type: 'QUOTE_DOUBLE' as const }),
-      ...(row.note === '' ? {} : { note: row.note }),
-      ...(row.data === null ? {} : { data: row.data }),
-    })),
-  }, { aliasDuplicateObjects: false });
-  return fencedBlock('o2t-encounter', doc.toString({ nullStr: '' }));
+  const doc = new Document(
+    {
+      ...(title === '' ? {} : {title}),
+      rows: rows.map((row) => ({
+        name: row.name,
+        count: Object.assign(new Scalar(row.count), {
+          type: 'QUOTE_DOUBLE' as const,
+        }),
+        ...(row.note === '' ? {} : {note: row.note}),
+        ...(row.data === null ? {} : {data: row.data}),
+      })),
+    },
+    {aliasDuplicateObjects: false},
+  );
+  return fencedBlock('o2t-encounter', doc.toString({nullStr: ''}));
 }

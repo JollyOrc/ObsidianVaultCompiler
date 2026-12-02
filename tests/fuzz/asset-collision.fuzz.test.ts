@@ -6,9 +6,9 @@
  * and all collision-suffix filenames follow the name_N.ext convention.
  */
 
-import { describe, it } from 'vitest';
+import {describe, it} from 'vitest';
 import assert from 'node:assert/strict';
-import { InMemoryVaultCompiler } from '../../plugin/src/compiler.ts';
+import {InMemoryVaultCompiler} from '../../plugin/src/compiler.ts';
 
 // ---------------------------------------------------------------------------
 // Pseudo-random helpers
@@ -31,7 +31,10 @@ function pick<T>(rand: () => number, arr: T[]): T {
 }
 
 /** Generate a vault with many asset files sharing basenames across folders. */
-function collisionVault(rand: () => number, assetCount: number): {
+function collisionVault(
+  rand: () => number,
+  assetCount: number,
+): {
   files: Record<string, string>;
   assetRefs: string[];
 } {
@@ -52,15 +55,17 @@ function collisionVault(rand: () => number, assetCount: number): {
   }
 
   // Build an index that references all assets
-  const lines = assetRefs.map(p => `![x](${p})`);
+  const lines = assetRefs.map((p) => `![x](${p})`);
   files['index.md'] = `# Index\n${lines.join('\n')}\n`;
 
-  return { files, assetRefs };
+  return {files, assetRefs};
 }
 
 /** Extract all assets/... paths from compiled output. */
 function extractAssetPaths(content: string): string[] {
-  return [...content.matchAll(/!\[[^\]]*\]\((assets\/[^)]+)\)/g)].map(m => m[1]);
+  return [...content.matchAll(/!\[[^\]]*\]\((assets\/[^)]+)\)/g)].map(
+    (m) => m[1],
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -74,7 +79,7 @@ describe('fuzz — asset collision handling', () => {
     const rand = lcg(0xc0ffee42);
     for (let i = 0; i < SAMPLES; i++) {
       const assetCount = 50 + Math.floor(rand() * 150);
-      const { files } = collisionVault(rand, assetCount);
+      const {files} = collisionVault(rand, assetCount);
 
       assert.doesNotThrow(
         () => new InMemoryVaultCompiler(files).compile('index.md'),
@@ -98,11 +103,13 @@ describe('fuzz — asset collision handling', () => {
     const rand = lcg(0x1337feed);
     for (let i = 0; i < SAMPLES; i++) {
       const assetCount = 20 + Math.floor(rand() * 80);
-      const { files } = collisionVault(rand, assetCount);
+      const {files} = collisionVault(rand, assetCount);
       const result = new InMemoryVaultCompiler(files).compile('index.md');
 
       // Any collision suffix should match _<digits> not _0<digits>
-      const withSuffix = extractAssetPaths(result.content).filter(p => /_\d+\./.test(p));
+      const withSuffix = extractAssetPaths(result.content).filter((p) =>
+        /_\d+\./.test(p),
+      );
       for (const path of withSuffix) {
         assert.doesNotMatch(
           path,
@@ -116,7 +123,7 @@ describe('fuzz — asset collision handling', () => {
   it('compile() does not throw for any number of colliding assets from 1 to 200', () => {
     const rand = lcg(0xfeedface);
     for (let count = 1; count <= 200; count += 5) {
-      const { files } = collisionVault(rand, count);
+      const {files} = collisionVault(rand, count);
       assert.doesNotThrow(
         () => new InMemoryVaultCompiler(files).compile('index.md'),
         `compile() threw with ${count} assets`,
@@ -128,7 +135,7 @@ describe('fuzz — asset collision handling', () => {
     const rand = lcg(0x42424242);
     for (let i = 0; i < SAMPLES; i++) {
       const assetCount = 10 + Math.floor(rand() * 40);
-      const { files, assetRefs } = collisionVault(rand, assetCount);
+      const {files, assetRefs} = collisionVault(rand, assetCount);
       const distinctSources = new Set(assetRefs).size;
       const result = new InMemoryVaultCompiler(files).compile('index.md');
       assert.equal(

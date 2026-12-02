@@ -7,9 +7,9 @@
  * embedded content or a missing-reference warning.
  */
 
-import { describe, it } from 'vitest';
+import {describe, it} from 'vitest';
 import assert from 'node:assert/strict';
-import { InMemoryVaultCompiler } from '../../plugin/src/compiler.ts';
+import {InMemoryVaultCompiler} from '../../plugin/src/compiler.ts';
 
 // ---------------------------------------------------------------------------
 // Pseudo-random helpers
@@ -23,7 +23,17 @@ function lcg(seed: number) {
   };
 }
 
-const WORDS = ['alpha', 'beta', 'gamma', 'delta', 'epsilon', 'zeta', 'eta', 'theta', 'iota'];
+const WORDS = [
+  'alpha',
+  'beta',
+  'gamma',
+  'delta',
+  'epsilon',
+  'zeta',
+  'eta',
+  'theta',
+  'iota',
+];
 const FOLDERS = ['notes', 'docs', 'guides', 'chapters', 'sections', 'appendix'];
 
 function pick<T>(rand: () => number, arr: T[]): T {
@@ -45,14 +55,22 @@ function randomVault(rand: () => number): Record<string, string> {
 /** Create a random link pointing to a random vault entry (or a made-up name). */
 function randomLink(rand: () => number, vaultKeys: string[]): string {
   const style = Math.floor(rand() * 5);
-  const target = rand() > 0.2 ? pick(rand, vaultKeys) : 'ghost-' + Math.floor(rand() * 99) + '.md';
+  const target =
+    rand() > 0.2
+      ? pick(rand, vaultKeys)
+      : 'ghost-' + Math.floor(rand() * 99) + '.md';
 
   switch (style) {
-    case 0: return `![[${target}]]`;                              // wiki embed
-    case 1: return `![alt](${target})`;                           // markdown embed
-    case 2: return `![[${target.replace(/ /g, '%20')}]]`;         // %20-encoded
-    case 3: return `![[${target.split('/').pop()}]]`;              // bare filename only
-    default: return `![](${target.replace(/ /g, '%20')})`;        // encoded markdown embed
+    case 0:
+      return `![[${target}]]`; // wiki embed
+    case 1:
+      return `![alt](${target})`; // markdown embed
+    case 2:
+      return `![[${target.replace(/ /g, '%20')}]]`; // %20-encoded
+    case 3:
+      return `![[${target.split('/').pop()}]]`; // bare filename only
+    default:
+      return `![](${target.replace(/ /g, '%20')})`; // encoded markdown embed
   }
 }
 
@@ -83,12 +101,20 @@ describe('fuzz — link resolution', () => {
     for (let i = 0; i < SAMPLES; i++) {
       const vault = randomVault(rand);
       const keys = Object.keys(vault);
-      const links = Array.from({ length: 1 + Math.floor(rand() * 5) }, () => randomLink(rand, keys));
+      const links = Array.from({length: 1 + Math.floor(rand() * 5)}, () =>
+        randomLink(rand, keys),
+      );
       vault['index.md'] = `# Index\n${links.join('\n')}\n`;
 
       const result = new InMemoryVaultCompiler(vault).compile('index.md');
-      assert.ok(result !== null && result !== undefined, 'compile() returned null/undefined');
-      assert.ok(typeof result.content === 'string', 'result.content is not a string');
+      assert.ok(
+        result !== null && result !== undefined,
+        'compile() returned null/undefined',
+      );
+      assert.ok(
+        typeof result.content === 'string',
+        'result.content is not a string',
+      );
       assert.ok(result.content.length > 0, 'result.content is empty');
     }
   });
@@ -98,7 +124,8 @@ describe('fuzz — link resolution', () => {
     for (let i = 0; i < SAMPLES; i++) {
       const vault = randomVault(rand);
       // Add a guaranteed missing reference
-      vault['index.md'] = '# Index\n![[absolutely-does-not-exist-xyz-123.md]]\n';
+      vault['index.md'] =
+        '# Index\n![[absolutely-does-not-exist-xyz-123.md]]\n';
 
       const result = new InMemoryVaultCompiler(vault).compile('index.md');
       assert.ok(
@@ -112,7 +139,7 @@ describe('fuzz — link resolution', () => {
     const rand = lcg(0x13579bdf);
     for (let i = 0; i < SAMPLES; i++) {
       const vault = randomVault(rand);
-      const keys = Object.keys(vault).filter(k => k !== 'index.md');
+      const keys = Object.keys(vault).filter((k) => k !== 'index.md');
       if (keys.length === 0) continue;
       const target = pick(rand, keys);
       vault['index.md'] = `# Index\n![[${target}]]\n`;

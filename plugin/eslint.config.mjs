@@ -11,14 +11,14 @@ export default [
   {
     files: ['**/*.ts'],
     languageOptions: {
-      globals: { ...globals.browser, ...globals.node },
+      globals: {...globals.browser, ...globals.node},
     },
     rules: {},
   },
   {
     files: ['**/*.mjs'],
     languageOptions: {
-      globals: { ...globals.node },
+      globals: {...globals.node},
     },
   },
 ];

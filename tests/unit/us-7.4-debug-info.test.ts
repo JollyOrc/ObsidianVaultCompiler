@@ -3,21 +3,21 @@
  * the code.
  */
 
-import { describe, it } from 'vitest';
+import {describe, it} from 'vitest';
 import assert from 'node:assert/strict';
 
 describe('US-7.4 AC-13: the debug info text', () => {
   it('versions, the enabled plugins sorted by id, the settings file, a closing line break', async () => {
-    const { debugInfo } = await import('../../plugin/src/debug-info.ts');
+    const {debugInfo} = await import('../../plugin/src/debug-info.ts');
     assert.equal(
       debugInfo({
         pluginVersion: '0.25.0',
         obsidianVersion: '1.15.1',
         settingsText: '{"outputFolder":"Exports"}',
         plugins: [
-          { id: 'text-mapper', version: '1.2.0' },
-          { id: 'obsidian-vault-compiler', version: '0.25.0' },
-          { id: 'dataview', version: '0.5.70' },
+          {id: 'text-mapper', version: '1.2.0'},
+          {id: 'obsidian-vault-compiler', version: '0.25.0'},
+          {id: 'dataview', version: '0.5.70'},
         ],
       }),
       [
@@ -35,9 +35,14 @@ describe('US-7.4 AC-13: the debug info text', () => {
   });
 
   it('no settings file, no plugins', async () => {
-    const { debugInfo } = await import('../../plugin/src/debug-info.ts');
+    const {debugInfo} = await import('../../plugin/src/debug-info.ts');
     assert.equal(
-      debugInfo({ pluginVersion: '0.25.0', obsidianVersion: '1.15.1', settingsText: null, plugins: [] }),
+      debugInfo({
+        pluginVersion: '0.25.0',
+        obsidianVersion: '1.15.1',
+        settingsText: null,
+        plugins: [],
+      }),
       'Vault Compiler 0.25.0\nObsidian 1.15.1\nEnabled plugins:\nSettings file:\n(no settings file)\n',
     );
   });

@@ -1,5 +1,5 @@
-import { App, TFile } from 'obsidian';
-import { decodeLink } from './utils.ts';
+import {App, TFile} from 'obsidian';
+import {decodeLink} from './utils.ts';
 
 export class ObsidianLinkResolver {
   constructor(private app: App) {}
@@ -13,9 +13,13 @@ export class ObsidianLinkResolver {
 
     try {
       const metadataCache = this.app.metadataCache as {
-        getFirstLinkpathDest?: (link: string, sourcePath: string) => TFile | null;
+        getFirstLinkpathDest?: (
+          link: string,
+          sourcePath: string,
+        ) => TFile | null;
       };
-      const dest = metadataCache.getFirstLinkpathDest?.(link, currentPath) ?? null;
+      const dest =
+        metadataCache.getFirstLinkpathDest?.(link, currentPath) ?? null;
       if (dest instanceof TFile) {
         return dest.path;
       }
@@ -23,7 +27,11 @@ export class ObsidianLinkResolver {
       // Fall back to search.
     }
 
-    const matches = this.app.vault.getFiles().filter(file => file.name.toLowerCase() === this.basename(link).toLowerCase());
+    const matches = this.app.vault
+      .getFiles()
+      .filter(
+        (file) => file.name.toLowerCase() === this.basename(link).toLowerCase(),
+      );
     if (matches.length === 0) return null;
     return [...matches].sort((a, b) => a.path.localeCompare(b.path))[0].path;
   }

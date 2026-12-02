@@ -8,7 +8,7 @@
  * it, `A`, parents skippable.
  */
 
-import { decodeLink } from './utils.ts';
+import {decodeLink} from './utils.ts';
 
 /** A heading of a document: its level and its text as written. */
 export interface Heading {
@@ -21,7 +21,10 @@ export interface Heading {
  * `#`, `:`, `|`, `^` as spaces, runs of spaces as one, ends trimmed.
  */
 export function anchorText(heading: string): string {
-  return heading.replace(/[#:|^]/g, ' ').replace(/\s+/g, ' ').trim();
+  return heading
+    .replace(/[#:|^]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
 }
 
 /**
@@ -29,12 +32,21 @@ export function anchorText(heading: string): string {
  * carry as they are: `%` (first), space, `(` and `)`. Everything else is kept.
  */
 export function encodeAnchor(text: string): string {
-  return text.replace(/%/g, '%25').replace(/ /g, '%20').replace(/\(/g, '%28').replace(/\)/g, '%29');
+  return text
+    .replace(/%/g, '%25')
+    .replace(/ /g, '%20')
+    .replace(/\(/g, '%28')
+    .replace(/\)/g, '%29');
 }
 
 /** US-2.3 | AC-6: text as Obsidian compares it (case, `**`, `[[ ]]`, spaces). */
 function compareKey(text: string): string {
-  return text.replace(/\*\*/g, '').replace(/\[\[|\]\]/g, '').replace(/\s+/g, ' ').trim().toLowerCase();
+  return text
+    .replace(/\*\*/g, '')
+    .replace(/\[\[|\]\]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toLowerCase();
 }
 
 /** US-2.3 | AC-6: a heading's text as Obsidian compares it. */
@@ -60,11 +72,15 @@ export class Outline {
 
   constructor(headings: Heading[]) {
     this.headings = headings;
-    this.keys = headings.map(h => headingKey(h.text));
+    this.keys = headings.map((h) => headingKey(h.text));
     this.parent = [];
     const stack: number[] = [];
     headings.forEach((h, i) => {
-      while (stack.length > 0 && headings[stack[stack.length - 1]].level >= h.level) stack.pop();
+      while (
+        stack.length > 0 &&
+        headings[stack[stack.length - 1]].level >= h.level
+      )
+        stack.pop();
       this.parent.push(stack.length > 0 ? stack[stack.length - 1] : -1);
       stack.push(i);
     });
@@ -80,7 +96,11 @@ export class Outline {
     for (let i = 0; i < this.headings.length; i++) {
       if (this.keys[i] !== target) continue;
       let k = 0;
-      for (let p = this.parent[i]; p !== -1 && k < wanted.length; p = this.parent[p]) {
+      for (
+        let p = this.parent[i];
+        p !== -1 && k < wanted.length;
+        p = this.parent[p]
+      ) {
         if (this.keys[p] === wanted[k]) k++;
       }
       if (k === wanted.length) return i;
@@ -94,16 +114,25 @@ export class Outline {
    * the path finds it. When no path does, the plain text and the number of
    * headings with that text (`duplicates`), else `duplicates` is 0.
    */
-  anchorFor(target: number): { anchor: string; duplicates: number } {
+  anchorFor(target: number): {anchor: string; duplicates: number} {
     const own = encodeAnchor(anchorText(this.headings[target].text));
-    if (this.find([this.keys[target]]) === target) return { anchor: own, duplicates: 0 };
+    if (this.find([this.keys[target]]) === target)
+      return {anchor: own, duplicates: 0};
     const path = [target];
     for (let p = this.parent[target]; p !== -1; p = this.parent[p]) {
       path.unshift(p);
-      if (this.find(path.map(i => this.keys[i])) === target) {
-        return { anchor: path.map(i => encodeAnchor(anchorText(this.headings[i].text))).join('#'), duplicates: 0 };
+      if (this.find(path.map((i) => this.keys[i])) === target) {
+        return {
+          anchor: path
+            .map((i) => encodeAnchor(anchorText(this.headings[i].text)))
+            .join('#'),
+          duplicates: 0,
+        };
       }
     }
-    return { anchor: own, duplicates: this.keys.filter(k => k === this.keys[target]).length };
+    return {
+      anchor: own,
+      duplicates: this.keys.filter((k) => k === this.keys[target]).length,
+    };
   }
 }

@@ -1,5 +1,5 @@
 // US-7.4 AC-12: a settings text field is saved on Enter or leaving it, not while typing.
-import { isConfirmKey } from './prompt-keys.ts';
+import {isConfirmKey} from './prompt-keys.ts';
 
 /** The part of an input element the rule uses. */
 export interface CommitInput {
@@ -12,7 +12,10 @@ export interface CommitInput {
  * composes) and on blur, only when it changed since the last save; `flush`
  * saves a value still being typed (the tab closing, the plugin unloading).
  */
-export function attachCommit(input: CommitInput, save: (value: string) => void): { flush(): void } {
+export function attachCommit(
+  input: CommitInput,
+  save: (value: string) => void,
+): {flush(): void} {
   let saved = input.value;
   const commit = () => {
     if (input.value === saved) return;
@@ -23,5 +26,5 @@ export function attachCommit(input: CommitInput, save: (value: string) => void):
     if (isConfirmKey(event)) commit();
   });
   input.addEventListener('blur', () => commit());
-  return { flush: commit };
+  return {flush: commit};
 }

@@ -6,11 +6,14 @@
  * wording is a decision, not an accident.
  */
 
-import { describe, it } from 'vitest';
+import {describe, it} from 'vitest';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import {readFileSync} from 'node:fs';
 
-const TABLE = readFileSync(new URL('../../plugin/src/strings.ts', import.meta.url), 'utf8');
+const TABLE = readFileSync(
+  new URL('../../plugin/src/strings.ts', import.meta.url),
+  'utf8',
+);
 
 /** The literals as written in `strings.ts`, quotes included. */
 const PINNED: readonly string[] = [
@@ -26,30 +29,30 @@ const PINNED: readonly string[] = [
   "'Choose output folder'",
   "'Compile'",
   "'More options'",
-  "`Compilation not started: ${reason}`",
+  '`Compilation not started: ${reason}`',
   "'Starting file not found.'",
   "'Debug info copied.'",
-  "`Vault Compiler: map font \"${family}\" could not be embedded; maps use the next font in the list.`",
+  '`Vault Compiler: map font "${family}" could not be embedded; maps use the next font in the list.`',
   "'Vault Compiler: the Text Mapper plugin is not installed or enabled, so maps are left as placeholders.'",
-  "`Vault Compiler: a label in map \"${alt}\" has a word too wide for its hex.`",
-  "`Vault Compiler: some maps were not tidied (${steps}): the Text Mapper plugin drew them differently than expected.`",
-  "`Vault Compiler ${v}`",
+  '`Vault Compiler: a label in map "${alt}" has a word too wide for its hex.`',
+  '`Vault Compiler: some maps were not tidied (${steps}): the Text Mapper plugin drew them differently than expected.`',
+  '`Vault Compiler ${v}`',
   "'Copy debug info'",
   "'Reset this section to defaults'",
   "'Vault-relative path of the markdown file used as the compilation entry point.'",
-  "`Vault-relative folder for the compiled master file, or an absolute folder outside the vault (desktop app only). Resolved output path: ${path}`",
+  '`Vault-relative folder for the compiled master file, or an absolute folder outside the vault (desktop app only). Resolved output path: ${path}`',
   "'Filename of the compiled master file.'",
   "'Resolved output path'",
   "'Enable TextMapper rendering'",
   "'Render text-mapper code blocks to PNG path references when supported.'",
   "'Settings of the maps'",
   "'Map font'",
-  "'Font for the text in compiled TextMapper maps, as a CSS font list (e.g. \"Georgia, serif\"). Leave empty to use the font Obsidian shows your notes in.'",
+  '\'Font for the text in compiled TextMapper maps, as a CSS font list (e.g. "Georgia, serif"). Leave empty to use the font Obsidian shows your notes in.\'',
   "'Obsidian note font'",
   "'Tidy map labels'",
   "'In compiled maps, leave out the hex numbers, centre each label in its hex and break long labels into lines. Maps inside Obsidian are not changed.'",
   "'Normalise headings'",
-  "'Automatically adjust heading levels when embedding files, so each file’s headings nest correctly within the document hierarchy. Files with a numeric prefix (e.g. \"1.3.2 \") are placed at the corresponding depth; unprefixed files inherit depth from their parent.'",
+  '\'Automatically adjust heading levels when embedding files, so each file’s headings nest correctly within the document hierarchy. Files with a numeric prefix (e.g. "1.3.2 ") are placed at the corresponding depth; unprefixed files inherit depth from their parent.\'',
   "'Entry marker keys'",
   "'A note with one of these properties (comma-separated) keeps its properties as an entry block. Empty: off.'",
   "'Entry exclude keys'",
@@ -59,16 +62,28 @@ const PINNED: readonly string[] = [
   "'Expect compiled folders'",
   "'Notes in these folders that are never compiled are listed in the warnings file (comma-separated). Empty: off.'",
   "'A note with one of these properties (comma-separated) gets a details block with only these properties, in this order. Empty: off.'",
-  "`Unexpected new vault file created during compilation: ${path}`",
-  "`Source vault file was modified during compilation: ${path}`",
+  '`Unexpected new vault file created during compilation: ${path}`',
+  '`Source vault file was modified during compilation: ${path}`',
 ];
 
 describe('US-7.4 AC-14: texts that occur twice, or inside another, pinned by key', () => {
   it('the command names, the ribbon tooltip, the dialog title and its button', async () => {
-    const { STRINGS } = await import('../../plugin/src/strings.ts');
+    const {STRINGS} = await import('../../plugin/src/strings.ts');
     assert.deepEqual(
-      [STRINGS.commands.compile, STRINGS.commands.compileDialog, STRINGS.commands.ribbon, STRINGS.dialog.title, STRINGS.dialog.compile],
-      ['Compile vault', 'Compile vault…', 'Compile vault…', 'Compile vault', 'Compile'],
+      [
+        STRINGS.commands.compile,
+        STRINGS.commands.compileDialog,
+        STRINGS.commands.ribbon,
+        STRINGS.dialog.title,
+        STRINGS.dialog.compile,
+      ],
+      [
+        'Compile vault',
+        'Compile vault…',
+        'Compile vault…',
+        'Compile vault',
+        'Compile',
+      ],
     );
   });
 });

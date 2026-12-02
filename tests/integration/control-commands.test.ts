@@ -6,9 +6,9 @@
  * No supported plugin directive may remain in visible output.
  */
 
-import { describe, it } from 'vitest';
+import {describe, it} from 'vitest';
 import assert from 'node:assert/strict';
-import { InMemoryVaultCompiler } from '../../plugin/src/compiler.ts';
+import {InMemoryVaultCompiler} from '../../plugin/src/compiler.ts';
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -77,17 +77,18 @@ describe('control command fence removal', () => {
   });
 
   it('removes multiple control fences of different types from one file', () => {
-    const src = [
-      'Intro.',
-      '```leaflet',
-      'id: m',
-      '```',
-      'Middle.',
-      '```calendarium',
-      'calendar: c',
-      '```',
-      'End.',
-    ].join('\n') + '\n';
+    const src =
+      [
+        'Intro.',
+        '```leaflet',
+        'id: m',
+        '```',
+        'Middle.',
+        '```calendarium',
+        'calendar: c',
+        '```',
+        'End.',
+      ].join('\n') + '\n';
     const out = compile(src);
     assert.doesNotMatch(out, /leaflet/);
     assert.doesNotMatch(out, /calendarium/);
@@ -103,14 +104,15 @@ describe('control command fence removal', () => {
 
 describe('SerializedQuery marker removal', () => {
   it('removes a SerializedQuery HTML comment block from output', () => {
-    const src = [
-      'Before.',
-      '<!-- SerializedQuery: TABLE file.name FROM "notes" -->',
-      '- [[note1]]',
-      '- [[note2]]',
-      '<!-- SerializedQuery End -->',
-      'After.',
-    ].join('\n') + '\n';
+    const src =
+      [
+        'Before.',
+        '<!-- SerializedQuery: TABLE file.name FROM "notes" -->',
+        '- [[note1]]',
+        '- [[note2]]',
+        '<!-- SerializedQuery End -->',
+        'After.',
+      ].join('\n') + '\n';
     const out = compile(src);
     assert.doesNotMatch(out, /SerializedQuery/);
     assert.match(out, /Before\./);
@@ -118,13 +120,14 @@ describe('SerializedQuery marker removal', () => {
   });
 
   it('removes a QueryToSerialize comment block from output', () => {
-    const src = [
-      'Header.',
-      '<!-- QueryToSerialize: LIST FROM "folder" -->',
-      '- [[item]]',
-      '<!-- QueryToSerialize End -->',
-      'Footer.',
-    ].join('\n') + '\n';
+    const src =
+      [
+        'Header.',
+        '<!-- QueryToSerialize: LIST FROM "folder" -->',
+        '- [[item]]',
+        '<!-- QueryToSerialize End -->',
+        'Footer.',
+      ].join('\n') + '\n';
     const out = compile(src);
     assert.doesNotMatch(out, /QueryToSerialize/);
     assert.match(out, /Header\./);
@@ -157,7 +160,11 @@ describe('no control directive remains in compiled output', () => {
     const src = `Preamble.\n${blocks}\nPostamble.\n`;
     const out = compile(src);
     for (const tag of controlTags) {
-      assert.doesNotMatch(out, new RegExp(tag), `"${tag}" should not appear in compiled output`);
+      assert.doesNotMatch(
+        out,
+        new RegExp(tag),
+        `"${tag}" should not appear in compiled output`,
+      );
     }
   });
 

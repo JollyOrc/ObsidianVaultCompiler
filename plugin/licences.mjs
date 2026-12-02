@@ -86,7 +86,9 @@ export function checkLicences(report) {
     if (licence === '') {
       problems.push(`${who} has no licence`);
     } else if (!allowed(licence)) {
-      problems.push(`${who} has the licence ${licence}, not on the allowed list`);
+      problems.push(
+        `${who} has the licence ${licence}, not on the allowed list`,
+      );
     }
   }
   return problems;

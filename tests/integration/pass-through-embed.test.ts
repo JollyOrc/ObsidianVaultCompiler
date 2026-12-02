@@ -22,9 +22,9 @@
  *   – normaliseHeadings is false.
  */
 
-import { describe, it } from 'vitest';
+import {describe, it} from 'vitest';
 import assert from 'node:assert/strict';
-import { InMemoryVaultCompiler } from '../../plugin/src/compiler.ts';
+import {InMemoryVaultCompiler} from '../../plugin/src/compiler.ts';
 
 // ---------------------------------------------------------------------------
 // Helper
@@ -35,7 +35,9 @@ function compile(
   entry: string,
   normalise = true,
 ) {
-  return new InMemoryVaultCompiler(files, { normaliseHeadings: normalise }).compile(entry);
+  return new InMemoryVaultCompiler(files, {
+    normaliseHeadings: normalise,
+  }).compile(entry);
 }
 
 // ---------------------------------------------------------------------------
@@ -175,8 +177,8 @@ describe('pass-through embed: AC-4 preamble-starting target disqualifies pass-th
       'B.md': 'Not a heading.\n# Internal Heading',
     };
     const result = compile(files, 'index.md');
-    assert.match(result.content, /^# A/m);          // A gets preamble title
-    assert.match(result.content, /^## B/m);         // B gets preamble title at h2
+    assert.match(result.content, /^# A/m); // A gets preamble title
+    assert.match(result.content, /^## B/m); // B gets preamble title at h2
     assert.match(result.content, /^### Internal Heading/m); // B's internal heading shifts
   });
 });
@@ -333,7 +335,7 @@ describe('pass-through embed: AC-7 prefix depth preserved through pass-through',
 // ---------------------------------------------------------------------------
 
 describe('pass-through embed: AC-8 recursive pass-through chain', () => {
-  it('A → B → C chain: C heading appears at A\'s assigned depth, no titles for A or B', () => {
+  it("A → B → C chain: C heading appears at A's assigned depth, no titles for A or B", () => {
     /**
      * US-6.5 | AC-8: A.md → B.md (whitespace + embed) → C.md (heading-first).
      * All three files chain. C's heading surfaces at A's depth (h1).
@@ -351,7 +353,7 @@ describe('pass-through embed: AC-8 recursive pass-through chain', () => {
     assert.doesNotMatch(result.content, /^# B/m);
   });
 
-  it('A → B → C chain with prefix: A\'s prefix depth governs C\'s heading level', () => {
+  it("A → B → C chain with prefix: A's prefix depth governs C's heading level", () => {
     /**
      * US-6.5 | AC-8: "2.1 Chapter.md" (prefix depth 2) → B (pass-through) → C.
      * C's heading must appear at h2.
@@ -454,37 +456,46 @@ describe('pass-through embed: AC-10 pass-through disabled when normaliseHeadings
 // ---------------------------------------------------------------------------
 
 describe('pass-through embed: the target is shown as if embedded directly at the wrapper depth', () => {
-  it('the target\'s own heading text is replaced by the target\'s title, not the wrapper\'s', () => {
+  it("the target's own heading text is replaced by the target's title, not the wrapper's", () => {
     /** US-6.5 | AC-1 (OD-6): `# Real Heading` in B.md → `# B`; no `A`, no `Real Heading`. */
-    const result = compile({
-      'index.md': '![[A.md]]',
-      'A.md': '![[B.md]]',
-      'B.md': '# Real Heading\nContent',
-    }, 'index.md');
+    const result = compile(
+      {
+        'index.md': '![[A.md]]',
+        'A.md': '![[B.md]]',
+        'B.md': '# Real Heading\nContent',
+      },
+      'index.md',
+    );
     assert.match(result.content, /^# B$/m);
     assert.doesNotMatch(result.content, /Real Heading/);
     assert.doesNotMatch(result.content, /^#{1,6} A$/m);
   });
 
-  it('a prefixed target takes the wrapper\'s depth, not its own prefix depth', () => {
+  it("a prefixed target takes the wrapper's depth, not its own prefix depth", () => {
     /** US-6.5 | "What the pass-through produces": `1 W.md` wraps `1.2.3 T.md` → `# T`. */
-    const result = compile({
-      'index.md': '![[1 W.md]]',
-      '1 W.md': '![[1.2.3 T.md]]',
-      '1.2.3 T.md': '# T head\n## T sub',
-    }, 'index.md');
+    const result = compile(
+      {
+        'index.md': '![[1 W.md]]',
+        '1 W.md': '![[1.2.3 T.md]]',
+        '1.2.3 T.md': '# T head\n## T sub',
+      },
+      'index.md',
+    );
     assert.match(result.content, /^# T$/m);
     assert.match(result.content, /^## T sub$/m);
   });
 
   it('a link to the wrapper points at the heading the pass-through shows', () => {
     /** US-6.5 + US-2.3: the wrapper has no heading of its own, so its anchor is the target's. */
-    const result = compile({
-      'index.md': '![[A.md]]\n![[C.md]]',
-      'A.md': '![[B.md]]',
-      'B.md': '# Real Heading\nContent',
-      'C.md': 'See [[A]].',
-    }, 'index.md');
+    const result = compile(
+      {
+        'index.md': '![[A.md]]\n![[C.md]]',
+        'A.md': '![[B.md]]',
+        'B.md': '# Real Heading\nContent',
+        'C.md': 'See [[A]].',
+      },
+      'index.md',
+    );
     assert.match(result.content, /\[B\]\(#B\)/);
     assert.match(result.content, /^# B$/m);
   });
@@ -494,25 +505,47 @@ describe('pass-through embed: the target is shown as if embedded directly at the
 // AC-11, AC-12 — the wrapper's embed is read like every embed (#123)
 // ---------------------------------------------------------------------------
 
-describe('pass-through embed: AC-11 the wrapper\'s embed is read like every embed (#123)', () => {
-  const DUEL = '# Intro\n\nIntro.\n\n## Duel Checks\n\nRoll both.\n\n## Other\n\nX.\n';
+describe("pass-through embed: AC-11 the wrapper's embed is read like every embed (#123)", () => {
+  const DUEL =
+    '# Intro\n\nIntro.\n\n## Duel Checks\n\nRoll both.\n\n## Other\n\nX.\n';
   const ROOT = '# Book\n\n![[A]]\n';
   const SECTION = '# Book\n\n## Duel Checks\nRoll both.\n';
   const run = (files: Record<string, string>, normalise = true) =>
-    new InMemoryVaultCompiler({ 'Duel Rules.md': DUEL, ...files }, { normaliseHeadings: normalise }).compile('index.md');
+    new InMemoryVaultCompiler(
+      {'Duel Rules.md': DUEL, ...files},
+      {normaliseHeadings: normalise},
+    ).compile('index.md');
 
-  it('oracle: the wiki form gives the section at the wrapper\'s depth (v0.23.0)', () => {
+  it("oracle: the wiki form gives the section at the wrapper's depth (v0.23.0)", () => {
     /** US-6.5 | AC-11: the output every markdown form below must equal. */
-    const result = run({ 'index.md': ROOT, 'A.md': '![[Duel Rules#Duel Checks]]\n' });
+    const result = run({
+      'index.md': ROOT,
+      'A.md': '![[Duel Rules#Duel Checks]]\n',
+    });
     assert.equal(result.content, SECTION);
     assert.deepEqual(result.warnings, []);
   });
 
   const forms: Array<[string, Record<string, string>]> = [
-    ['percent escapes in path and heading', { 'index.md': ROOT, 'A.md': '![x](Duel%20Rules.md#Duel%20Checks)\n' }],
-    ['a relative path with escapes', { 'index.md': '# Book\n\n![[Bits/A]]\n', 'Bits/A.md': '![x](../Duel%20Rules.md#Duel%20Checks)\n' }],
-    ['a <…> destination', { 'index.md': ROOT, 'A.md': '![x](<Duel Rules.md#Duel Checks>)\n' }],
-    ['a path without .md', { 'index.md': ROOT, 'A.md': '![x](Duel%20Rules#Duel%20Checks)\n' }],
+    [
+      'percent escapes in path and heading',
+      {'index.md': ROOT, 'A.md': '![x](Duel%20Rules.md#Duel%20Checks)\n'},
+    ],
+    [
+      'a relative path with escapes',
+      {
+        'index.md': '# Book\n\n![[Bits/A]]\n',
+        'Bits/A.md': '![x](../Duel%20Rules.md#Duel%20Checks)\n',
+      },
+    ],
+    [
+      'a <…> destination',
+      {'index.md': ROOT, 'A.md': '![x](<Duel Rules.md#Duel Checks>)\n'},
+    ],
+    [
+      'a path without .md',
+      {'index.md': ROOT, 'A.md': '![x](Duel%20Rules#Duel%20Checks)\n'},
+    ],
   ];
   for (const [name, files] of forms) {
     it(`${name} gives the same section, no title, no warning`, () => {
@@ -526,13 +559,20 @@ describe('pass-through embed: AC-11 the wrapper\'s embed is read like every embe
 
   it('a whole-note embed without .md is a pass-through', () => {
     /** US-6.5 | AC-11, table row 5: the target's title at the wrapper's depth, no `## A`. */
-    const result = run({ 'index.md': ROOT, 'A.md': '![x](Duel%20Rules)\n' });
-    assert.equal(result.content, '# Book\n\n## Duel Rules\nIntro.\n\n### Duel Checks\nRoll both.\n\n### Other\nX.\n');
+    const result = run({'index.md': ROOT, 'A.md': '![x](Duel%20Rules)\n'});
+    assert.equal(
+      result.content,
+      '# Book\n\n## Duel Rules\nIntro.\n\n### Duel Checks\nRoll both.\n\n### Other\nX.\n',
+    );
   });
 
   it('a chain through a wrapper with escapes collapses', () => {
     /** US-6.5 | AC-11 composed, AC-8. */
-    const result = run({ 'index.md': '# Book\n\n![[W]]\n', 'W.md': '![[A]]\n', 'A.md': '![x](Duel%20Rules.md#Duel%20Checks)\n' });
+    const result = run({
+      'index.md': '# Book\n\n![[W]]\n',
+      'W.md': '![[A]]\n',
+      'A.md': '![x](Duel%20Rules.md#Duel%20Checks)\n',
+    });
     assert.equal(result.content, SECTION);
     assert.deepEqual(result.warnings, []);
   });
@@ -540,16 +580,31 @@ describe('pass-through embed: AC-11 the wrapper\'s embed is read like every embe
   for (const normalise of [true, false]) {
     it(`in a quote the wrapper with escapes shows the section (toggle ${normalise ? 'on' : 'off'})`, () => {
       /** US-6.5 | AC-11 composed with US-1.5 AC-6: the quote reads every wrapper. */
-      const result = run({ 'index.md': '# Book\n\n> ![[A]]\n', 'A.md': '![x](Duel%20Rules.md#Duel%20Checks)\n' }, normalise);
-      assert.equal(result.content, '# Book\n> ## Duel Checks\n>\n> Roll both.\n');
+      const result = run(
+        {
+          'index.md': '# Book\n\n> ![[A]]\n',
+          'A.md': '![x](Duel%20Rules.md#Duel%20Checks)\n',
+        },
+        normalise,
+      );
+      assert.equal(
+        result.content,
+        '# Book\n> ## Duel Checks\n>\n> Roll both.\n',
+      );
       assert.deepEqual(result.warnings, []);
     });
   }
 
   it('toggle off: unchanged, the wrapper gets its title (AC-10)', () => {
     /** US-6.5 | AC-11 composed with AC-10. */
-    const result = run({ 'index.md': ROOT, 'A.md': '![x](Duel%20Rules.md#Duel%20Checks)\n' }, false);
-    assert.equal(result.content, '# Book\n\n## A\n\n## Duel Checks\nRoll both.\n');
+    const result = run(
+      {'index.md': ROOT, 'A.md': '![x](Duel%20Rules.md#Duel%20Checks)\n'},
+      false,
+    );
+    assert.equal(
+      result.content,
+      '# Book\n\n## A\n\n## Duel Checks\nRoll both.\n',
+    );
   });
 
   it('one reader: the wrapper is read through one function, not copied embed regexes', async () => {
@@ -558,8 +613,11 @@ describe('pass-through embed: AC-11 the wrapper\'s embed is read like every embe
      * read the wrapper through `readWrapper`; the two copied regexes of v0.23.0
      * (`[^)#]+\.md`) are gone from the compiler.
      */
-    const { readFileSync } = await import('node:fs');
-    const src = readFileSync(new URL('../../plugin/src/compiler.ts', import.meta.url), 'utf8');
+    const {readFileSync} = await import('node:fs');
+    const src = readFileSync(
+      new URL('../../plugin/src/compiler.ts', import.meta.url),
+      'utf8',
+    );
     assert.equal(src.match(/\[\^\)#\]\+\\\.md/g), null);
     assert.equal(src.match(/this\.readWrapper\(/g)?.length, 2);
   });
@@ -567,17 +625,35 @@ describe('pass-through embed: AC-11 the wrapper\'s embed is read like every embe
 
 describe('pass-through embed: AC-12 a missing heading is reported like any missing heading (#123)', () => {
   const DUEL = '# Intro\n\nIntro.\n\n## Duel Checks\n\nRoll both.\n';
-  const COMMENT = '<!-- Warning: Missing heading anchor: Duel Rules.md#Gone Now -->';
-  const DETAIL = { message: 'Missing heading anchor: Duel Rules.md#Gone Now', link: 'Duel Rules.md#Gone Now', file: 'A.md', line: 2 };
+  const COMMENT =
+    '<!-- Warning: Missing heading anchor: Duel Rules.md#Gone Now -->';
+  const DETAIL = {
+    message: 'Missing heading anchor: Duel Rules.md#Gone Now',
+    link: 'Duel Rules.md#Gone Now',
+    file: 'A.md',
+    line: 2,
+  };
   const run = (wrapper: string, normalise = true) =>
-    new InMemoryVaultCompiler({ 'index.md': '# Book\n\n![[A]]\n', 'A.md': wrapper, 'Duel Rules.md': DUEL }, { normaliseHeadings: normalise }).compile('index.md');
+    new InMemoryVaultCompiler(
+      {
+        'index.md': '# Book\n\n![[A]]\n',
+        'A.md': wrapper,
+        'Duel Rules.md': DUEL,
+      },
+      {normaliseHeadings: normalise},
+    ).compile('index.md');
 
-  for (const [name, wrapper] of [['wiki', '\n![[Duel Rules#Gone Now]]\n'], ['markdown with escapes', '\n![x](Duel%20Rules.md#Gone%20Now)\n']]) {
+  for (const [name, wrapper] of [
+    ['wiki', '\n![[Duel Rules#Gone Now]]\n'],
+    ['markdown with escapes', '\n![x](Duel%20Rules.md#Gone%20Now)\n'],
+  ]) {
     it(`${name}: the comment in the output, one detail with the embed's line`, () => {
       /** US-6.5 | AC-12; US-1.2, US-8.4 AC-5, US-8.5 AC-2. */
       const result = run(wrapper);
       assert.equal(result.content, `# Book\n${COMMENT}\n`); // US-6.6: no empty line after a heading
-      assert.deepEqual(result.warnings, ['Warning: Missing heading anchor: Duel Rules.md#Gone Now']);
+      assert.deepEqual(result.warnings, [
+        'Warning: Missing heading anchor: Duel Rules.md#Gone Now',
+      ]);
       assert.deepEqual(result.warningDetails, [DETAIL]);
     });
   }
@@ -585,10 +661,10 @@ describe('pass-through embed: AC-12 a missing heading is reported like any missi
   it('frontmatter above the embed counts in the line (line 5)', () => {
     /** US-6.5 | AC-12: source lines, US-5.2 AC-12. */
     const result = run('---\ntags: [x]\n---\n\n![[Duel Rules#Gone Now]]\n');
-    assert.deepEqual(result.warningDetails, [{ ...DETAIL, line: 5 }]);
+    assert.deepEqual(result.warningDetails, [{...DETAIL, line: 5}]);
   });
 
-  it('toggle off: the same detail as before, after the wrapper\'s title', () => {
+  it("toggle off: the same detail as before, after the wrapper's title", () => {
     /** US-6.5 | AC-12 with AC-10: the ordinary section embed, unchanged. */
     const result = run('\n![[Duel Rules#Gone Now]]\n', false);
     assert.equal(result.content, `# Book\n\n## A\n${COMMENT}\n`);

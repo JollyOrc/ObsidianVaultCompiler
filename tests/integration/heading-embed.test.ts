@@ -11,9 +11,9 @@
  *   - Missing heading anchor → warning comment + WarningDetail
  *   - Plain ![[file.md]] still embeds the whole file (regression guard)
  */
-import { describe, it } from 'vitest';
+import {describe, it} from 'vitest';
 import assert from 'node:assert/strict';
-import { InMemoryVaultCompiler } from '../../plugin/src/compiler.ts';
+import {InMemoryVaultCompiler} from '../../plugin/src/compiler.ts';
 
 // ---------------------------------------------------------------------------
 // Section extraction — what IS included
@@ -23,7 +23,8 @@ describe('heading-anchored embed: section content is included', () => {
   it('embeds the named heading line itself', () => {
     const files = {
       'index.md': '![[spells.md#Fireball]]\n',
-      'spells.md': '# Spells\n\n## Fireball\n\nDeals 8d6 fire damage.\n\n## Ice Storm\n\nDeals 4d8 cold damage.\n',
+      'spells.md':
+        '# Spells\n\n## Fireball\n\nDeals 8d6 fire damage.\n\n## Ice Storm\n\nDeals 4d8 cold damage.\n',
     };
     const result = new InMemoryVaultCompiler(files).compile('index.md');
     assert.match(result.content, /Fireball/);
@@ -32,7 +33,8 @@ describe('heading-anchored embed: section content is included', () => {
   it('embeds content directly below the named heading', () => {
     const files = {
       'index.md': '![[spells.md#Fireball]]\n',
-      'spells.md': '# Spells\n\n## Fireball\n\nDeals 8d6 fire damage.\n\n## Ice Storm\n\nDeals 4d8 cold damage.\n',
+      'spells.md':
+        '# Spells\n\n## Fireball\n\nDeals 8d6 fire damage.\n\n## Ice Storm\n\nDeals 4d8 cold damage.\n',
     };
     const result = new InMemoryVaultCompiler(files).compile('index.md');
     assert.match(result.content, /Deals 8d6 fire damage/);
@@ -41,7 +43,8 @@ describe('heading-anchored embed: section content is included', () => {
   it('embeds subheadings beneath the target section', () => {
     const files = {
       'index.md': '![[rules.md#Combat]]\n',
-      'rules.md': '# Rules\n\n## Combat\n\nBattle rules.\n\n### Initiative\n\nRoll 1d20.\n\n### Attacks\n\nMake an attack roll.\n\n## Magic\n\nSpell rules.\n',
+      'rules.md':
+        '# Rules\n\n## Combat\n\nBattle rules.\n\n### Initiative\n\nRoll 1d20.\n\n### Attacks\n\nMake an attack roll.\n\n## Magic\n\nSpell rules.\n',
     };
     const result = new InMemoryVaultCompiler(files).compile('index.md');
     assert.match(result.content, /Battle rules/);
@@ -53,7 +56,8 @@ describe('heading-anchored embed: section content is included', () => {
   it('embeds to end of file when the target is the last heading', () => {
     const files = {
       'index.md': '![[rules.md#Appendix]]\n',
-      'rules.md': '## Intro\n\nIntroduction.\n\n## Appendix\n\nThis is the appendix.\nIt continues to end of file.\n',
+      'rules.md':
+        '## Intro\n\nIntroduction.\n\n## Appendix\n\nThis is the appendix.\nIt continues to end of file.\n',
     };
     const result = new InMemoryVaultCompiler(files).compile('index.md');
     assert.match(result.content, /This is the appendix/);
@@ -63,7 +67,8 @@ describe('heading-anchored embed: section content is included', () => {
   it('wiki embed syntax ![[file.md#Heading]] works', () => {
     const files = {
       'index.md': '![[chapter.md#Overview]]\n',
-      'chapter.md': '# Chapter\n\n## Overview\n\nOverview content here.\n\n## Details\n\nDetail content.\n',
+      'chapter.md':
+        '# Chapter\n\n## Overview\n\nOverview content here.\n\n## Details\n\nDetail content.\n',
     };
     const result = new InMemoryVaultCompiler(files).compile('index.md');
     assert.match(result.content, /Overview content here/);
@@ -78,7 +83,8 @@ describe('heading-anchored embed: content outside the section is excluded', () =
   it('does not include content from before the named heading', () => {
     const files = {
       'index.md': '![[spells.md#Fireball]]\n',
-      'spells.md': '# Spells\n\nThis intro text is before Fireball.\n\n## Fireball\n\nDeals 8d6 fire damage.\n',
+      'spells.md':
+        '# Spells\n\nThis intro text is before Fireball.\n\n## Fireball\n\nDeals 8d6 fire damage.\n',
     };
     const result = new InMemoryVaultCompiler(files).compile('index.md');
     assert.doesNotMatch(result.content, /This intro text is before Fireball/);
@@ -87,7 +93,8 @@ describe('heading-anchored embed: content outside the section is excluded', () =
   it('stops at the next heading of equal level', () => {
     const files = {
       'index.md': '![[spells.md#Fireball]]\n',
-      'spells.md': '## Fireball\n\nDeals 8d6 fire damage.\n\n## Ice Storm\n\nDeals 4d8 cold damage.\n',
+      'spells.md':
+        '## Fireball\n\nDeals 8d6 fire damage.\n\n## Ice Storm\n\nDeals 4d8 cold damage.\n',
     };
     const result = new InMemoryVaultCompiler(files).compile('index.md');
     assert.doesNotMatch(result.content, /Deals 4d8 cold damage/);
@@ -97,7 +104,8 @@ describe('heading-anchored embed: content outside the section is excluded', () =
   it('stops at the next heading of higher level (lower heading number)', () => {
     const files = {
       'index.md': '![[doc.md#Sub Section]]\n',
-      'doc.md': '# Chapter One\n\n## Sub Section\n\nSub content here.\n\n# Chapter Two\n\nChapter two body.\n',
+      'doc.md':
+        '# Chapter One\n\n## Sub Section\n\nSub content here.\n\n# Chapter Two\n\nChapter two body.\n',
     };
     const result = new InMemoryVaultCompiler(files).compile('index.md');
     assert.doesNotMatch(result.content, /Chapter two body/);
@@ -107,7 +115,8 @@ describe('heading-anchored embed: content outside the section is excluded', () =
   it('does not include a same-level sibling heading', () => {
     const files = {
       'index.md': '![[doc.md#Alpha]]\n',
-      'doc.md': '## Alpha\n\nAlpha body.\n\n## Beta\n\nBeta body.\n\n## Gamma\n\nGamma body.\n',
+      'doc.md':
+        '## Alpha\n\nAlpha body.\n\n## Beta\n\nBeta body.\n\n## Gamma\n\nGamma body.\n',
     };
     const result = new InMemoryVaultCompiler(files).compile('index.md');
     assert.doesNotMatch(result.content, /Beta body/);
@@ -123,7 +132,8 @@ describe('heading-anchored embed: heading matching', () => {
   it('matches the heading case-insensitively', () => {
     const files = {
       'index.md': '![[about.md#links are first-class citizens]]\n',
-      'about.md': '# About\n\n## Links Are First-Class Citizens\n\nLinks matter in Obsidian.\n',
+      'about.md':
+        '# About\n\n## Links Are First-Class Citizens\n\nLinks matter in Obsidian.\n',
     };
     const result = new InMemoryVaultCompiler(files).compile('index.md');
     assert.match(result.content, /Links matter in Obsidian/);
@@ -132,7 +142,8 @@ describe('heading-anchored embed: heading matching', () => {
   it('matches when anchor uses different capitalisation than the heading', () => {
     const files = {
       'index.md': '![[rules.md#COMBAT RULES]]\n',
-      'rules.md': '## Combat Rules\n\nFight content.\n\n## Magic Rules\n\nSpell content.\n',
+      'rules.md':
+        '## Combat Rules\n\nFight content.\n\n## Magic Rules\n\nSpell content.\n',
     };
     const result = new InMemoryVaultCompiler(files).compile('index.md');
     assert.match(result.content, /Fight content/);
@@ -143,7 +154,8 @@ describe('heading-anchored embed: heading matching', () => {
     // Both "Magic" headings normalise identically — first occurrence wins
     const files = {
       'index.md': '![[doc.md#Magic]]\n',
-      'doc.md': '## Magic\n\nFirst magic section.\n\n## Other\n\nOther.\n\n## Magic\n\nSecond magic section.\n',
+      'doc.md':
+        '## Magic\n\nFirst magic section.\n\n## Other\n\nOther.\n\n## Magic\n\nSecond magic section.\n',
     };
     const result = new InMemoryVaultCompiler(files).compile('index.md');
     assert.match(result.content, /First magic section/);
@@ -161,7 +173,8 @@ describe('heading-anchored embed: auto-heading suppression', () => {
     // With anchor:    ![[2.1-intro.md#Overview]] should NOT add "## 2.1 Intro"
     const files = {
       'index.md': '![[2.1-intro.md#Overview]]\n',
-      '2.1-intro.md': '## Overview\n\nOverview text.\n\n## Details\n\nDetails text.\n',
+      '2.1-intro.md':
+        '## Overview\n\nOverview text.\n\n## Details\n\nDetails text.\n',
     };
     const result = new InMemoryVaultCompiler(files).compile('index.md');
     // The section heading itself should appear...
@@ -174,7 +187,8 @@ describe('heading-anchored embed: auto-heading suppression', () => {
   it('the section heading from the file itself is present in the output', () => {
     const files = {
       'index.md': '![[equipment.md#Armour]]\n',
-      'equipment.md': '# Equipment\n\n## Weapons\n\nSword, axe.\n\n## Armour\n\nChain mail, plate.\n',
+      'equipment.md':
+        '# Equipment\n\n## Weapons\n\nSword, axe.\n\n## Armour\n\nChain mail, plate.\n',
     };
     const result = new InMemoryVaultCompiler(files).compile('index.md');
     assert.match(result.content, /## Armour/);
@@ -227,7 +241,9 @@ describe('heading-anchored embed: missing heading produces a warning', () => {
       'spells.md': '## Real\n\nContent.\n',
     };
     const result = new InMemoryVaultCompiler(files).compile('index.md');
-    const detail = result.warningDetails.find(d => d.link.includes('Nonexistent'));
+    const detail = result.warningDetails.find((d) =>
+      d.link.includes('Nonexistent'),
+    );
     assert.ok(detail, 'expected a WarningDetail for the missing anchor');
     assert.equal(detail!.file, 'index.md');
     assert.ok(typeof detail!.line === 'number');
@@ -239,7 +255,9 @@ describe('heading-anchored embed: missing heading produces a warning', () => {
       'chapter.md': '## Present\n\nContent.\n',
     };
     const result = new InMemoryVaultCompiler(files).compile('index.md');
-    const detail = result.warningDetails.find(d => d.link.includes('MissingHeading'));
+    const detail = result.warningDetails.find((d) =>
+      d.link.includes('MissingHeading'),
+    );
     assert.ok(detail, 'expected a WarningDetail');
     assert.notEqual(detail!.file, 'compiled-output');
   });
@@ -262,8 +280,10 @@ describe('heading-anchored embed: missing heading produces a warning', () => {
 describe('heading-anchored embed: integration with surrounding content', () => {
   it('can embed two different sections from the same file separately', () => {
     const files = {
-      'index.md': '# Index\n\n![[rules.md#Weapons]]\n\n---\n\n![[rules.md#Armour]]\n',
-      'rules.md': '## Weapons\n\nSword and axe.\n\n## Armour\n\nChain mail.\n\n## Magic\n\nSpells.\n',
+      'index.md':
+        '# Index\n\n![[rules.md#Weapons]]\n\n---\n\n![[rules.md#Armour]]\n',
+      'rules.md':
+        '## Weapons\n\nSword and axe.\n\n## Armour\n\nChain mail.\n\n## Magic\n\nSpells.\n',
     };
     const result = new InMemoryVaultCompiler(files).compile('index.md');
     assert.match(result.content, /Sword and axe/);
@@ -290,7 +310,9 @@ describe('heading-anchored embed: integration with surrounding content', () => {
     };
     const result = new InMemoryVaultCompiler(files).compile('index.md');
     assert.match(result.content, /Good content/);
-    const missingWarn = result.warningDetails.find(d => d.link.includes('missing.md'));
+    const missingWarn = result.warningDetails.find((d) =>
+      d.link.includes('missing.md'),
+    );
     assert.ok(missingWarn, 'plain missing-embed warning should still appear');
   });
 });
@@ -298,13 +320,20 @@ describe('heading-anchored embed: integration with surrounding content', () => {
 describe('URL-encoded heading anchors', () => {
   it('wiki embed with %20-encoded anchor resolves to correct section', () => {
     const files = {
-      'notes.md': '# Main\n\n## Leaf Craft\n\nSpell content here.\n\n## Other\n\nOther content.',
+      'notes.md':
+        '# Main\n\n## Leaf Craft\n\nSpell content here.\n\n## Other\n\nOther content.',
       'index.md': '![[notes.md#Leaf%20Craft]]',
     };
     const result = new InMemoryVaultCompiler(files).compile('index.md');
     assert.ok(result.content.includes('Leaf Craft'), 'heading preserved');
-    assert.ok(result.content.includes('Spell content here'), 'section body included');
-    assert.ok(!result.content.includes('Other content'), 'other section excluded');
+    assert.ok(
+      result.content.includes('Spell content here'),
+      'section body included',
+    );
+    assert.ok(
+      !result.content.includes('Other content'),
+      'other section excluded',
+    );
     assert.strictEqual(result.warnings.length, 0, 'no warnings');
   });
 
@@ -319,13 +348,20 @@ describe('URL-encoded heading anchors', () => {
 
   it('markdown embed with %20-encoded anchor resolves to correct section', () => {
     const files = {
-      'notes.md': '# Main\n\n## Leaf Craft\n\nSpell content here.\n\n## Other\n\nOther content.',
+      'notes.md':
+        '# Main\n\n## Leaf Craft\n\nSpell content here.\n\n## Other\n\nOther content.',
       'index.md': '![](notes.md#Leaf%20Craft)',
     };
     const result = new InMemoryVaultCompiler(files).compile('index.md');
     assert.ok(result.content.includes('Leaf Craft'), 'heading preserved');
-    assert.ok(result.content.includes('Spell content here'), 'section body included');
-    assert.ok(!result.content.includes('Other content'), 'other section excluded');
+    assert.ok(
+      result.content.includes('Spell content here'),
+      'section body included',
+    );
+    assert.ok(
+      !result.content.includes('Other content'),
+      'other section excluded',
+    );
     assert.strictEqual(result.warnings.length, 0, 'no warnings');
   });
 });

@@ -1,5 +1,5 @@
-import type { OutputWriter } from './output-writer.ts';
-import { computeContentHash } from './utils.ts';
+import type {OutputWriter} from './output-writer.ts';
+import {computeContentHash} from './utils.ts';
 
 /**
  * US-4.2 | AC-1, AC-2: the part of the installed Text Mapper plugin the
@@ -9,7 +9,7 @@ export interface TextMapperPluginLike {
   processMarkdown(
     source: string,
     el: HTMLElement,
-    ctx: { docId: string; addChild(child: unknown): void },
+    ctx: {docId: string; addChild(child: unknown): void},
   ): unknown;
 }
 
@@ -48,7 +48,10 @@ export function extractIncludes(code: string): string[] {
  * Build a placeholder comment for a text-mapper block that could not be rendered.
  * Never emits the raw block source or starts a code fence.
  */
-export function buildPlaceholder(code: string, message = 'TextMapper rendering not available'): string {
+export function buildPlaceholder(
+  code: string,
+  message = 'TextMapper rendering not available',
+): string {
   // code parameter intentionally ignored — we must not leak it into the output
   void code;
   return `\n<!-- Warning: TextMapper placeholder — ${message} -->\n`;
@@ -59,7 +62,10 @@ export function buildPlaceholder(code: string, message = 'TextMapper rendering n
  * Prefers viewBox over explicit width/height attributes.
  * Falls back to 1024×1024 when no dimension information is present.
  */
-export function parseSvgDimensions(svg: string): { width: number; height: number } {
+export function parseSvgDimensions(svg: string): {
+  width: number;
+  height: number;
+} {
   // Try viewBox first (most reliable for text-mapper SVG output)
   const viewBoxMatch = svg.match(/viewBox\s*=\s*["']([^"']+)["']/);
   if (viewBoxMatch) {
@@ -67,7 +73,7 @@ export function parseSvgDimensions(svg: string): { width: number; height: number
     if (parts.length >= 4) {
       const w = parseFloat(parts[2]);
       const h = parseFloat(parts[3]);
-      if (w > 0 && h > 0) return { width: Math.round(w), height: Math.round(h) };
+      if (w > 0 && h > 0) return {width: Math.round(w), height: Math.round(h)};
     }
   }
   // Fall back to explicit width/height attributes
@@ -76,9 +82,9 @@ export function parseSvgDimensions(svg: string): { width: number; height: number
   if (widthMatch && heightMatch) {
     const w = parseFloat(widthMatch[1]);
     const h = parseFloat(heightMatch[1]);
-    if (w > 0 && h > 0) return { width: Math.round(w), height: Math.round(h) };
+    if (w > 0 && h > 0) return {width: Math.round(w), height: Math.round(h)};
   }
-  return { width: 1024, height: 1024 };
+  return {width: 1024, height: 1024};
 }
 
 /**
@@ -89,8 +95,8 @@ export function parseSvgDimensions(svg: string): { width: number; height: number
 export function computePngDimensions(
   svgWidth: number,
   svgHeight: number,
-  maxLong = 2048
-): { width: number; height: number } {
+  maxLong = 2048,
+): {width: number; height: number} {
   const long = Math.max(svgWidth, svgHeight);
   const scale = maxLong / long;
   return {
@@ -101,7 +107,7 @@ export function computePngDimensions(
 
 /** The part of Obsidian's `App` that holds the enabled community plugins (not in its public types). */
 interface AppWithPlugins {
-  plugins?: { plugins?: Record<string, TextMapperPluginLike | undefined> };
+  plugins?: {plugins?: Record<string, TextMapperPluginLike | undefined>};
 }
 
 /**
@@ -112,7 +118,9 @@ interface AppWithPlugins {
  */
 export function getTextMapperPlugin(app: unknown): TextMapperPluginLike | null {
   // Obsidian's public `App` type does not list `plugins`; read it as data.
-  const plugin = (app as AppWithPlugins | null | undefined)?.plugins?.plugins?.['text-mapper'];
+  const plugin = (app as AppWithPlugins | null | undefined)?.plugins?.plugins?.[
+    'text-mapper'
+  ];
   return plugin && typeof plugin.processMarkdown === 'function' ? plugin : null;
 }
 
@@ -135,7 +143,7 @@ export async function renderMapSvg(
     throw new Error('TextMapper plugin is not installed or enabled');
   }
   const container = dom.createContainer();
-  const ctx = { docId: mapDocId(code), addChild: () => undefined };
+  const ctx = {docId: mapDocId(code), addChild: () => undefined};
   await plugin.processMarkdown(code, container, ctx);
   const svg = container.querySelector('svg');
   if (!svg) {
@@ -158,32 +166,64 @@ export async function renderMapSvg(
  */
 export function prepareMapSvg(svg: string, font: string, faceCss = ''): string {
   let out = svg;
-  const viewBox = out.match(/^<svg\b[^>]*\bviewBox="([^"]+)"/)?.[1]?.trim().split(/[\s,]+/).map(Number);
+  const viewBox = out
+    .match(/^<svg\b[^>]*\bviewBox="([^"]+)"/)?.[1]
+    ?.trim()
+    .split(/[\s,]+/)
+    .map(Number);
   const firstRect = out.match(/<rect\b[^>]*\/?>/);
   if (viewBox && viewBox.length === 4 && firstRect) {
-    const attr = (name: string) => firstRect[0].match(new RegExp(`\\b${name}="([^"]*)"`))?.[1];
-    const isWhite = ['white', '#fff', '#ffffff'].includes((attr('fill') ?? '').toLowerCase());
-    const covers = ['x', 'y', 'width', 'height'].every((name, i) => Number(attr(name)) === viewBox[i]);
+    const attr = (name: string) =>
+      firstRect[0].match(new RegExp(`\\b${name}="([^"]*)"`))?.[1];
+    const isWhite = ['white', '#fff', '#ffffff'].includes(
+      (attr('fill') ?? '').toLowerCase(),
+    );
+    const covers = ['x', 'y', 'width', 'height'].every(
+      (name, i) => Number(attr(name)) === viewBox[i],
+    );
     if (isWhite && covers) {
-      out = out.slice(0, firstRect.index!) + out.slice(firstRect.index! + firstRect[0].length);
+      out =
+        out.slice(0, firstRect.index!) +
+        out.slice(firstRect.index! + firstRect[0].length);
     }
   }
 
-  const escaped = font.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+  const escaped = font
+    .replace(/&/g, '&amp;')
+    .replace(/"/g, '&quot;')
+    .replace(/</g, '&lt;');
   const rootMatch = out.match(/^<svg\b[^>]*>/);
   if (!rootMatch) return out;
   const root = rootMatch[0];
   const styled = /\bstyle="([^"]*)"/.test(root)
-    ? root.replace(/\bstyle="([^"]*)"/, (_m, style: string) => `style="${style.replace(/;?\s*$/, '')}; font-family: ${escaped}"`)
+    ? root.replace(
+        /\bstyle="([^"]*)"/,
+        (_m, style: string) =>
+          `style="${style.replace(/;?\s*$/, '')}; font-family: ${escaped}"`,
+      )
     : root.replace(/^<svg\b/, `<svg style="font-family: ${escaped}"`);
-  const style = faceCss === '' ? '' : `<style><![CDATA[${faceCss.replace(/]]>/g, ']]]]><![CDATA[>')}]]></style>`;
+  const style =
+    faceCss === ''
+      ? ''
+      : `<style><![CDATA[${faceCss.replace(/]]>/g, ']]]]><![CDATA[>')}]]></style>`;
   return styled + style + out.slice(root.length);
 }
 
 /** US-4.8 | AC-2: the CSS generic font families. */
 const GENERIC_FAMILIES = new Set([
-  'serif', 'sans-serif', 'monospace', 'cursive', 'fantasy', 'system-ui',
-  'ui-serif', 'ui-sans-serif', 'ui-monospace', 'ui-rounded', 'math', 'emoji', 'fangsong',
+  'serif',
+  'sans-serif',
+  'monospace',
+  'cursive',
+  'fantasy',
+  'system-ui',
+  'ui-serif',
+  'ui-sans-serif',
+  'ui-monospace',
+  'ui-rounded',
+  'math',
+  'emoji',
+  'fangsong',
 ]);
 
 /**
@@ -212,8 +252,13 @@ export function parseFontList(list: string): string[] {
   }
   names.push(current);
   return names
-    .map(name => name.trim().replace(/^(["'])(.*)\1$/, '$2').trim())
-    .filter(name => name !== '');
+    .map((name) =>
+      name
+        .trim()
+        .replace(/^(["'])(.*)\1$/, '$2')
+        .trim(),
+    )
+    .filter((name) => name !== '');
 }
 
 /**
@@ -223,11 +268,16 @@ export function parseFontList(list: string): string[] {
  * Obsidian's maps inherit, read only then. A list without a generic family
  * gets `, sans-serif` appended; nothing readable gives `sans-serif`.
  */
-export function resolveMapFont(setting: string, readObsidianFont: () => string | null): string {
+export function resolveMapFont(
+  setting: string,
+  readObsidianFont: () => string | null,
+): string {
   const chosen = setting.trim();
   const list = chosen !== '' ? chosen : (readObsidianFont() ?? '').trim();
   if (list === '') return 'sans-serif';
-  const hasGeneric = parseFontList(list).some(name => GENERIC_FAMILIES.has(name.toLowerCase()));
+  const hasGeneric = parseFontList(list).some((name) =>
+    GENERIC_FAMILIES.has(name.toLowerCase()),
+  );
   return hasGeneric ? list : `${list}, sans-serif`;
 }
 
@@ -244,7 +294,10 @@ export interface FontFaceSource {
 }
 
 const FONT_MIME: Record<string, string> = {
-  woff2: 'font/woff2', woff: 'font/woff', ttf: 'font/ttf', otf: 'font/otf',
+  woff2: 'font/woff2',
+  woff: 'font/woff',
+  ttf: 'font/ttf',
+  otf: 'font/otf',
 };
 
 /** US-4.8 | AC-3: base64 of bytes, without Node's Buffer (works on mobile). */
@@ -271,8 +324,8 @@ export async function embedFontFaces(
   list: string,
   faces: FontFaceSource[],
   fetchBytes: (url: string) => Promise<ArrayBuffer>,
-): Promise<{ css: string; failed: string[] }> {
-  const wanted = new Set(parseFontList(list).map(name => name.toLowerCase()));
+): Promise<{css: string; failed: string[]}> {
+  const wanted = new Set(parseFontList(list).map((name) => name.toLowerCase()));
   const rules: string[] = [];
   const failed: string[] = [];
   for (const face of faces) {
@@ -280,11 +333,14 @@ export async function embedFontFaces(
     if (!wanted.has(family.toLowerCase()) || face.src.trim() === '') continue;
     try {
       let src = face.src;
-      for (const match of face.src.matchAll(/url\(\s*(["']?)([^"')]+)\1\s*\)/g)) {
+      for (const match of face.src.matchAll(
+        /url\(\s*(["']?)([^"')]+)\1\s*\)/g,
+      )) {
         const target = match[2];
         if (target.startsWith('data:')) continue;
         const absolute = new URL(target, face.baseUrl).href;
-        const ext = absolute.split(/[?#]/)[0].split('.').pop()?.toLowerCase() ?? '';
+        const ext =
+          absolute.split(/[?#]/)[0].split('.').pop()?.toLowerCase() ?? '';
         const mime = FONT_MIME[ext] ?? 'application/octet-stream';
         const data = `data:${mime};base64,${toBase64(await fetchBytes(absolute))}`;
         src = src.replace(match[0], `url("${data}")`);
@@ -293,12 +349,15 @@ export async function embedFontFaces(
         .filter(([, value]) => value.trim() !== '')
         .map(([name, value]) => `${name}: ${value}; `)
         .join('');
-      rules.push(`@font-face { font-family: "${family}"; src: ${src}; ${descriptors}}`);
+      rules.push(
+        `@font-face { font-family: "${family}"; src: ${src}; ${descriptors}}`,
+      );
     } catch {
-      if (!failed.some(name => name.toLowerCase() === family.toLowerCase())) failed.push(family);
+      if (!failed.some((name) => name.toLowerCase() === family.toLowerCase()))
+        failed.push(family);
     }
   }
-  return { css: rules.join('\n'), failed };
+  return {css: rules.join('\n'), failed};
 }
 
 /**
@@ -318,7 +377,12 @@ export function collectFontFaces(doc: Document): FontFaceSource[] {
       if (!(rule instanceof CSSFontFaceRule)) continue;
       const style = rule.style;
       const descriptors: Record<string, string> = {};
-      for (const name of ['font-weight', 'font-style', 'font-stretch', 'unicode-range']) {
+      for (const name of [
+        'font-weight',
+        'font-style',
+        'font-stretch',
+        'unicode-range',
+      ]) {
         descriptors[name] = style.getPropertyValue(name);
       }
       faces.push({
@@ -350,9 +414,11 @@ export function mapAssetName(hash: string, key?: string): string {
  * `textmapper/` path; null for any other path. The only place map names are
  * parsed.
  */
-export function parseMapAssetRef(ref: string): { hash: string; key: string } | null {
+export function parseMapAssetRef(
+  ref: string,
+): {hash: string; key: string} | null {
   const match = ref.match(/textmapper\/([0-9a-fA-F]+)_([0-9a-zA-Z]+)\.png$/);
-  return match ? { hash: match[1].toLowerCase(), key: match[2] } : null;
+  return match ? {hash: match[1].toLowerCase(), key: match[2]} : null;
 }
 
 /** US-4.8 | AC-5: the map font of one compile. */
@@ -373,12 +439,16 @@ export interface MapFont {
  */
 export async function prepareMapFont(setting: string): Promise<MapFont> {
   const family = resolveMapFont(setting, readObsidianNoteFont);
-  const { css, failed } = await embedFontFaces(family, collectFontFaces(document), async url => {
-    const response = await fetch(url);
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    return response.arrayBuffer();
-  });
-  return { family, css, key: mapFontKey(family), failed };
+  const {css, failed} = await embedFontFaces(
+    family,
+    collectFontFaces(document),
+    async (url) => {
+      const response = await fetch(url);
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      return response.arrayBuffer();
+    },
+  );
+  return {family, css, key: mapFontKey(family), failed};
 }
 
 /**
@@ -386,8 +456,8 @@ export async function prepareMapFont(setting: string): Promise<MapFont> {
  * `.markdown-rendered` probe element that is added for the reading only.
  */
 export function readObsidianNoteFont(): string | null {
-  const probe = document.body.createDiv({ cls: 'markdown-rendered' });
-  probe.setCssStyles({ position: 'absolute', visibility: 'hidden' });
+  const probe = document.body.createDiv({cls: 'markdown-rendered'});
+  probe.setCssStyles({position: 'absolute', visibility: 'hidden'});
   try {
     return getComputedStyle(probe).fontFamily || null;
   } finally {
@@ -410,24 +480,39 @@ export async function renderTextMapperBlock(
   writer: OutputWriter,
   mapFont: MapFont,
   tidyLabels: boolean,
-): Promise<{ skipped: string[]; unbreakable: boolean; skippedDirectives: string[] }> {
+): Promise<{
+  skipped: string[];
+  unbreakable: boolean;
+  skippedDirectives: string[];
+}> {
   let svg = await renderMapSvg(getTextMapperPlugin(app), code, {
     createContainer: () => document.createElement('div'),
-    serialize: element => new XMLSerializer().serializeToString(element),
+    serialize: (element) => new XMLSerializer().serializeToString(element),
   });
-  let report = { skipped: [] as string[], unbreakable: false };
+  let report = {skipped: [] as string[], unbreakable: false};
   if (tidyLabels) {
-    const tidied = tidyMapLabels(svg, mapDocId(code), canvasMeasure(mapFont.family), isHorizontalMap(code));
+    const tidied = tidyMapLabels(
+      svg,
+      mapDocId(code),
+      canvasMeasure(mapFont.family),
+      isHorizontalMap(code),
+    );
     svg = tidied.svg;
-    report = { skipped: tidied.skipped, unbreakable: tidied.unbreakable };
+    report = {skipped: tidied.skipped, unbreakable: tidied.unbreakable};
   }
   // US-4.10 | AC-6: directives after tidying, with tidying on and off.
-  const directives = applyMapDirectives(svg, mapDocId(code), parseMapDirectives(code));
+  const directives = applyMapDirectives(
+    svg,
+    mapDocId(code),
+    parseMapDirectives(code),
+  );
   svg = directives.svg;
   const prepared = prepareMapSvg(svg, mapFont.family, mapFont.css);
-  const { width, height } = computePngDimensions(...Object.values(parseSvgDimensions(prepared)) as [number, number]);
+  const {width, height} = computePngDimensions(
+    ...(Object.values(parseSvgDimensions(prepared)) as [number, number]),
+  );
   await writePngFromSvg(writer, prepared, destinationPath, width, height);
-  return { ...report, skippedDirectives: directives.skipped };
+  return {...report, skippedDirectives: directives.skipped};
 }
 
 /**
@@ -449,8 +534,8 @@ export function mapImageKey(fontKey: string, tidy: boolean): string {
 /** US-4.9 | AC-2, AC-3: hex geometry of the plugin (Text Mapper v1.1.0). */
 const FLAT_DY = (100 * Math.sqrt(3)) / 2;
 const HEX = {
-  flat: { labelOffset: FLAT_DY * 0.8, width: 200 },
-  pointy: { labelOffset: 100 * 0.58, width: 2 * FLAT_DY },
+  flat: {labelOffset: FLAT_DY * 0.8, width: 200},
+  pointy: {labelOffset: 100 * 0.58, width: 2 * FLAT_DY},
 };
 /** US-4.9 | AC-3: share of the hex width a line may use (OD-L3). */
 const LINE_WIDTH_SHARE = 0.8;
@@ -485,9 +570,16 @@ export function fontSizeToUnits(attr: string | undefined): number {
  * otherwise the longest prefix that fits with a hyphen. Both parts keep at
  * least 2 characters.
  */
-function splitWord(word: string, width: number, measure: (text: string) => number): [string, string] | null {
+function splitWord(
+  word: string,
+  width: number,
+  measure: (text: string) => number,
+): [string, string] | null {
   for (let i = word.length - 3; i >= 1; i--) {
-    if ((word[i] === '-' || word[i] === '&') && measure(word.slice(0, i + 1)) <= width) {
+    if (
+      (word[i] === '-' || word[i] === '&') &&
+      measure(word.slice(0, i + 1)) <= width
+    ) {
       return [word.slice(0, i + 1), word.slice(i + 1)];
     }
   }
@@ -509,8 +601,8 @@ export function breakLabel(
   label: string,
   width: number,
   measure: (text: string) => number,
-): { lines: string[]; overflow: boolean } {
-  const pending = label.split(/\s+/).filter(word => word !== '');
+): {lines: string[]; overflow: boolean} {
+  const pending = label.split(/\s+/).filter((word) => word !== '');
   const lines: string[] = [];
   let line = '';
   let overflow = false;
@@ -535,12 +627,18 @@ export function breakLabel(
     }
   }
   if (line !== '') lines.push(line);
-  return { lines, overflow };
+  return {lines, overflow};
 }
 
 const unescapeXml = (text: string) =>
-  text.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
-const escapeXml = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  text
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&amp;/g, '&');
+const escapeXml = (text: string) =>
+  text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
 /**
  * US-4.9 | AC-6; US-4.10 | AC-7: finds `<g id="<name>-<docId>">` (or
@@ -548,12 +646,18 @@ const escapeXml = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&
  * its matching `</g>`. An empty group written self-closed by `XMLSerializer`
  * (`<g id="labels-…"/>`) is found too, with an empty inner range (#91).
  */
-function findGroup(svg: string, name: string, docId: string): { start: number; innerStart: number; innerEnd: number; end: number } | null {
-  const open = new RegExp(`<g id="${name}(?:-${docId.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})?"(/?)>`).exec(svg);
+function findGroup(
+  svg: string,
+  name: string,
+  docId: string,
+): {start: number; innerStart: number; innerEnd: number; end: number} | null {
+  const open = new RegExp(
+    `<g id="${name}(?:-${docId.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})?"(/?)>`,
+  ).exec(svg);
   if (!open) return null;
   if (open[1] === '/') {
     const end = open.index + open[0].length;
-    return { start: open.index, innerStart: end, innerEnd: end, end };
+    return {start: open.index, innerStart: end, innerEnd: end, end};
   }
   let depth = 1;
   const tags = /<(\/?)g\b[^>]*?(\/?)>/g;
@@ -562,7 +666,12 @@ function findGroup(svg: string, name: string, docId: string): { start: number; i
     if (m[2] === '/') continue;
     depth += m[1] === '/' ? -1 : 1;
     if (depth === 0) {
-      return { start: open.index, innerStart: open.index + open[0].length, innerEnd: m.index, end: m.index + m[0].length };
+      return {
+        start: open.index,
+        innerStart: open.index + open[0].length,
+        innerEnd: m.index,
+        end: m.index + m[0].length,
+      };
     }
   }
   return null;
@@ -587,7 +696,7 @@ export function tidyMapLabels(
   docId: string,
   measure: (text: string, fontSize: number) => number,
   horizontal: boolean,
-): { svg: string; skipped: string[]; unbreakable: boolean } {
+): {svg: string; skipped: string[]; unbreakable: boolean} {
   const skipped: string[] = [];
   let out = svg;
   let unbreakable = false;
@@ -603,7 +712,10 @@ export function tidyMapLabels(
   const lineWidth = geometry.width * LINE_WIDTH_SHARE;
   const labels = findGroup(out, 'labels', docId);
   const TEXT = String.raw`<text\b[^>]*>[^<]*<\/text>`;
-  const ENTRY = new RegExp(String.raw`<g>(${TEXT})((?:<a\b[^>]*>)?)(${TEXT})((?:<\/a>)?)<\/g>`, 'y');
+  const ENTRY = new RegExp(
+    String.raw`<g>(${TEXT})((?:<a\b[^>]*>)?)(${TEXT})((?:<\/a>)?)<\/g>`,
+    'y',
+  );
   if (!labels) {
     skipped.push('labels');
   } else {
@@ -628,26 +740,38 @@ export function tidyMapLabels(
       }
       const size = fontSizeToUnits(attrs.match(/\bfont-size="([^"]+)"/)?.[1]);
       const centre = y - geometry.labelOffset;
-      const broken = breakLabel(label, lineWidth, t => measure(t, size));
+      const broken = breakLabel(label, lineWidth, (t) => measure(t, size));
       unbreakable = unbreakable || broken.overflow;
       const n = broken.lines.length;
-      const lineY = (k: number) => (centre + (k - (n + 1) / 2) * size * LINE_HEIGHT).toFixed(1);
+      const lineY = (k: number) =>
+        (centre + (k - (n + 1) / 2) * size * LINE_HEIGHT).toFixed(1);
       const rewrite = (el: string) => {
-        const open = el.match(/^<text\b[^>]*>/)![0].replace(/\by="[^"]*"/, `y="${lineY(1)}"`);
-        const body = n <= 1
-          ? escapeXml(broken.lines[0] ?? '')
-          : broken.lines.map((l, i) => `<tspan x="${x}" y="${lineY(i + 1)}">${escapeXml(l)}</tspan>`).join('');
+        const open = el
+          .match(/^<text\b[^>]*>/)![0]
+          .replace(/\by="[^"]*"/, `y="${lineY(1)}"`);
+        const body =
+          n <= 1
+            ? escapeXml(broken.lines[0] ?? '')
+            : broken.lines
+                .map(
+                  (l, i) =>
+                    `<tspan x="${x}" y="${lineY(i + 1)}">${escapeXml(l)}</tspan>`,
+                )
+                .join('');
         return `${open}${body}</text>`;
       };
       rebuilt.push(`<g>${rewrite(glow)}${aOpen}${rewrite(text)}${aClose}</g>`);
     }
     if (ok) {
-      out = out.slice(0, labels.innerStart) + rebuilt.join('') + out.slice(labels.innerEnd);
+      out =
+        out.slice(0, labels.innerStart) +
+        rebuilt.join('') +
+        out.slice(labels.innerEnd);
     } else {
       skipped.push('labels');
     }
   }
-  return { svg: out, skipped, unbreakable };
+  return {svg: out, skipped, unbreakable};
 }
 
 /** US-4.10: the switches a map's directive lines set. */
@@ -677,15 +801,24 @@ const DIRECTIVE_LINE = /^#\s*vault-compiler:(.*)$/i;
  * rest of that line, trimmed, is listed in `captions` when not empty.
  */
 export function parseMapDirectives(code: string): MapDirectives {
-  const result: MapDirectives = { noOutlines: false, noGlow: false, unknown: [], captions: [] };
+  const result: MapDirectives = {
+    noOutlines: false,
+    noGlow: false,
+    unknown: [],
+    captions: [],
+  };
   const seen = new Set<string>();
   for (const line of code.split('\n')) {
     const match = DIRECTIVE_LINE.exec(line.replace(/\r$/, ''));
     if (!match) continue;
     const captioned = /^(.*?)(?:^|\s)caption(?:\s+(.*))?$/i.exec(match[1]);
     const words = captioned === null ? match[1] : captioned[1];
-    if (captioned !== null && (captioned[2] ?? '').trim() !== '') result.captions.push(captioned[2].trim());
-    for (const word of words.trim().split(/\s+/).filter(w => w !== '')) {
+    if (captioned !== null && (captioned[2] ?? '').trim() !== '')
+      result.captions.push(captioned[2].trim());
+    for (const word of words
+      .trim()
+      .split(/\s+/)
+      .filter((w) => w !== '')) {
       const key = word.toLowerCase();
       if (key === 'no-outlines') {
         result.noOutlines = true;
@@ -708,7 +841,8 @@ export function parseMapDirectives(code: string): MapDirectives {
  * and `<textPath>` stay.
  */
 function removeGlow(svg: string, docId: string): string | null {
-  const ENTRY = /<g>(<text\b([^>]*)>(?:(?!<\/text>)[\s\S])*<\/text>)((?:(?!<\/g>)[\s\S])*)<\/g>/y;
+  const ENTRY =
+    /<g>(<text\b([^>]*)>(?:(?!<\/text>)[\s\S])*<\/text>)((?:(?!<\/g>)[\s\S])*)<\/g>/y;
   let out = svg;
   for (const name of ['path-labels', 'labels']) {
     const group = findGroup(out, name, docId);
@@ -721,7 +855,10 @@ function removeGlow(svg: string, docId: string): string | null {
       if (!m || !/\bstroke="white"/.test(m[2])) return null;
       rebuilt.push(`<g>${m[3]}</g>`);
     }
-    out = out.slice(0, group.innerStart) + rebuilt.join('') + out.slice(group.innerEnd);
+    out =
+      out.slice(0, group.innerStart) +
+      rebuilt.join('') +
+      out.slice(group.innerEnd);
   }
   return out;
 }
@@ -740,8 +877,8 @@ function removeGlow(svg: string, docId: string): string | null {
 export function applyMapDirectives(
   svg: string,
   docId: string,
-  directives: { noOutlines: boolean; noGlow: boolean },
-): { svg: string; skipped: string[] } {
+  directives: {noOutlines: boolean; noGlow: boolean},
+): {svg: string; skipped: string[]} {
   const skipped: string[] = [];
   let out = svg;
   if (directives.noOutlines) {
@@ -760,14 +897,16 @@ export function applyMapDirectives(
       out = without;
     }
   }
-  return { svg: out, skipped };
+  return {svg: out, skipped};
 }
 
 /**
  * US-4.9 | AC-3: measures text with the map font on a canvas that is never
  * attached to the document (US-4.4 AC-3); sizes are in SVG user units (px).
  */
-function canvasMeasure(family: string): (text: string, fontSize: number) => number {
+function canvasMeasure(
+  family: string,
+): (text: string, fontSize: number) => number {
   const context = document.createElement('canvas').getContext('2d');
   return (text, fontSize) => {
     if (!context) return text.length * fontSize * 0.5;
@@ -780,13 +919,23 @@ function canvasMeasure(family: string): (text: string, fontSize: number) => numb
  * US-4.5 | AC-8.1-W: Converts the SVG to PNG and writes it through the output
  * writer, which checks the path; an existing PNG is kept.
  */
-async function writePngFromSvg(writer: OutputWriter, svg: string, destinationPath: string, width = 1024, height = 1024): Promise<void> {
+async function writePngFromSvg(
+  writer: OutputWriter,
+  svg: string,
+  destinationPath: string,
+  width = 1024,
+  height = 1024,
+): Promise<void> {
   if (writer.exists(destinationPath)) return;
   const bytes = await svgToPngBytes(svg, width, height);
   await writer.writeBinaryIfAbsent(destinationPath, bytes);
 }
 
-async function svgToPngBytes(svg: string, width: number, height: number): Promise<ArrayBuffer> {
+async function svgToPngBytes(
+  svg: string,
+  width: number,
+  height: number,
+): Promise<ArrayBuffer> {
   return new Promise((resolve, reject) => {
     const img = new Image();
     img.onload = () => {
@@ -797,7 +946,7 @@ async function svgToPngBytes(svg: string, width: number, height: number): Promis
         const ctx = canvas.getContext('2d');
         if (!ctx) throw new Error('Canvas context unavailable');
         ctx.drawImage(img, 0, 0, width, height);
-        canvas.toBlob(blob => {
+        canvas.toBlob((blob) => {
           if (!blob) {
             reject(new Error('PNG conversion failed'));
             return;

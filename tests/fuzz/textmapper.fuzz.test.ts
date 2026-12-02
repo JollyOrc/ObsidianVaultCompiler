@@ -7,9 +7,9 @@
  * type matches the declared signature.
  */
 
-import { describe, it } from 'vitest';
+import {describe, it} from 'vitest';
 import assert from 'node:assert/strict';
-import { mapAlt } from '../../plugin/src/textmapper.ts';
+import {mapAlt} from '../../plugin/src/textmapper.ts';
 
 // New exports required by US-4.6 — imported the same way as textmapper.test.ts
 import {
@@ -37,8 +37,22 @@ function pick<T>(rand: () => number, arr: T[]): T {
 // Block generators
 // ---------------------------------------------------------------------------
 
-const TERRAINS = ['forest', 'mountain', 'sea', 'swamp', 'plains', 'desert', 'tundra', 'jungle'];
-const INCLUDE_FILES = ['gnomeyland.txt', 'world.txt', 'overland.txt', 'island.txt'];
+const TERRAINS = [
+  'forest',
+  'mountain',
+  'sea',
+  'swamp',
+  'plains',
+  'desert',
+  'tundra',
+  'jungle',
+];
+const INCLUDE_FILES = [
+  'gnomeyland.txt',
+  'world.txt',
+  'overland.txt',
+  'island.txt',
+];
 const LABELS = ['"The Forest"', '"Dark Peak"', '"Sunken Sea"', '"Lost Vale"'];
 
 function randomHex(rand: () => number): string {
@@ -105,14 +119,22 @@ describe('fuzz — mapAlt (US-4.11)', () => {
     const rand = lcg(0xc001beef);
     for (let i = 0; i < SAMPLES; i++) {
       const block = randomBlock(rand);
-      assert.equal(mapAlt(block), '', `mapAlt gave a label for block: ${JSON.stringify(block.slice(0, 80))}`);
+      assert.equal(
+        mapAlt(block),
+        '',
+        `mapAlt gave a label for block: ${JSON.stringify(block.slice(0, 80))}`,
+      );
     }
   });
 
   it('handles empty and whitespace-only blocks without throwing', () => {
     const empties = ['', ' ', '\n', '\t', '\r\n', '   \n   '];
     for (const block of empties) {
-      assert.equal(mapAlt(block), '', `mapAlt for empty/whitespace block: ${JSON.stringify(block)}`);
+      assert.equal(
+        mapAlt(block),
+        '',
+        `mapAlt for empty/whitespace block: ${JSON.stringify(block)}`,
+      );
     }
   });
 });
@@ -134,7 +156,10 @@ describe('fuzz — extractIncludes', () => {
     for (let i = 0; i < SAMPLES; i++) {
       const block = randomBlock(rand);
       const result = extractIncludes(block);
-      assert.ok(Array.isArray(result), `extractIncludes returned non-array for block: ${JSON.stringify(block.slice(0, 80))}`);
+      assert.ok(
+        Array.isArray(result),
+        `extractIncludes returned non-array for block: ${JSON.stringify(block.slice(0, 80))}`,
+      );
     }
   });
 
@@ -144,8 +169,14 @@ describe('fuzz — extractIncludes', () => {
       const block = randomBlock(rand);
       const result = extractIncludes(block);
       for (const item of result) {
-        assert.ok(item !== null && item !== undefined, `extractIncludes returned null/undefined in result`);
-        assert.ok(typeof item === 'string', `extractIncludes returned non-string item: ${JSON.stringify(item)}`);
+        assert.ok(
+          item !== null && item !== undefined,
+          `extractIncludes returned null/undefined in result`,
+        );
+        assert.ok(
+          typeof item === 'string',
+          `extractIncludes returned non-string item: ${JSON.stringify(item)}`,
+        );
       }
     }
   });

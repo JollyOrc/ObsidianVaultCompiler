@@ -1,4 +1,4 @@
-import { STRINGS } from './strings.ts';
+import {STRINGS} from './strings.ts';
 /**
  * Output location rules (US-0.3 AC-OL-1 to AC-OL-7).
  *
@@ -19,8 +19,7 @@ export interface OutputLocation {
 }
 
 export type OutputLocationResult =
-  | { ok: true; location: OutputLocation }
-  | { ok: false; reason: string };
+  {ok: true; location: OutputLocation} | {ok: false; reason: string};
 
 export interface OutputLocationRequest {
   folder: string;
@@ -40,7 +39,11 @@ export interface OutputLocationRequest {
  * POSIX `/…`, Windows `C:\…` or `C:/…`, and UNC `\\server\…`.
  */
 export function isAbsolutePath(path: string): boolean {
-  return path.startsWith('/') || /^[A-Za-z]:[\\/]/.test(path) || path.startsWith('\\\\');
+  return (
+    path.startsWith('/') ||
+    /^[A-Za-z]:[\\/]/.test(path) ||
+    path.startsWith('\\\\')
+  );
 }
 
 /**
@@ -48,7 +51,11 @@ export function isAbsolutePath(path: string): boolean {
  */
 function stripTrailingSeparators(path: string): string {
   let result = path;
-  while (result.length > 1 && /[\\/]$/.test(result) && !/^[A-Za-z]:[\\/]$/.test(result)) {
+  while (
+    result.length > 1 &&
+    /[\\/]$/.test(result) &&
+    !/^[A-Za-z]:[\\/]$/.test(result)
+  ) {
     result = result.slice(0, -1);
   }
   return result;
@@ -72,7 +79,10 @@ export function joinOutputPath(folder: string, name: string): string {
  * "Under" needs a separator after the root, so `/v/Rovers Backup` is not
  * under `/v/Rovers`. Both separators are accepted on both sides.
  */
-export function vaultRelativeFromAbsolute(absolute: string, vaultRoot: string): string | null {
+export function vaultRelativeFromAbsolute(
+  absolute: string,
+  vaultRoot: string,
+): string | null {
   const root = stripTrailingSeparators(vaultRoot.replace(/\\/g, '/'));
   const path = stripTrailingSeparators(absolute.replace(/\\/g, '/'));
   if (path === root) return '';
@@ -98,11 +108,18 @@ function checkFileName(file: string): string | null {
  *
  * `shownFolder` is the folder as the user gave it, for the reason text.
  */
-function vaultLocation(folder: string, shownFolder: string, request: OutputLocationRequest): OutputLocationResult {
+function vaultLocation(
+  folder: string,
+  shownFolder: string,
+  request: OutputLocationRequest,
+): OutputLocationResult {
   if (folder.includes('\\')) {
-    return { ok: false, reason: STRINGS.reasons.backslash(shownFolder) };
+    return {ok: false, reason: STRINGS.reasons.backslash(shownFolder)};
   }
-  const normalised = folder.split('/').filter(part => part !== '' && part !== '.').join('/');
+  const normalised = folder
+    .split('/')
+    .filter((part) => part !== '' && part !== '.')
+    .join('/');
   const configDir = request.configDir;
   if (normalised === configDir || normalised.startsWith(`${configDir}/`)) {
     return {
@@ -112,7 +129,7 @@ function vaultLocation(folder: string, shownFolder: string, request: OutputLocat
   }
   const outputPath = joinOutputPath(normalised, request.file);
   if (outputPath === request.startingFile) {
-    return { ok: false, reason: STRINGS.reasons.isStartingFile(outputPath) };
+    return {ok: false, reason: STRINGS.reasons.isStartingFile(outputPath)};
   }
   return {
     ok: true,
@@ -130,7 +147,9 @@ function vaultLocation(folder: string, shownFolder: string, request: OutputLocat
  * the export prompt show it — the path, or why the values are refused.
  */
 export function outputPathText(result: OutputLocationResult): string {
-  return result.ok ? result.location.outputPath : STRINGS.tab.pathNotUsable(result.reason);
+  return result.ok
+    ? result.location.outputPath
+    : STRINGS.tab.pathNotUsable(result.reason);
 }
 
 /**
@@ -141,10 +160,12 @@ export function outputPathText(result: OutputLocationResult): string {
  * vault rules; outside → desktop only and the folder must exist), then the
  * vault rules (backslash, config folder, starting file).
  */
-export function resolveOutputLocation(request: OutputLocationRequest): OutputLocationResult {
-  const { folder, file } = request;
+export function resolveOutputLocation(
+  request: OutputLocationRequest,
+): OutputLocationResult {
+  const {folder, file} = request;
   const fileProblem = checkFileName(file);
-  if (fileProblem) return { ok: false, reason: fileProblem };
+  if (fileProblem) return {ok: false, reason: fileProblem};
 
   if (folder.startsWith('~')) {
     return {
@@ -153,12 +174,15 @@ export function resolveOutputLocation(request: OutputLocationRequest): OutputLoc
     };
   }
   if (folder.split(/[\\/]/).includes('..')) {
-    return { ok: false, reason: STRINGS.reasons.dotDot(folder) };
+    return {ok: false, reason: STRINGS.reasons.dotDot(folder)};
   }
 
   if (!isAbsolutePath(folder)) return vaultLocation(folder, folder, request);
 
-  const inVault = request.vaultRoot === null ? null : vaultRelativeFromAbsolute(folder, request.vaultRoot);
+  const inVault =
+    request.vaultRoot === null
+      ? null
+      : vaultRelativeFromAbsolute(folder, request.vaultRoot);
   if (inVault !== null) return vaultLocation(inVault, folder, request);
 
   if (request.vaultRoot === null) {
@@ -169,7 +193,7 @@ export function resolveOutputLocation(request: OutputLocationRequest): OutputLoc
   }
   const absolute = stripTrailingSeparators(folder);
   if (!request.folderExists(absolute)) {
-    return { ok: false, reason: STRINGS.reasons.missingFolder(absolute) };
+    return {ok: false, reason: STRINGS.reasons.missingFolder(absolute)};
   }
   return {
     ok: true,
@@ -188,7 +212,9 @@ export function resolveOutputLocation(request: OutputLocationRequest): OutputLoc
  * (the settings' and this run's), each once, in order. The vault root and
  * folders outside the vault give nothing; a refused location gives nothing.
  */
-export function foldersToIgnore(locations: readonly OutputLocationResult[]): string[] {
+export function foldersToIgnore(
+  locations: readonly OutputLocationResult[],
+): string[] {
   const folders: string[] = [];
   for (const result of locations) {
     if (!result.ok || result.location.kind !== 'vault') continue;

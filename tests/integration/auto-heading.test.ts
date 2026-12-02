@@ -8,13 +8,13 @@
  * real caller passes).
  */
 
-import { describe, it } from 'vitest';
+import {describe, it} from 'vitest';
 import assert from 'node:assert/strict';
-import { InMemoryVaultCompiler } from '../../plugin/src/compiler.ts';
+import {InMemoryVaultCompiler} from '../../plugin/src/compiler.ts';
 
 const MODES = [
-  { label: 'normaliseHeadings: false', options: { normaliseHeadings: false } },
-  { label: 'option absent', options: {} },
+  {label: 'normaliseHeadings: false', options: {normaliseHeadings: false}},
+  {label: 'option absent', options: {}},
 ] as const;
 
 for (const mode of MODES) {
@@ -55,7 +55,8 @@ for (const mode of MODES) {
     it('AC: level counts prefix segments, trailing .0 dropped, up to h6', () => {
       /** US-6.1 | AC-2: 1.0 → h1, 1.1 → h2, 1.1.1.1 → h4 (cap is h6, not h3). */
       const result = compile({
-        'index.md': '![[1.0 Intro.md]]\n![[1.1 Part.md]]\n![[1.1.1.1 Detail.md]]\n![[1.1.1.1.1.1.1 Deep.md]]',
+        'index.md':
+          '![[1.0 Intro.md]]\n![[1.1 Part.md]]\n![[1.1.1.1 Detail.md]]\n![[1.1.1.1.1.1.1 Deep.md]]',
         '1.0 Intro.md': 'a',
         '1.1 Part.md': 'b',
         '1.1.1.1 Detail.md': 'c',
@@ -69,7 +70,7 @@ for (const mode of MODES) {
 
     it('AC: an unnumbered file gets h2', () => {
       /** US-6.1 | AC-3. */
-      const result = compile({ 'index.md': '![[notes.md]]', 'notes.md': 'n' });
+      const result = compile({'index.md': '![[notes.md]]', 'notes.md': 'n'});
       assert.match(result.content, /^## Notes$/m);
     });
 
@@ -85,7 +86,10 @@ for (const mode of MODES) {
 
     it('AC: the root file gets no heading and keeps its own', () => {
       /** US-6.1 | AC-1: only embedded files get a heading. */
-      const result = compile({ 'index.md': '# Rulebook\n![[notes.md]]', 'notes.md': 'n' });
+      const result = compile({
+        'index.md': '# Rulebook\n![[notes.md]]',
+        'notes.md': 'n',
+      });
       assert.match(result.content, /^# Rulebook$/m);
       assert.doesNotMatch(result.content, /^#+ Index$/m);
     });

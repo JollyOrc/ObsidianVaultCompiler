@@ -7,15 +7,17 @@
  * (SCAR-012, SCAR-015).
  */
 
-import { describe, it } from 'vitest';
+import {describe, it} from 'vitest';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync } from 'node:fs';
-import { createRequire } from 'node:module';
-import { join, relative } from 'node:path';
-import { InMemoryVaultCompiler } from '../../plugin/src/compiler.ts';
-import type { CompileResult } from '../../plugin/src/compiler.ts';
+import {readFileSync, readdirSync} from 'node:fs';
+import {createRequire} from 'node:module';
+import {join, relative} from 'node:path';
+import {InMemoryVaultCompiler} from '../../plugin/src/compiler.ts';
+import type {CompileResult} from '../../plugin/src/compiler.ts';
 
-const { parse } = createRequire(new URL('../../plugin/package.json', import.meta.url))('yaml') as typeof import('yaml');
+const {parse} = createRequire(
+  new URL('../../plugin/package.json', import.meta.url),
+)('yaml') as typeof import('yaml');
 
 const ROOT = new URL('../fixtures/basic-vault/', import.meta.url).pathname;
 
@@ -23,11 +25,14 @@ const ROOT = new URL('../fixtures/basic-vault/', import.meta.url).pathname;
 function loadVault(): Record<string, string> {
   const files: Record<string, string> = {};
   const walk = (dir: string) => {
-    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    for (const entry of readdirSync(dir, {withFileTypes: true})) {
       if (entry.name.startsWith('.')) continue;
       const path = join(dir, entry.name);
       if (entry.isDirectory()) walk(path);
-      else files[relative(ROOT, path)] = /\.md$/.test(entry.name) ? readFileSync(path, 'utf8') : '';
+      else
+        files[relative(ROOT, path)] = /\.md$/.test(entry.name)
+          ? readFileSync(path, 'utf8')
+          : '';
     }
   };
   walk(ROOT);
@@ -42,27 +47,60 @@ const M21 = {
 };
 
 const compile = (normaliseHeadings: boolean): CompileResult =>
-  new InMemoryVaultCompiler(loadVault(), { normaliseHeadings, ...M21 }).compile('Entries/Entry book.md');
+  new InMemoryVaultCompiler(loadVault(), {normaliseHeadings, ...M21}).compile(
+    'Entries/Entry book.md',
+  );
 
 describe('#115: the entry chapter of the fixture vault', () => {
   it('compiles to the reviewed book ("Normalise headings" on)', () => {
-    const expected = readFileSync(new URL('../fixtures/entry-book.expected.md', import.meta.url), 'utf8');
+    const expected = readFileSync(
+      new URL('../fixtures/entry-book.expected.md', import.meta.url),
+      'utf8',
+    );
     assert.equal(compile(true).content, expected);
   });
 
   it('gives exactly the three warnings M21 expects, in order', () => {
-    assert.deepEqual(compile(true).warningDetails.map(w => [w.message, w.link, w.file, w.line]), [
-      ['Duplicate entry omitted', '[[Fen Hare]]', 'Entries/Entry book.md', 10],
-      ['Entry image is not a local image (note)', '[[Quick Step]]', 'Entries/Creatures/Reed Toad.md', 8],
-      ['Not compiled', 'Entries/Creatures/Bog Rat.md', 'Entries/Creatures/Bog Rat.md', 0],
-    ]);
+    assert.deepEqual(
+      compile(true).warningDetails.map((w) => [
+        w.message,
+        w.link,
+        w.file,
+        w.line,
+      ]),
+      [
+        [
+          'Duplicate entry omitted',
+          '[[Fen Hare]]',
+          'Entries/Entry book.md',
+          10,
+        ],
+        [
+          'Entry image is not a local image (note)',
+          '[[Quick Step]]',
+          'Entries/Creatures/Reed Toad.md',
+          8,
+        ],
+        [
+          'Not compiled',
+          'Entries/Creatures/Bog Rat.md',
+          'Entries/Creatures/Bog Rat.md',
+          0,
+        ],
+      ],
+    );
   });
 
   it('every block reads back with yaml 2.9.1 (SCAR-028)', () => {
-    const blocks = [...compile(true).content.matchAll(/^```o2t-entry\n([\s\S]*?)^```$/gm)].map(m => parse(m[1]));
+    const blocks = [
+      ...compile(true).content.matchAll(/^```o2t-entry\n([\s\S]*?)^```$/gm),
+    ].map((m) => parse(m[1]));
     assert.equal(blocks.length, 3);
     assert.deepEqual(blocks[0].skills, ['Quick Step', 'Keen Nose']);
-    assert.equal(blocks[0].illustration, '![Drawn by A. Nobody](assets/hare.png)');
+    assert.equal(
+      blocks[0].illustration,
+      '![Drawn by A. Nobody](assets/hare.png)',
+    );
     assert.equal(blocks[1].illustration, 'assets/owl.png');
     assert.equal(blocks[2].illustration, undefined);
     assert.equal('aliases' in blocks[0], false);
@@ -82,10 +120,16 @@ describe('#115: the entry chapter of the fixture vault', () => {
   it('the existing fixture books are unchanged by the chapter (invariant 1)', () => {
     const files = loadVault();
     for (const start of ['index2compile.md', 'Smoke/Smoke book.md']) {
-      const without = Object.fromEntries(Object.entries(files).filter(([path]) => !path.startsWith('Entries/')));
+      const without = Object.fromEntries(
+        Object.entries(files).filter(([path]) => !path.startsWith('Entries/')),
+      );
       assert.equal(
-        new InMemoryVaultCompiler(files, { normaliseHeadings: true }).compile(start).content,
-        new InMemoryVaultCompiler(without, { normaliseHeadings: true }).compile(start).content,
+        new InMemoryVaultCompiler(files, {normaliseHeadings: true}).compile(
+          start,
+        ).content,
+        new InMemoryVaultCompiler(without, {normaliseHeadings: true}).compile(
+          start,
+        ).content,
         start,
       );
     }

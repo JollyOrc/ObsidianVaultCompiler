@@ -7,9 +7,9 @@
  * reformat. Red until the ticket named in each describe (#141 to #146).
  */
 
-import { describe, it } from 'vitest';
+import {describe, it} from 'vitest';
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import {existsSync, readFileSync, readdirSync} from 'node:fs';
 
 const root = new URL('../../', import.meta.url);
 const at = (path: string): URL => new URL(path, root);
@@ -25,9 +25,10 @@ const pkg = (): {
 
 /** Test files under tests/, recursively, excluding the fixture vault. */
 const testFiles = (dir = 'tests/'): string[] =>
-  readdirSync(at(dir), { withFileTypes: true }).flatMap((entry) => {
+  readdirSync(at(dir), {withFileTypes: true}).flatMap((entry) => {
     const path = `${dir}${entry.name}`;
-    if (entry.isDirectory()) return entry.name === 'fixtures' ? [] : testFiles(`${path}/`);
+    if (entry.isDirectory())
+      return entry.name === 'fixtures' ? [] : testFiles(`${path}/`);
     return /\.test\.(ts|mjs|js)$/.test(entry.name) ? [path] : [];
   });
 
@@ -41,7 +42,13 @@ describe('US-7.6 AC-1 (#141): build only builds', () => {
 
   it('the build script still runs the whole gate and the production bundle', () => {
     const build = pkg().scripts.build;
-    for (const step of ['typecheck', 'lint', 'test', 'test:integration', 'esbuild.config.mjs production']) {
+    for (const step of [
+      'typecheck',
+      'lint',
+      'test',
+      'test:integration',
+      'esbuild.config.mjs production',
+    ]) {
       assert.ok(build.includes(step), `build runs ${step}`);
     }
   });
@@ -53,7 +60,9 @@ describe('US-7.6 AC-2 (#141): deploy runs only when asked', () => {
   });
 
   it('no other script calls deploy', () => {
-    const others = Object.entries(pkg().scripts).filter(([name]) => name !== 'deploy');
+    const others = Object.entries(pkg().scripts).filter(
+      ([name]) => name !== 'deploy',
+    );
     for (const [name, command] of others) {
       assert.doesNotMatch(command, /deploy/, `script ${name} does not deploy`);
     }
@@ -62,15 +71,22 @@ describe('US-7.6 AC-2 (#141): deploy runs only when asked', () => {
 
 describe('US-7.6 AC-5 (#143): pinned versions and one toolchain', () => {
   it('no dependency is a range or a tag', () => {
-    const { dependencies, devDependencies } = pkg();
-    for (const [name, version] of Object.entries({ ...dependencies, ...devDependencies })) {
-      assert.match(version, /^\d+\.\d+\.\d+$/, `${name} is pinned exactly (was ${version})`);
+    const {dependencies, devDependencies} = pkg();
+    for (const [name, version] of Object.entries({
+      ...dependencies,
+      ...devDependencies,
+    })) {
+      assert.match(
+        version,
+        /^\d+\.\d+\.\d+$/,
+        `${name} is pinned exactly (was ${version})`,
+      );
     }
   });
 
-  it('the shared tools have the siblings\' versions', () => {
-    const { dependencies, devDependencies } = pkg();
-    const all = { ...dependencies, ...devDependencies };
+  it("the shared tools have the siblings' versions", () => {
+    const {dependencies, devDependencies} = pkg();
+    const all = {...dependencies, ...devDependencies};
     const expected: Record<string, string> = {
       typescript: '5.9.3',
       esbuild: '0.28.2',
@@ -96,12 +112,14 @@ describe('US-7.6 AC-5 (#143): pinned versions and one toolchain', () => {
 
 describe('US-7.6 AC-7 (#144): vitest runs the tests', () => {
   it('no test file imports node:test', () => {
-    const offenders = testFiles().filter((path) => /from ['"]node:test['"]/.test(read(path)));
+    const offenders = testFiles().filter((path) =>
+      /from ['"]node:test['"]/.test(read(path)),
+    );
     assert.deepEqual(offenders, []);
   });
 
   it('the test scripts run vitest over the four folders', () => {
-    const { scripts } = pkg();
+    const {scripts} = pkg();
     assert.match(scripts.test, /vitest run/);
     assert.match(scripts.test, /tests\/unit/);
     assert.match(scripts.test, /tests\/fuzz/);
@@ -111,7 +129,7 @@ describe('US-7.6 AC-7 (#144): vitest runs the tests', () => {
     assert.match(scripts['test:integration'], /tests\/sanity/);
   });
 
-  it('the vitest config has the siblings\' 30 s time limit', () => {
+  it("the vitest config has the siblings' 30 s time limit", () => {
     assert.match(read('plugin/vitest.config.ts'), /testTimeout:\s*30_000/);
   });
 
@@ -126,14 +144,16 @@ describe('US-7.6 AC-8 (#145): strict types, tests included', () => {
     const tsconfig = JSON.parse(read('plugin/tsconfig.json'));
     assert.equal(tsconfig.compilerOptions.strict, true);
     assert.ok(
-      (tsconfig.include as string[]).some((glob) => glob.startsWith('../tests')),
+      (tsconfig.include as string[]).some((glob) =>
+        glob.startsWith('../tests'),
+      ),
       'include names ../tests',
     );
   });
 });
 
 describe('US-7.6 AC-9 (#146): Prettier', () => {
-  it('.prettierrc.json has the siblings\' settings', () => {
+  it(".prettierrc.json has the siblings' settings", () => {
     assert.deepEqual(JSON.parse(read('.prettierrc.json')), {
       singleQuote: true,
       trailingComma: 'all',

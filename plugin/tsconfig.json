@@ -1,7 +1,7 @@
 {
   "compilerOptions": {
     "baseUrl": ".",
-    "paths": { "*": ["node_modules/*", "node_modules/@types/*"] },
+    "paths": {"*": ["node_modules/*", "node_modules/@types/*"]},
     "inlineSourceMap": true,
     "inlineSources": true,
     "module": "ESNext",

@@ -22,40 +22,49 @@
  * The zip writer is in release-lib.mjs; the same files give the same bytes.
  */
 
-import { execSync, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join, resolve, dirname } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { buildZip, releaseRefusal } from './release-lib.mjs';
-import { bundledPackages, checkLicences, licenceReport, packageDirs } from './licences.mjs';
+import {execSync, spawnSync} from 'node:child_process';
+import {existsSync, mkdirSync, readFileSync, writeFileSync} from 'node:fs';
+import {join, resolve, dirname} from 'node:path';
+import {fileURLToPath} from 'node:url';
+import {buildZip, releaseRefusal} from './release-lib.mjs';
+import {
+  bundledPackages,
+  checkLicences,
+  licenceReport,
+  packageDirs,
+} from './licences.mjs';
 
-const __dirname   = dirname(fileURLToPath(import.meta.url));
-const root        = resolve(__dirname, '..');
-const pluginDir   = __dirname;
+const __dirname = dirname(fileURLToPath(import.meta.url));
+const root = resolve(__dirname, '..');
+const pluginDir = __dirname;
 const releasesDir = join(root, 'releases');
 
 // ─── helpers ──────────────────────────────────────────────────────────────────
 
-function readJson(p) { return JSON.parse(readFileSync(p, 'utf8')); }
+function readJson(p) {
+  return JSON.parse(readFileSync(p, 'utf8'));
+}
 
 function sortVersions(vs) {
   return [...vs].sort((a, b) => {
     const pa = a.split('.').map(Number);
     const pb = b.split('.').map(Number);
-    for (let i = 0; i < 3; i++) { if (pa[i] !== pb[i]) return pb[i] - pa[i]; }
+    for (let i = 0; i < 3; i++) {
+      if (pa[i] !== pb[i]) return pb[i] - pa[i];
+    }
     return 0;
   });
 }
 
 // ─── main ─────────────────────────────────────────────────────────────────────
 
-const manifest     = readJson(join(pluginDir, 'manifest.json'));
-const { id, name: pluginName, version } = manifest;
-const today        = new Date().toISOString().slice(0, 10);
-const zipName      = `${id}-v${version}.zip`;
-const notesName    = `v${version}.md`;
-const zipPath      = join(releasesDir, zipName);
-const notesPath    = join(releasesDir, notesName);
+const manifest = readJson(join(pluginDir, 'manifest.json'));
+const {id, name: pluginName, version} = manifest;
+const today = new Date().toISOString().slice(0, 10);
+const zipName = `${id}-v${version}.zip`;
+const notesName = `v${version}.md`;
+const zipPath = join(releasesDir, zipName);
+const notesPath = join(releasesDir, notesName);
 
 // 0. Refuse a released version; then the whole gate and the bundle ----------
 const refusal = releaseRefusal(`releases/${zipName}`, existsSync(zipPath));
@@ -63,7 +72,7 @@ if (refusal) {
   console.error(refusal);
   process.exit(1);
 }
-execSync('npm run build', { cwd: pluginDir, stdio: 'inherit' });
+execSync('npm run build', {cwd: pluginDir, stdio: 'inherit'});
 
 // 0b. The licences of what the bundle really holds (US-7.6 AC-4, SCAR-036) ---
 const metafile = readJson(join(pluginDir, 'main.meta.json'));
@@ -72,25 +81,33 @@ const readPackage = (name) => {
   const path = join(pluginDir, dirs.get(name), 'package.json');
   return existsSync(path) ? readJson(path) : null;
 };
-const licenceProblems = checkLicences(licenceReport(bundledPackages(metafile), readPackage));
+const licenceProblems = checkLicences(
+  licenceReport(bundledPackages(metafile), readPackage),
+);
 if (licenceProblems.length > 0) {
   for (const line of licenceProblems) console.error(`release: ${line}`);
   process.exit(1);
 }
 
 // 0c. Nothing private in what is published (SCAR-035) ------------------------
-const privateWords = spawnSync('bash', [join(root, 'development/scripts/check-private-words.sh')], { stdio: 'inherit' });
+const privateWords = spawnSync(
+  'bash',
+  [join(root, 'development/scripts/check-private-words.sh')],
+  {stdio: 'inherit'},
+);
 if (privateWords.status !== 0) {
-  console.error('release: check-private-words.sh did not pass; nothing written');
+  console.error(
+    'release: check-private-words.sh did not pass; nothing written',
+  );
   process.exit(1);
 }
 
-mkdirSync(releasesDir, { recursive: true });
+mkdirSync(releasesDir, {recursive: true});
 
 // 1. Build zip ----------------------------------------------------------------
 const entries = ['main.js', 'manifest.json', 'styles.css']
-  .filter(f => existsSync(join(pluginDir, f)))
-  .map(f => ({ name: f, data: readFileSync(join(pluginDir, f)) }));
+  .filter((f) => existsSync(join(pluginDir, f)))
+  .map((f) => ({name: f, data: readFileSync(join(pluginDir, f))}));
 
 writeFileSync(zipPath, buildZip(entries));
 console.log(`  📦 releases/${zipName}`);
@@ -126,15 +143,15 @@ if (!existsSync(notesPath)) {
 
 // 3. Rewrite RELEASES.md -------------------------------------------------------
 const allVersions = sortVersions(
-  Object.keys(readJson(join(pluginDir, 'versions.json')))
+  Object.keys(readJson(join(pluginDir, 'versions.json'))),
 ).slice(0, 5);
 
-const rows = allVersions.map(v => {
-  const zn   = `${id}-v${v}.zip`;
-  const nn   = `v${v}.md`;
+const rows = allVersions.map((v) => {
+  const zn = `${id}-v${v}.zip`;
+  const nn = `v${v}.md`;
   const hasZ = existsSync(join(releasesDir, zn));
   const hasN = existsSync(join(releasesDir, nn));
-  const zip  = hasZ ? `[⬇ zip](${zn})` : '*(no zip)*';
+  const zip = hasZ ? `[⬇ zip](${zn})` : '*(no zip)*';
   const notes = hasN ? `[release notes](${nn})` : '*(no notes)*';
   return `| v${v} | ${notes} | ${zip} |`;
 });

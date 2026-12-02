@@ -8,10 +8,10 @@
  * #142 (AC-4 wiring).
  */
 
-import { describe, it } from 'vitest';
+import {describe, it} from 'vitest';
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
+import {spawnSync} from 'node:child_process';
+import {createHash} from 'node:crypto';
 import {
   copyFileSync,
   existsSync,
@@ -22,26 +22,27 @@ import {
   rmSync,
   writeFileSync,
 } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {fileURLToPath} from 'node:url';
 
 const pluginDir = fileURLToPath(new URL('../../plugin/', import.meta.url));
 const lib = (): Promise<{
   releaseRefusal: (zipPath: string, exists: boolean) => string | null;
   buildZip: (entries: {name: string; data: Buffer}[]) => Buffer;
 }> => import(join(pluginDir, 'release-lib.mjs'));
-const sha = (data: Buffer): string => createHash('sha256').update(data).digest('hex');
+const sha = (data: Buffer): string =>
+  createHash('sha256').update(data).digest('hex');
 
 const entries = (): {name: string; data: Buffer}[] => [
-  { name: 'main.js', data: Buffer.from('console.log("a");\n') },
-  { name: 'manifest.json', data: Buffer.from('{"id":"x","version":"9.9.9"}\n') },
-  { name: 'styles.css', data: Buffer.from('.x{}\n') },
+  {name: 'main.js', data: Buffer.from('console.log("a");\n')},
+  {name: 'manifest.json', data: Buffer.from('{"id":"x","version":"9.9.9"}\n')},
+  {name: 'styles.css', data: Buffer.from('.x{}\n')},
 ];
 
 describe('US-7.6 AC-3 (#141): a released version is never rebuilt', () => {
-  it('an existing zip gives exactly the story\'s message', async () => {
-    const { releaseRefusal } = await lib();
+  it("an existing zip gives exactly the story's message", async () => {
+    const {releaseRefusal} = await lib();
     assert.equal(
       releaseRefusal('releases/obsidian-vault-compiler-v0.27.0.zip', true),
       'release: releases/obsidian-vault-compiler-v0.27.0.zip exists; a released version is never rebuilt',
@@ -49,8 +50,11 @@ describe('US-7.6 AC-3 (#141): a released version is never rebuilt', () => {
   });
 
   it('a missing zip is no refusal', async () => {
-    const { releaseRefusal } = await lib();
-    assert.equal(releaseRefusal('releases/obsidian-vault-compiler-v0.28.0.zip', false), null);
+    const {releaseRefusal} = await lib();
+    assert.equal(
+      releaseRefusal('releases/obsidian-vault-compiler-v0.28.0.zip', false),
+      null,
+    );
   });
 
   it('release.mjs, run on an existing zip, exits 1 and writes nothing', () => {
@@ -66,26 +70,35 @@ describe('US-7.6 AC-3 (#141): a released version is never rebuilt', () => {
           copyFileSync(join(pluginDir, name), join(plugin, name));
         }
       }
-      const manifest = JSON.parse(readFileSync(join(plugin, 'manifest.json'), 'utf8'));
+      const manifest = JSON.parse(
+        readFileSync(join(plugin, 'manifest.json'), 'utf8'),
+      );
       const zip = join(releases, `${manifest.id}-v${manifest.version}.zip`);
       writeFileSync(zip, 'already released');
       const before = readdirSync(releases).sort();
 
-      const run = spawnSync(process.execPath, ['release.mjs'], { cwd: plugin, encoding: 'utf8' });
+      const run = spawnSync(process.execPath, ['release.mjs'], {
+        cwd: plugin,
+        encoding: 'utf8',
+      });
 
       assert.equal(run.status, 1, run.stdout + run.stderr);
       assert.match(run.stderr, /exists; a released version is never rebuilt/);
       assert.equal(readFileSync(zip, 'utf8'), 'already released');
-      assert.deepEqual(readdirSync(releases).sort(), before, 'no notes, no RELEASES.md');
+      assert.deepEqual(
+        readdirSync(releases).sort(),
+        before,
+        'no notes, no RELEASES.md',
+      );
     } finally {
-      rmSync(temp, { recursive: true, force: true });
+      rmSync(temp, {recursive: true, force: true});
     }
   });
 });
 
 describe('US-7.6 AC-3 (#141): the zip is the same bytes for the same files', () => {
   it('two zips of the same entries are equal (no clock in the zip)', async () => {
-    const { buildZip } = await lib();
+    const {buildZip} = await lib();
     const first = buildZip(entries());
     await new Promise((resolve) => setTimeout(resolve, 2100)); // past a DOS 2 s tick
     const second = buildZip(entries());
@@ -93,18 +106,24 @@ describe('US-7.6 AC-3 (#141): the zip is the same bytes for the same files', () 
   });
 
   it('the zip holds the three files, in order, readable by unzip', async () => {
-    const { buildZip } = await lib();
+    const {buildZip} = await lib();
     const temp = mkdtempSync(join(tmpdir(), 'vc-us76-zip-'));
     try {
       const path = join(temp, 'x.zip');
       writeFileSync(path, buildZip(entries()));
-      const list = spawnSync('unzip', ['-Z1', path], { encoding: 'utf8' });
+      const list = spawnSync('unzip', ['-Z1', path], {encoding: 'utf8'});
       assert.equal(list.status, 0, list.stderr);
-      assert.deepEqual(list.stdout.trim().split('\n'), ['main.js', 'manifest.json', 'styles.css']);
-      const main = spawnSync('unzip', ['-p', path, 'main.js'], { encoding: 'utf8' });
+      assert.deepEqual(list.stdout.trim().split('\n'), [
+        'main.js',
+        'manifest.json',
+        'styles.css',
+      ]);
+      const main = spawnSync('unzip', ['-p', path, 'main.js'], {
+        encoding: 'utf8',
+      });
       assert.equal(main.stdout, 'console.log("a");\n');
     } finally {
-      rmSync(temp, { recursive: true, force: true });
+      rmSync(temp, {recursive: true, force: true});
     }
   });
 });
@@ -123,7 +142,9 @@ describe('US-7.6 AC-3 and AC-4 (#141, #142): release.mjs does its steps in order
   };
 
   it('the npm release script runs release.mjs', () => {
-    const pkg = JSON.parse(readFileSync(join(pluginDir, 'package.json'), 'utf8'));
+    const pkg = JSON.parse(
+      readFileSync(join(pluginDir, 'package.json'), 'utf8'),
+    );
     assert.equal(pkg.scripts.release, 'node release.mjs');
   });
 
@@ -136,13 +157,19 @@ describe('US-7.6 AC-3 and AC-4 (#141, #142): release.mjs does its steps in order
       'check-private-words.sh',
       'buildZip(',
     ].map((marker) => at(text, marker));
-    assert.deepEqual(order, [...order].sort((a, b) => a - b));
+    assert.deepEqual(
+      order,
+      [...order].sort((a, b) => a - b),
+    );
   });
 
   it('the production bundle writes the metafile the licence check reads (#142)', () => {
     const config = readFileSync(join(pluginDir, 'esbuild.config.mjs'), 'utf8');
     assert.match(config, /metafile:\s*true/);
     assert.match(config, /main\.meta\.json/);
-    assert.ok(existsSync(join(pluginDir, 'licences.mjs')), 'plugin/licences.mjs exists');
+    assert.ok(
+      existsSync(join(pluginDir, 'licences.mjs')),
+      'plugin/licences.mjs exists',
+    );
   });
 });

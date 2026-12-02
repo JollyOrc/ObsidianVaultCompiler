@@ -22,22 +22,52 @@ import {
   encodeAssetPath,
   normalizeAssetFilename,
 } from './utils.ts';
-import { stringify } from 'yaml';
-import { readNoteTarget } from './note-target.ts';
-import { buildPlaceholder, mapAlt, mapAssetName, parseMapAssetRef, parseMapDirectives } from './textmapper.ts';
-import { Outline, anchorText, encodeAnchor, headingKey, linkKey } from './anchors.ts';
-import { detailBlockText, detailPlan, entryBlock, entryData, flattenLinks, headingForm, imageLink } from './entries.ts';
-import { encounterBlockText, encounterType, findEncounterCallouts, readEncounterCallout } from './encounters.ts';
-import type { EncounterRow, EncounterTarget } from './encounters.ts';
-import type { DetailItem } from './entries.ts';
-import type { Heading } from './anchors.ts';
+import {stringify} from 'yaml';
+import {readNoteTarget} from './note-target.ts';
+import {
+  buildPlaceholder,
+  mapAlt,
+  mapAssetName,
+  parseMapAssetRef,
+  parseMapDirectives,
+} from './textmapper.ts';
+import {
+  Outline,
+  anchorText,
+  encodeAnchor,
+  headingKey,
+  linkKey,
+} from './anchors.ts';
+import {
+  detailBlockText,
+  detailPlan,
+  entryBlock,
+  entryData,
+  flattenLinks,
+  headingForm,
+  imageLink,
+} from './entries.ts';
+import {
+  encounterBlockText,
+  encounterType,
+  findEncounterCallouts,
+  readEncounterCallout,
+} from './encounters.ts';
+import type {EncounterRow, EncounterTarget} from './encounters.ts';
+import type {DetailItem} from './entries.ts';
+import type {Heading} from './anchors.ts';
 
 /**
  * US-2.3 | AC-3 to AC-7: the headings of the assembled document and the parts
  * of it each note fills (by sentinel), for link conversion.
  */
 interface DocOutline {
-  headings: Array<{ level: number; text: string; offset: number; region: number }>;
+  headings: Array<{
+    level: number;
+    text: string;
+    offset: number;
+    region: number;
+  }>;
   /** Whether the line holding `pos` is a heading line. */
   isHeadingLine(pos: number): boolean;
   /** The parts filled by note `path`, in document order. */
@@ -58,7 +88,7 @@ interface LinkPlace {
   offset: number;
   source: string;
   /** US-9.5 | AC-8, AC-13: the place to report, where the text has no marker (a detail value: the key's line). */
-  location?: { file: string; line: number };
+  location?: {file: string; line: number};
 }
 
 /**
@@ -67,11 +97,14 @@ interface LinkPlace {
  * spaces in front of it, so it can be written back as it was. Every step that
  * reads an image's destination uses this.
  */
-export function parseEmbedDestination(raw: string): { path: string; title: string } {
+export function parseEmbedDestination(raw: string): {
+  path: string;
+  title: string;
+} {
   const text = raw.trim();
   const match = text.match(/^(?:<([^>]*)>|(\S+))(\s+(?:"[^"]*"|'[^']*'))?$/);
-  if (!match) return { path: text, title: '' };
-  return { path: match[1] ?? match[2], title: match[3] ?? '' };
+  if (!match) return {path: text, title: ''};
+  return {path: match[1] ?? match[2], title: match[3] ?? ''};
 }
 
 /**
@@ -79,7 +112,8 @@ export function parseEmbedDestination(raw: string): { path: string; title: strin
  * `[text](target)` (not an embed); a markdown target may hold one level of
  * balanced brackets as written (`(#Rules%20(optional))`, measured D1).
  */
-const LINK = /(?<!!)\[\[([^\]|]+)(?:\|([^\]]*))?\]\]|(?<!!)\[([^\]]*)\]\(((?:[^()]|\([^()]*\))+)\)/g;
+const LINK =
+  /(?<!!)\[\[([^\]|]+)(?:\|([^\]]*))?\]\]|(?<!!)\[([^\]]*)\]\(((?:[^()]|\([^()]*\))+)\)/g;
 
 /**
  * US-1.4 | AC-1: where a note starts in the assembled document counts as a
@@ -92,7 +126,8 @@ const isProvenanceLine = (line: string) => /^<!-- __vs__:.*? -->$/.test(line);
 const isSentinelLine = (line: string) => /^<!-- __v[se]__:.*? -->$/.test(line);
 
 /** US-1.5 | Definitions: a line body that is exactly one embed (either syntax). */
-const SOLE_EMBED = /^[ \t]*(!\[\[[^\]|]+(?:\|[^\]]*)?\]\]|!\[[^\]]*\]\([^)]+\))[ \t]*$/;
+const SOLE_EMBED =
+  /^[ \t]*(!\[\[[^\]|]+(?:\|[^\]]*)?\]\]|!\[[^\]]*\]\([^)]+\))[ \t]*$/;
 
 /** US-8.4 | AC-5: the location markers of `markLinks`. */
 const LINE_MARKER = /<!-- __vl__:\d+:.*? -->/g;
@@ -109,7 +144,7 @@ function replaceKeepingLines(
   lineMap: number[],
   pattern: RegExp,
   replacement = '',
-): { content: string; lineMap: number[] } {
+): {content: string; lineMap: number[]} {
   const newlines = (text: string) => (text.match(/\n/g) ?? []).length;
   const pieces: string[] = [];
   const map = [lineMap[0]];
@@ -126,13 +161,14 @@ function replaceKeepingLines(
     copy(content.slice(last, match.index));
     const startLine = inputLine;
     pieces.push(replacement);
-    for (let k = newlines(replacement); k > 0; k--) map.push(lineMap[startLine]);
+    for (let k = newlines(replacement); k > 0; k--)
+      map.push(lineMap[startLine]);
     // The text after the match continues the line the match started on.
     inputLine += newlines(match[0]);
     last = (match.index ?? 0) + match[0].length;
   }
   copy(content.slice(last));
-  return { content: pieces.join(''), lineMap: map };
+  return {content: pieces.join(''), lineMap: map};
 }
 
 /** US-5.1 | AC-F: the only table of the languages whose blocks are removed. */
@@ -155,12 +191,17 @@ const CONTROL_LANGUAGES = new Set([
  * An unclosed block is kept and reported by US-1.4 AC-6. A control block
  * shown inside another code block is code, never a block of its own.
  */
-function removeControlBlocks(content: string, lineMap: number[]): { content: string; lineMap: number[] } {
+function removeControlBlocks(
+  content: string,
+  lineMap: number[],
+): {content: string; lineMap: number[]} {
   const lines = content.split('\n');
   const removed = fencedBlocks(lines).filter(
-    block => block.closed && CONTROL_LANGUAGES.has(block.info.split(/\s/)[0].toLowerCase()),
+    (block) =>
+      block.closed &&
+      CONTROL_LANGUAGES.has(block.info.split(/\s/)[0].toLowerCase()),
   );
-  if (removed.length === 0) return { content, lineMap };
+  if (removed.length === 0) return {content, lineMap};
   const out: string[] = [];
   const map: number[] = [];
   let at = 0;
@@ -179,7 +220,7 @@ function removeControlBlocks(content: string, lineMap: number[]): { content: str
     out.push(lines[at]);
     map.push(lineMap[at]);
   }
-  return { content: out.join('\n'), lineMap: map };
+  return {content: out.join('\n'), lineMap: map};
 }
 
 /** US-2.6 | AC-1, AC-2: true for `http://` and `https://` addresses, in any case. */
@@ -267,8 +308,13 @@ const ENCOUNTER_PLACEHOLDER = /^<!-- __vencounter__:(\d+) -->(\n?)/gm;
  * US-3.1 "Output folder": true when `path` lies in one of `folders` or below
  * it, compared by whole path segments (`Outline/x` is not in `Out`).
  */
-export function inIgnoredFolder(path: string, folders: readonly string[]): boolean {
-  return folders.some(folder => path === folder || path.startsWith(`${folder}/`));
+export function inIgnoredFolder(
+  path: string,
+  folders: readonly string[],
+): boolean {
+  return folders.some(
+    (folder) => path === folder || path.startsWith(`${folder}/`),
+  );
 }
 
 /** US-6.3 | AC-4: what an embed needs to know about the line it sits on. */
@@ -286,7 +332,8 @@ interface EmbedContext {
 }
 
 /** US-1.6 | AC-6: the warning for a note in a sentence that is not one paragraph. */
-const NOT_ONE_PARAGRAPH = 'Note embedded in a sentence is not one paragraph; embedded as a block';
+const NOT_ONE_PARAGRAPH =
+  'Note embedded in a sentence is not one paragraph; embedded as a block';
 
 /** US-6.5 | Definitions: the single embed of a pass-through wrapper. */
 interface PassThrough {
@@ -363,7 +410,10 @@ export class InMemoryVaultCompiler {
     missingReferences: 0,
   };
 
-  constructor(files: Record<string, string>, options?: Partial<CompilerOptions>) {
+  constructor(
+    files: Record<string, string>,
+    options?: Partial<CompilerOptions>,
+  ) {
     this.options = {
       enableTextMapper: true,
       assetFolder: 'assets',
@@ -371,7 +421,9 @@ export class InMemoryVaultCompiler {
     };
     // US-3.1 "Output folder": a file in an output folder is never read, found
     // or counted, so every lookup below skips it.
-    const ignored = (this.options.ignoredFolders ?? []).map(folder => this.norm(folder).replace(/^\/+|\/+$/g, ''));
+    const ignored = (this.options.ignoredFolders ?? []).map((folder) =>
+      this.norm(folder).replace(/^\/+|\/+$/g, ''),
+    );
     Object.entries(files).forEach(([path, content]) => {
       const key = this.norm(path);
       if (!inIgnoredFolder(key, ignored)) this.files.set(key, content);
@@ -389,10 +441,12 @@ export class InMemoryVaultCompiler {
     this.reportEncounters(converted);
     this.reportNotCompiled();
     return {
-      content: this.presetFrontmatter() + this.insertEntryBlocks(tidyBlankLines(this.stripSentinels(converted))),
+      content:
+        this.presetFrontmatter() +
+        this.insertEntryBlocks(tidyBlankLines(this.stripSentinels(converted))),
       warnings: this.warnings,
       warningDetails: [...this.warningDetails],
-      stats: { ...this.stats },
+      stats: {...this.stats},
     };
   }
 
@@ -401,8 +455,10 @@ export class InMemoryVaultCompiler {
    * note only, or nothing when the note has none (0.26.0 output).
    */
   private presetFrontmatter(): string {
-    const { preset } = readNoteTarget(this.readNote(this.root).yaml);
-    return preset === undefined ? '' : `---\n${stringify({ 'typst-preset': preset }, { lineWidth: 0 })}---\n`;
+    const {preset} = readNoteTarget(this.readNote(this.root).yaml);
+    return preset === undefined
+      ? ''
+      : `---\n${stringify({'typst-preset': preset}, {lineWidth: 0})}---\n`;
   }
 
   /**
@@ -433,38 +489,51 @@ export class InMemoryVaultCompiler {
 
     // Replace each image reference to a textmapper PNG with either the real
     // asset path (after rendering) or a placeholder comment.
-    const processed = await this.replaceTextMapperRefs(linked, async (assetRef, code, offset) => {
-      // assetRef is e.g. "assets/textmapper/abc123_2cb44a0b.png" (US-4.8 AC-6).
-      const parsed = parseMapAssetRef(assetRef);
-      const hash = parsed ? `${parsed.hash}_${parsed.key}` : assetRef;
+    const processed = await this.replaceTextMapperRefs(
+      linked,
+      async (assetRef, code, offset) => {
+        // assetRef is e.g. "assets/textmapper/abc123_2cb44a0b.png" (US-4.8 AC-6).
+        const parsed = parseMapAssetRef(assetRef);
+        const hash = parsed ? `${parsed.hash}_${parsed.key}` : assetRef;
 
-      if (renderedHashes.has(hash)) {
-        mapsDeduplicated += 1;
-        return assetRef; // already rendered; reuse the same asset path
-      }
-      renderedHashes.add(hash);
+        if (renderedHashes.has(hash)) {
+          mapsDeduplicated += 1;
+          return assetRef; // already rendered; reuse the same asset path
+        }
+        renderedHashes.add(hash);
 
-      // US-8.4 | AC-6: the first place of the map, read before the first await.
-      const place = this.mapPlace(linked, offset, assetRef);
-      if (!renderer || !renderer.isAvailable()) {
-        this.warnings.push('Warning: TextMapper renderer not available');
-        this.warningDetails.push({ message: 'TextMapper renderer not available', link: assetRef, ...place });
-        return buildPlaceholder(code, 'TextMapper renderer not available');
-      }
+        // US-8.4 | AC-6: the first place of the map, read before the first await.
+        const place = this.mapPlace(linked, offset, assetRef);
+        if (!renderer || !renderer.isAvailable()) {
+          this.warnings.push('Warning: TextMapper renderer not available');
+          this.warningDetails.push({
+            message: 'TextMapper renderer not available',
+            link: assetRef,
+            ...place,
+          });
+          return buildPlaceholder(code, 'TextMapper renderer not available');
+        }
 
-      try {
-        await renderer.render(code, assetRef);
-        mapsRendered += 1;
-        return assetRef;
-      } catch (err) {
-        const msg = err instanceof Error ? err.message : String(err);
-        this.warnings.push(`Warning: TextMapper render failed: ${msg}`);
-        this.warningDetails.push({ message: `TextMapper render failed: ${msg}`, link: assetRef, ...place });
-        return buildPlaceholder(code, msg);
-      }
-    });
+        try {
+          await renderer.render(code, assetRef);
+          mapsRendered += 1;
+          return assetRef;
+        } catch (err) {
+          const msg = err instanceof Error ? err.message : String(err);
+          this.warnings.push(`Warning: TextMapper render failed: ${msg}`);
+          this.warningDetails.push({
+            message: `TextMapper render failed: ${msg}`,
+            link: assetRef,
+            ...place,
+          });
+          return buildPlaceholder(code, msg);
+        }
+      },
+    );
 
-    const stripped = tidyBlankLines(this.stripSentinels(this.sanitizeOutput(processed)));
+    const stripped = tidyBlankLines(
+      this.stripSentinels(this.sanitizeOutput(processed)),
+    );
     this.reportEncounters(stripped);
     const sanitized = this.insertEntryBlocks(stripped);
     // US-9.4 | AC-4: after every other row, as in `compile`.
@@ -473,7 +542,7 @@ export class InMemoryVaultCompiler {
       content: this.presetFrontmatter() + sanitized,
       warnings: this.warnings,
       warningDetails: [...this.warningDetails],
-      stats: { ...this.stats, mapsRendered, mapsDeduplicated },
+      stats: {...this.stats, mapsRendered, mapsDeduplicated},
     };
   }
 
@@ -484,7 +553,11 @@ export class InMemoryVaultCompiler {
    */
   private async replaceTextMapperRefs(
     content: string,
-    replacer: (assetRef: string, code: string, offset: number) => Promise<string>,
+    replacer: (
+      assetRef: string,
+      code: string,
+      offset: number,
+    ) => Promise<string>,
   ): Promise<string> {
     // Regex matches image embeds that point at a textmapper asset.
     const pattern = /!\[([^\]]*)\]\((assets\/textmapper\/[^)]+\.png)\)/g;
@@ -496,7 +569,7 @@ export class InMemoryVaultCompiler {
       const alt = m[1];
       const assetRef = m[2];
       const code = this.textMapperSources.get(assetRef) ?? '';
-      const replacement = replacer(assetRef, code, m.index).then(r => {
+      const replacement = replacer(assetRef, code, m.index).then((r) => {
         // If the replacer returned a plain asset path, re-wrap as an image tag.
         if (r.startsWith('assets/')) {
           return `![${alt}](${r})`;
@@ -527,13 +600,20 @@ export class InMemoryVaultCompiler {
    */
   private mapPlace(content: string, offset: number, assetRef: string): Place {
     const note = this.noteAt(content, offset);
-    return (note !== null ? this.mapPlaces.get(`${note}\n${assetRef}`) : undefined)
-      ?? this.mapPlaces.get(assetRef)
-      ?? { file: this.root, line: 1 };
+    return (
+      (note !== null
+        ? this.mapPlaces.get(`${note}\n${assetRef}`)
+        : undefined) ??
+      this.mapPlaces.get(assetRef) ?? {file: this.root, line: 1}
+    );
   }
 
   private norm(path: string): string {
-    return path.replace(/\\/g, '/').replace(/\/+/g, '/').replace(/^\//, '').replace(/\/$/, '');
+    return path
+      .replace(/\\/g, '/')
+      .replace(/\/+/g, '/')
+      .replace(/^\//, '')
+      .replace(/\/$/, '');
   }
 
   private basename(path: string): string {
@@ -588,8 +668,11 @@ export class InMemoryVaultCompiler {
         }
         const path = this.norm(resolvedPath);
         const local = decodeLink(link);
-        const ambiguity = this.directMatch(local, currentFile) === null ? this.ambiguityOf(local, path) : null;
-        return { path, anchor, missing: false, ambiguity };
+        const ambiguity =
+          this.directMatch(local, currentFile) === null
+            ? this.ambiguityOf(local, path)
+            : null;
+        return {path, anchor, missing: false, ambiguity};
       }
     }
 
@@ -603,15 +686,20 @@ export class InMemoryVaultCompiler {
 
     const direct = this.directMatch(link, currentFile);
     if (direct !== null) {
-      return { path: direct, anchor, missing: false, ambiguity: null };
+      return {path: direct, anchor, missing: false, ambiguity: null};
     }
 
     const matches = this.basenameMatches(link);
     if (matches.length > 0) {
       const chosen = matches[0];
-      return { path: chosen, anchor, missing: false, ambiguity: this.ambiguityOf(link, chosen) };
+      return {
+        path: chosen,
+        anchor,
+        missing: false,
+        ambiguity: this.ambiguityOf(link, chosen),
+      };
     }
-    return { path: link, anchor, missing: true, ambiguity: null };
+    return {path: link, anchor, missing: true, ambiguity: null};
   }
 
   /**
@@ -621,14 +709,20 @@ export class InMemoryVaultCompiler {
    */
   private directMatch(link: string, currentFile: string): string | null {
     const currentDir = this.parent(currentFile);
-    const directCandidates = [link, this.join(currentDir, link), this.join('', link)];
+    const directCandidates = [
+      link,
+      this.join(currentDir, link),
+      this.join('', link),
+    ];
     for (const candidate of directCandidates) {
       const normalized = this.norm(candidate);
       if (this.files.has(normalized)) {
         return normalized;
       }
       // Case-insensitive exact.
-      const exactInsensitive = [...this.files.keys()].find(k => k.toLowerCase() === normalized.toLowerCase());
+      const exactInsensitive = [...this.files.keys()].find(
+        (k) => k.toLowerCase() === normalized.toLowerCase(),
+      );
       if (exactInsensitive) {
         return exactInsensitive;
       }
@@ -658,7 +752,9 @@ export class InMemoryVaultCompiler {
    */
   private basenameMatches(link: string): string[] {
     const targetBase = this.targetBasename(link).toLowerCase();
-    return [...this.files.keys()].filter(key => this.basename(key).toLowerCase() === targetBase).sort();
+    return [...this.files.keys()]
+      .filter((key) => this.basename(key).toLowerCase() === targetBase)
+      .sort();
   }
 
   /**
@@ -675,16 +771,26 @@ export class InMemoryVaultCompiler {
    * US-8.5 | AC-2: reports one problem — one `warnings` entry and one
    * `warningDetails` entry with the same message.
    */
-  private report(message: string, link: string, file: string, line: number): void {
+  private report(
+    message: string,
+    link: string,
+    file: string,
+    line: number,
+  ): void {
     this.warnings.push(`Warning: ${message}`);
-    this.warningDetails.push({ message, link, file, line });
+    this.warningDetails.push({message, link, file, line});
   }
 
   /**
    * US-1.4 | AC-6: reports a problem of a note once, however often the note
    * is processed (embedded twice, or for a section embed).
    */
-  private reportOnce(message: string, link: string, file: string, line: number): void {
+  private reportOnce(
+    message: string,
+    link: string,
+    file: string,
+    line: number,
+  ): void {
     const key = `${message}\u0000${file}\u0000${line}`;
     if (this.reported.has(key)) return;
     this.reported.add(key);
@@ -697,7 +803,11 @@ export class InMemoryVaultCompiler {
    * (a text check in the frontmatter tests keeps it so). `lines` is the
    * number of source lines removed, for warning line numbers (AC-12).
    */
-  private readNote(path: string): { body: string; lines: number; yaml: string | null } {
+  private readNote(path: string): {
+    body: string;
+    lines: number;
+    yaml: string | null;
+  } {
     return splitFrontmatter(this.files.get(path)!);
   }
 
@@ -730,20 +840,26 @@ export class InMemoryVaultCompiler {
     for (const value of this.options.expectCompiledFolders ?? []) {
       const folder = value.replace(/\\/g, '/').replace(/^\/+|\/+$/g, '');
       // `..` and drive letters are never vault folders, so they are not found.
-      const exists = folder === '' || [...this.files.keys()].some(key => key.startsWith(`${folder}/`));
+      const exists =
+        folder === '' ||
+        [...this.files.keys()].some((key) => key.startsWith(`${folder}/`));
       if (exists) folders.push(folder);
       else this.report(`Folder not found in the vault: ${value}`, value, '', 0);
     }
     if (folders.length === 0) return;
     const notes = [...this.files.keys()]
-      .filter(key => /\.md$/i.test(key) && !/\.excalidraw\.md$/i.test(key))
-      .filter(key => key !== this.root && !this.seenWhole.has(key))
-      .filter(key => folders.some(folder => folder === '' || key.startsWith(`${folder}/`)))
+      .filter((key) => /\.md$/i.test(key) && !/\.excalidraw\.md$/i.test(key))
+      .filter((key) => key !== this.root && !this.seenWhole.has(key))
+      .filter((key) =>
+        folders.some((folder) => folder === '' || key.startsWith(`${folder}/`)),
+      )
       .sort();
     for (const note of notes) {
       const how = this.seenSection.has(note)
         ? 'Not compiled (section embed only)'
-        : this.seenQuoted.has(note) ? 'Not compiled (quoted only)' : 'Not compiled';
+        : this.seenQuoted.has(note)
+          ? 'Not compiled (quoted only)'
+          : 'Not compiled';
       this.report(how, note, note, 0);
     }
   }
@@ -763,7 +879,9 @@ export class InMemoryVaultCompiler {
   private repeatOf(path: string, file: string, line: number): string | null {
     if (!this.compiledEntries.has(path)) return null;
     // Read through readNote (US-5.2 AC-1); `line` counts the frontmatter too.
-    const note = this.files.has(file) ? this.readNote(file) : { body: '', lines: 0 };
+    const note = this.files.has(file)
+      ? this.readNote(file)
+      : {body: '', lines: 0};
     const source = note.body.split('\n')[line - 1 - note.lines] ?? '';
     const written = source.trim().replace(/^(?:[-*+]|\d+\.)\s+/, '');
     this.report('Duplicate entry omitted', written, file, line);
@@ -776,7 +894,9 @@ export class InMemoryVaultCompiler {
   private sourceLineOf(file: string, text: string): number {
     if (!this.files.has(file)) return 0;
     const note = this.readNote(file);
-    const index = note.body.split('\n').findIndex(line => line.includes(text));
+    const index = note.body
+      .split('\n')
+      .findIndex((line) => line.includes(text));
     return index === -1 ? 0 : index + 1 + note.lines;
   }
 
@@ -795,7 +915,12 @@ export class InMemoryVaultCompiler {
     });
     for (const warning of result.warnings) {
       this.warnings.push(`Warning: ${warning.message}`);
-      this.warningDetails.push({ message: warning.message, link: warning.link, file: path, line: warning.line });
+      this.warningDetails.push({
+        message: warning.message,
+        link: warning.link,
+        file: path,
+        line: warning.line,
+      });
     }
     return result.block;
   }
@@ -807,30 +932,50 @@ export class InMemoryVaultCompiler {
    * entry keys is never a detail note: `entryWritten` is true then, and the
    * only thing reported is that the note has detail keys too (AC-9).
    */
-  private detailsOf(path: string, yaml: string | null, entryWritten: boolean): PendingDetails | null {
+  private detailsOf(
+    path: string,
+    yaml: string | null,
+    entryWritten: boolean,
+  ): PendingDetails | null {
     const keys = this.options.detailMarkerKeys ?? [];
     if (yaml === null || keys.length === 0) return null;
-    const plan = detailPlan(yaml, { keys, reportInvalid: (this.options.entryMarkerKeys ?? []).length === 0 });
+    const plan = detailPlan(yaml, {
+      keys,
+      reportInvalid: (this.options.entryMarkerKeys ?? []).length === 0,
+    });
     if (entryWritten) {
       if (plan.first !== null) {
-        this.reportOnce('Entry keys and detail keys in one note: only the entry block is written', plan.first.key, path, plan.first.line);
+        this.reportOnce(
+          'Entry keys and detail keys in one note: only the entry block is written',
+          plan.first.key,
+          path,
+          plan.first.line,
+        );
       }
       return null;
     }
-    for (const warning of plan.warnings) this.reportOnce(warning.message, warning.link, path, warning.line);
-    return plan.items === null ? null : { path, items: plan.items };
+    for (const warning of plan.warnings)
+      this.reportOnce(warning.message, warning.link, path, warning.line);
+    return plan.items === null ? null : {path, items: plan.items};
   }
 
   /**
    * US-9.1 | AC-3: puts the placeholder of `block` on the line after the
    * note's title heading — the first non-empty line in every title path.
    */
-  private placeEntryBlock(content: string, block: string | PendingDetails): string {
+  private placeEntryBlock(
+    content: string,
+    block: string | PendingDetails,
+  ): string {
     const lines = content.split('\n');
-    const title = lines.findIndex(line => line.trim() !== '');
+    const title = lines.findIndex((line) => line.trim() !== '');
     if (title === -1) return content;
     this.entryBlocks.push(block);
-    lines.splice(title + 1, 0, `<!-- __ventry__:${this.entryBlocks.length - 1} -->`);
+    lines.splice(
+      title + 1,
+      0,
+      `<!-- __ventry__:${this.entryBlocks.length - 1} -->`,
+    );
     return lines.join('\n');
   }
 
@@ -840,7 +985,8 @@ export class InMemoryVaultCompiler {
    * without rows. The warnings are given only for placeholders that reach
    * the output (a callout outside an embedded section is not reported).
    */
-  private encounterBlocks: Array<{ text: string; warnings: WarningDetail[] }> = [];
+  private encounterBlocks: Array<{text: string; warnings: WarningDetail[]}> =
+    [];
 
   /** US-9.6 | AC-9: reports the warnings of every encounter placeholder in `content`, once each. */
   private reportEncounters(content: string): void {
@@ -850,7 +996,8 @@ export class InMemoryVaultCompiler {
       const index = Number(m[1]);
       if (seen.has(index)) continue;
       seen.add(index);
-      for (const w of this.encounterBlocks[index].warnings) this.reportOnce(w.message, w.link, w.file, w.line);
+      for (const w of this.encounterBlocks[index].warnings)
+        this.reportOnce(w.message, w.link, w.file, w.line);
     }
   }
 
@@ -861,12 +1008,16 @@ export class InMemoryVaultCompiler {
    * callout's rows. A callout without rows is removed and warned. Lookups
    * report nothing (US-8.5); warnings go through `reportOnce`.
    */
-  private replaceEncounterCallouts(content: string, lineMap: number[], path: string): { content: string; lineMap: number[] } {
+  private replaceEncounterCallouts(
+    content: string,
+    lineMap: number[],
+    path: string,
+  ): {content: string; lineMap: number[]} {
     const type = encounterType(this.options.encounterCalloutType);
-    if (type === '') return { content, lineMap };
+    if (type === '') return {content, lineMap};
     const lines = content.split('\n');
     const callouts = findEncounterCallouts(lines, type, codeLines(content));
-    if (callouts.length === 0) return { content, lineMap };
+    if (callouts.length === 0) return {content, lineMap};
     const outLines: string[] = [];
     const outMap: number[] = [];
     let at = 0;
@@ -876,30 +1027,42 @@ export class InMemoryVaultCompiler {
       at = callout.end;
       const header = lineMap[callout.start];
       const warnings: WarningDetail[] = [];
-      const { rows, unread } = readEncounterCallout(lines, callout);
+      const {rows, unread} = readEncounterCallout(lines, callout);
       if (unread.length > 0) {
-        const where = unread.map(i => lineMap[i]);
+        const where = unread.map((i) => lineMap[i]);
         const word = where.length === 1 ? 'line' : 'lines';
-        warnings.push({ message: `Encounter list: ${where.length} ${word} not read (${word} ${where.join(', ')})`, link: '', file: path, line: header });
+        warnings.push({
+          message: `Encounter list: ${where.length} ${word} not read (${word} ${where.join(', ')})`,
+          link: '',
+          file: path,
+          line: header,
+        });
       }
       let text = '';
       if (rows.length === 0) {
-        warnings.push({ message: 'Encounter list: no rows', link: '', file: path, line: header });
+        warnings.push({
+          message: 'Encounter list: no rows',
+          link: '',
+          file: path,
+          line: header,
+        });
       } else {
-        const built: EncounterRow[] = rows.map(({ index, line }) => ({
+        const built: EncounterRow[] = rows.map(({index, line}) => ({
           ...this.encounterTarget(line.target, path, lineMap[index], warnings),
           count: line.count,
           note: line.note,
         }));
         text = encounterBlockText(callout.title, built);
       }
-      this.encounterBlocks.push({ text, warnings });
-      outLines.push(`<!-- __vencounter__:${this.encounterBlocks.length - 1} -->`);
+      this.encounterBlocks.push({text, warnings});
+      outLines.push(
+        `<!-- __vencounter__:${this.encounterBlocks.length - 1} -->`,
+      );
       outMap.push(header);
     }
     outLines.push(...lines.slice(at));
     outMap.push(...lineMap.slice(at));
-    return { content: outLines.join('\n'), lineMap: outMap };
+    return {content: outLines.join('\n'), lineMap: outMap};
   }
 
   /**
@@ -910,27 +1073,46 @@ export class InMemoryVaultCompiler {
    * link that does not resolve keeps its target before `|` and `#`, with the
    * warning `Encounter list: no note "<target>"`; plain text is the name.
    */
-  private encounterTarget(target: EncounterTarget, path: string, line: number, warnings: WarningDetail[]): { name: string; data: Record<string, unknown> | null } {
-    if (target.kind === 'plain') return { name: target.text, data: null };
-    const raw = target.kind === 'wiki' ? target.link : parseEmbedDestination(target.destination).path;
+  private encounterTarget(
+    target: EncounterTarget,
+    path: string,
+    line: number,
+    warnings: WarningDetail[],
+  ): {name: string; data: Record<string, unknown> | null} {
+    if (target.kind === 'plain') return {name: target.text, data: null};
+    const raw =
+      target.kind === 'wiki'
+        ? target.link
+        : parseEmbedDestination(target.destination).path;
     const link = raw.replace(/#.*$/, '').trim();
     const resolved = this.resolve(link, path);
     if (resolved.missing || !this.isMarkdownPath(resolved.path)) {
-      warnings.push({ message: `Encounter list: no note "${link}"`, link, file: path, line });
-      return { name: link, data: null };
+      warnings.push({
+        message: `Encounter list: no note "${link}"`,
+        link,
+        file: path,
+        line,
+      });
+      return {name: link, data: null};
     }
     const name = this.basename(resolved.path).replace(/\.md$/i, '');
     const markerKeys = this.options.entryMarkerKeys ?? [];
     const yaml = this.readNote(resolved.path).yaml;
-    if (yaml === null) return { name, data: null }; // empty marker keys: `entryData` gives null
+    if (yaml === null) return {name, data: null}; // empty marker keys: `entryData` gives null
     const result = entryData(yaml, {
       markerKeys,
       excludeKeys: this.options.entryExcludeKeys ?? ENTRY_EXCLUDE_DEFAULT,
       assetKeys: this.options.entryAssetKeys ?? ENTRY_ASSET_DEFAULT,
       asset: () => undefined,
     });
-    for (const warning of result.warnings) warnings.push({ message: warning.message, link: warning.link, file: resolved.path, line: warning.line });
-    return { name, data: result.data };
+    for (const warning of result.warnings)
+      warnings.push({
+        message: warning.message,
+        link: warning.link,
+        file: resolved.path,
+        line: warning.line,
+      });
+    return {name, data: result.data};
   }
 
   /**
@@ -940,14 +1122,21 @@ export class InMemoryVaultCompiler {
    */
   private insertEntryBlocks(content: string): string {
     // US-9.6 | AC-6: encounter blocks first; they never sit on an entry placeholder's line.
-    const withEncounters = this.encounterBlocks.length === 0
-      ? content
-      : content.replace(ENCOUNTER_PLACEHOLDER, (_m, index: string, newline: string) => {
-        const text = this.encounterBlocks[Number(index)].text;
-        return text === '' ? '' : text + newline;
-      });
+    const withEncounters =
+      this.encounterBlocks.length === 0
+        ? content
+        : content.replace(
+            ENCOUNTER_PLACEHOLDER,
+            (_m, index: string, newline: string) => {
+              const text = this.encounterBlocks[Number(index)].text;
+              return text === '' ? '' : text + newline;
+            },
+          );
     if (this.entryBlocks.length === 0) return withEncounters;
-    return withEncounters.replace(ENTRY_PLACEHOLDER, (_m, index: string) => `${this.entryBlocks[Number(index)] as string}\n`);
+    return withEncounters.replace(
+      ENTRY_PLACEHOLDER,
+      (_m, index: string) => `${this.entryBlocks[Number(index)] as string}\n`,
+    );
   }
 
   private isMarkdownPath(path: string): boolean {
@@ -955,7 +1144,11 @@ export class InMemoryVaultCompiler {
   }
 
   private assetTag(sourcePath: string, alt: string): string {
-    return this.formatAsset(encodeAssetPath(this.assetPath(sourcePath)), alt, sourcePath);
+    return this.formatAsset(
+      encodeAssetPath(this.assetPath(sourcePath)),
+      alt,
+      sourcePath,
+    );
   }
 
   /**
@@ -974,7 +1167,7 @@ export class InMemoryVaultCompiler {
     const normalizedBase = normalizeAssetFilename(base);
     let unique = normalizedBase;
     if (this.usedAssetNames.has(unique)) {
-      const { stem, ext } = splitExtensionForUnique(normalizedBase);
+      const {stem, ext} = splitExtensionForUnique(normalizedBase);
       let i = 1;
       while (this.usedAssetNames.has(`${stem}_${i}${ext}`)) {
         i += 1;
@@ -999,13 +1192,23 @@ export class InMemoryVaultCompiler {
    */
   private entryImage(value: unknown, notePath: string, line: number): unknown {
     if (value === null) return value;
-    const written = Array.isArray(value) ? JSON.stringify(value) : String(value);
+    const written = Array.isArray(value)
+      ? JSON.stringify(value)
+      : String(value);
     const invalid = (reason: string) => {
-      this.report(`Entry image is not a local image (${reason})`, written, notePath, line);
+      this.report(
+        `Entry image is not a local image (${reason})`,
+        written,
+        notePath,
+        line,
+      );
       return undefined;
     };
     if (Array.isArray(value)) return invalid('list');
-    const { path, credit } = imageLink(String(value), raw => parseEmbedDestination(raw).path);
+    const {path, credit} = imageLink(
+      String(value),
+      (raw) => parseEmbedDestination(raw).path,
+    );
     if (isWebAddress(path)) return invalid('web address');
     const resolved = this.resolve(path, notePath);
     if (resolved.missing) {
@@ -1015,12 +1218,17 @@ export class InMemoryVaultCompiler {
     }
     if (this.isMarkdownPath(resolved.path)) return invalid('note');
     if (!IMAGE_FILE.test(resolved.path)) return invalid('not an image');
-    if (resolved.ambiguity !== null) this.report(resolved.ambiguity, path, notePath, line);
+    if (resolved.ambiguity !== null)
+      this.report(resolved.ambiguity, path, notePath, line);
     const ref = encodeAssetPath(this.assetPath(resolved.path));
     return credit === '' ? ref : `![${credit}](${ref})`;
   }
 
-  private formatAsset(assetRef: string, alt: string, sourcePath: string): string {
+  private formatAsset(
+    assetRef: string,
+    alt: string,
+    sourcePath: string,
+  ): string {
     const lower = sourcePath.toLowerCase();
     if (IMAGE_FILE.test(lower)) {
       return `![${alt}](${assetRef})`;
@@ -1069,10 +1277,17 @@ export class InMemoryVaultCompiler {
     let content = note.body;
     // US-5.2 AC-12; US-8.4 AC-5: the source line of every line of `content`,
     // kept through every step below that changes the number of lines.
-    let lineMap = content.split('\n').map((_line, index) => index + 1 + note.lines);
+    let lineMap = content
+      .split('\n')
+      .map((_line, index) => index + 1 + note.lines);
     // US-9.6 | AC-2: encounter callouts become their blocks before any link step reads them.
     // A quoted note (US-1.5) is never read for callouts: its lines are quoted, its callouts depth 2.
-    if (!quoted) ({ content, lineMap } = this.replaceEncounterCallouts(content, lineMap, path));
+    if (!quoted)
+      ({content, lineMap} = this.replaceEncounterCallouts(
+        content,
+        lineMap,
+        path,
+      ));
     try {
       // Basic readability check.
       // eslint-disable-next-line no-control-regex
@@ -1097,49 +1312,72 @@ export class InMemoryVaultCompiler {
         // Record the source so compileAsync can pass it to the renderer.
         this.textMapperSources.set(assetRef, code);
         // US-8.4 | AC-6: where the map is written, for the render warnings.
-        const fence = { file: path, line: lineMap[start] };
-        if (!this.mapPlaces.has(`${path}\n${assetRef}`)) this.mapPlaces.set(`${path}\n${assetRef}`, fence);
+        const fence = {file: path, line: lineMap[start]};
+        if (!this.mapPlaces.has(`${path}\n${assetRef}`))
+          this.mapPlaces.set(`${path}\n${assetRef}`, fence);
         if (!this.mapPlaces.has(assetRef)) this.mapPlaces.set(assetRef, fence);
         // US-4.10 | AC-2: one warning per block occurrence and unknown word.
         const directives = parseMapDirectives(code);
         for (const word of directives.unknown) {
           const message = `Map directive "${word}" is unknown and was ignored`;
           this.warnings.push(`Warning: ${message}`);
-          this.warningDetails.push({ message, link: word, ...fence });
+          this.warningDetails.push({message, link: word, ...fence});
         }
         // US-4.11 | AC-3, AC-4: a caption Obsidian2Typst would cut, a caption given twice.
         const [caption, repeated] = directives.captions;
         if (caption?.includes('|')) {
-          this.report('Map caption contains "|"; Obsidian2Typst ends the caption there', caption, fence.file, fence.line);
+          this.report(
+            'Map caption contains "|"; Obsidian2Typst ends the caption there',
+            caption,
+            fence.file,
+            fence.line,
+          );
         }
         if (repeated !== undefined) {
-          this.report('Map caption is given more than once; the first is used', repeated, fence.file, fence.line);
+          this.report(
+            'Map caption is given more than once; the first is used',
+            repeated,
+            fence.file,
+            fence.line,
+          );
         }
         return `![${alt}](${assetRef})`;
       });
       content = fenced.text;
-      lineMap = fenced.from.map(index => lineMap[index]);
+      lineMap = fenced.from.map((index) => lineMap[index]);
     } else {
       // Keep the raw fence but add a warning comment so readers know rendering is disabled.
       const fenced = this.processTextMapperFences(content, (code) => {
         return `\`\`\`text-mapper\n${code}\n\`\`\`\n<!-- Warning: TextMapper rendering is disabled -->`;
       });
       content = fenced.text;
-      lineMap = fenced.from.map(index => lineMap[index]);
+      lineMap = fenced.from.map((index) => lineMap[index]);
     }
 
     // US-5.1 | AC-F: remove Obsidian control command fences, every form.
-    ({ content, lineMap } = removeControlBlocks(content, lineMap));
+    ({content, lineMap} = removeControlBlocks(content, lineMap));
 
     // Remove SerializedQuery comment delimiters while preserving their listed
     // embeds for expansion.
     // Remove Dataview Serializer command markers.
-    ({ content, lineMap } = replaceKeepingLines(content, lineMap, /<!--\s*QueryToSerialize:[\s\S]*?-->/g));
+    ({content, lineMap} = replaceKeepingLines(
+      content,
+      lineMap,
+      /<!--\s*QueryToSerialize:[\s\S]*?-->/g,
+    ));
 
     // Remove SerializedQuery and Dataview Serializer markers while keeping
     // their nested list entries available for ToC expansion.
-    ({ content, lineMap } = replaceKeepingLines(content, lineMap, /<!--\s*QueryToSerialize:[\s\S]*?-->/g));
-    ({ content, lineMap } = replaceKeepingLines(content, lineMap, /<!--\s*SerializedQuery:[\s\S]*?-->/g));
+    ({content, lineMap} = replaceKeepingLines(
+      content,
+      lineMap,
+      /<!--\s*QueryToSerialize:[\s\S]*?-->/g,
+    ));
+    ({content, lineMap} = replaceKeepingLines(
+      content,
+      lineMap,
+      /<!--\s*SerializedQuery:[\s\S]*?-->/g,
+    ));
 
     let inSerializedQuery = false;
     // US-1.4 | AC-2: a marker shown inside code stays.
@@ -1147,11 +1385,12 @@ export class InMemoryVaultCompiler {
     let lineStart = 0;
     content = content
       .split('\n')
-      .map(line => {
+      .map((line) => {
         const keyword = line.search(/SerializedQuery|QueryToSerialize/i);
         const at = lineStart;
         lineStart += line.length + 1;
-        if (keyword !== -1 && inRanges(serializerCode, at + keyword)) return line;
+        if (keyword !== -1 && inRanges(serializerCode, at + keyword))
+          return line;
         if (keyword !== -1) {
           inSerializedQuery = true;
           if (line.includes('-->')) {
@@ -1175,19 +1414,33 @@ export class InMemoryVaultCompiler {
     // US-1.4 | AC-4: an embed inside code is not an embed.
     const scanCode = codeRanges(content);
     // US-1.5 | AC-8: a quoted embed does not count as "already embedded".
-    const scanned = content.split('\n').map(line => (this.quotedNoteEmbed(line, path) === null ? line : ' '.repeat(line.length))).join('\n');
-    scanned.replace(/!\[\[([^\]|]+)(?:\|[^\]]*)?\]\]/g, (_, link: string, offset: number) => {
-      if (inRanges(scanCode, offset)) return '';
-      const r = this.resolve(link.trim(), path);
-      if (!r.missing) explicitEmbeds.add(r.path);
-      return '';
-    });
-    scanned.replace(/!\[([^\]]*)\]\(([^)]+)\)/g, (_: string, _alt: string, rawPath: string, offset: number) => {
-      if (inRanges(scanCode, offset)) return '';
-      const r = this.resolve(parseEmbedDestination(rawPath).path, path);
-      if (!r.missing && this.isMarkdownPath(r.path)) explicitEmbeds.add(r.path);
-      return '';
-    });
+    const scanned = content
+      .split('\n')
+      .map((line) =>
+        this.quotedNoteEmbed(line, path) === null
+          ? line
+          : ' '.repeat(line.length),
+      )
+      .join('\n');
+    scanned.replace(
+      /!\[\[([^\]|]+)(?:\|[^\]]*)?\]\]/g,
+      (_, link: string, offset: number) => {
+        if (inRanges(scanCode, offset)) return '';
+        const r = this.resolve(link.trim(), path);
+        if (!r.missing) explicitEmbeds.add(r.path);
+        return '';
+      },
+    );
+    scanned.replace(
+      /!\[([^\]]*)\]\(([^)]+)\)/g,
+      (_: string, _alt: string, rawPath: string, offset: number) => {
+        if (inRanges(scanCode, offset)) return '';
+        const r = this.resolve(parseEmbedDestination(rawPath).path, path);
+        if (!r.missing && this.isMarkdownPath(r.path))
+          explicitEmbeds.add(r.path);
+        return '';
+      },
+    );
 
     // US-1.4 | AC-1: which lines are block code is read from the note as
     // written, before ToC items lose their bullets (`    - [[A]]` → `    ![[A]]`).
@@ -1208,9 +1461,16 @@ export class InMemoryVaultCompiler {
       // US-1.5 | AC-6: a pass-through wrapper adds no quote title.
       const passThrough = this.matchPassThrough(content, path, lineMap);
       if (passThrough !== null) {
-        const expanded = passThrough.anchor === null
-          ? this.processMarkdown(passThrough.target, true, 0, 0, null, true)
-          : this.quotedSection(passThrough.target, passThrough.anchor, passThrough.rawPath, path, passThrough.line);
+        const expanded =
+          passThrough.anchor === null
+            ? this.processMarkdown(passThrough.target, true, 0, 0, null, true)
+            : this.quotedSection(
+                passThrough.target,
+                passThrough.anchor,
+                passThrough.rawPath,
+                path,
+                passThrough.line,
+              );
         this.processedStack.pop();
         return this.wrapWithSentinel(expanded, path);
       }
@@ -1219,26 +1479,48 @@ export class InMemoryVaultCompiler {
     if (normalise && autoHeading && !quoted) {
       const base = this.basename(path);
       // US-8.4 | AC-6: where this note is embedded; its title is reported there.
-      const embeddedAt = site ?? { file: path, line: lineMap[0] };
-      const depth = forcedDepth ?? this.fileDepth(base, parentDepth, lastOriginalHeadingLevelInParent, embeddedAt);
+      const embeddedAt = site ?? {file: path, line: lineMap[0]};
+      const depth =
+        forcedDepth ??
+        this.fileDepth(
+          base,
+          parentDepth,
+          lastOriginalHeadingLevelInParent,
+          embeddedAt,
+        );
 
       // US-6.5: a wrapper around one embed adds no heading of its own.
       const passThrough = this.matchPassThrough(content, path, lineMap);
       if (passThrough !== null) {
         if (passThrough.ambiguity !== null) {
           // US-8.5 | AC-3: the wrapper's only embed, on its first non-empty line.
-          this.report(passThrough.ambiguity, passThrough.rawPath, path, passThrough.line);
+          this.report(
+            passThrough.ambiguity,
+            passThrough.rawPath,
+            path,
+            passThrough.line,
+          );
         }
         const expanded = this.expandPassThrough(passThrough, path, depth);
         this.processedStack.pop();
         return this.wrapWithSentinel(expanded, path);
       }
 
-      const { content: normContent, clamped, title } = this.applyHeadingNormalisation(content, depth, path);
-      const clampedAt = clamped === 'title' ? embeddedAt : clamped === null ? null : { file: path, line: lineMap[clamped] };
+      const {
+        content: normContent,
+        clamped,
+        title,
+      } = this.applyHeadingNormalisation(content, depth, path);
+      const clampedAt =
+        clamped === 'title'
+          ? embeddedAt
+          : clamped === null
+            ? null
+            : {file: path, line: lineMap[clamped]};
       // An injected (not replacing) title adds lines above the source text.
       const added = normContent.split('\n').length - content.split('\n').length;
-      if (added > 0) lineMap = [...Array<number>(added).fill(lineMap[0]), ...lineMap];
+      if (added > 0)
+        lineMap = [...Array<number>(added).fill(lineMap[0]), ...lineMap];
       if (added > 0) blockCodeShift = added;
       content = normContent;
       this.headingMap.set(path, title);
@@ -1247,7 +1529,7 @@ export class InMemoryVaultCompiler {
       if (clampedAt !== null) {
         const message = `Heading depth clamped to h6 in ${base}`;
         this.warnings.push(`Warning: ${message}`);
-        this.warningDetails.push({ message, link: base, ...clampedAt });
+        this.warningDetails.push({message, link: base, ...clampedAt});
       }
     }
 
@@ -1258,7 +1540,12 @@ export class InMemoryVaultCompiler {
     // US-1.4 | AC-6: a block the note leaves open is closed at its end.
     const unclosed = unclosedFence(content.split('\n'));
     if (unclosed !== null) {
-      this.reportOnce('Code block not closed; closed at the end of the note', unclosed.fence, path, lineMap[unclosed.line]);
+      this.reportOnce(
+        'Code block not closed; closed at the end of the note',
+        unclosed.fence,
+        path,
+        lineMap[unclosed.line],
+      );
     }
     {
       let lastOriginal = 0;
@@ -1268,45 +1555,63 @@ export class InMemoryVaultCompiler {
       // US-1.4 | AC-2: nothing inside code is marked or embedded.
       const inline = inlineCodeRanges(content);
       let lineStart = 0;
-      content = contentLines.map((line, index) => {
-        const at = lineStart;
-        lineStart += line.length + 1;
-        if (blockCode[index - blockCodeShift] === true) return line;
-        // KD-3: a line inside a code block is never a heading.
-        const heading = inCode[index] ? null : matchHeading(line);
-        if (heading) {
-          if (skipTitle) skipTitle = false;
-          else lastOriginal = heading.level;
-        }
-        const context: EmbedContext = { depth: effectiveDepth, lastOriginal, line: lineMap[index], quoted, inSentence: holdsSentence(line) };
-        // US-8.4 | AC-5: links carry their note and source line to link conversion.
-        const expand = (text: string, embedContext = context) => {
-          const marked = this.markLinks(text, path, lineMap[index]);
-          const withWiki = this.processWikiEmbeds(marked, path, embedContext);
-          return this.processMarkdownEmbeds(withWiki, path, embedContext);
-        };
-        // US-1.5 | AC-1: a quoted embed becomes one quote of the whole note.
-        const quotedEmbed = this.quotedNoteEmbed(line, path);
-        if (quotedEmbed !== null && !inline.some(([start, end]) => start < at + line.length && end > at)) {
-          return this.quoteLines(expand(quotedEmbed.embed, { ...context, quoted: true }), quotedEmbed.prefix);
-        }
-        let out = '';
-        let from = 0;
-        for (const [start, end] of inline) {
-          if (end <= at || start >= at + line.length) continue;
-          const codeFrom = Math.max(start, at) - at;
-          const codeTo = Math.min(end, at + line.length) - at;
-          out += expand(line.slice(from, codeFrom)) + line.slice(codeFrom, codeTo);
-          from = codeTo;
-        }
-        return out + expand(line.slice(from));
-      }).join('\n');
+      content = contentLines
+        .map((line, index) => {
+          const at = lineStart;
+          lineStart += line.length + 1;
+          if (blockCode[index - blockCodeShift] === true) return line;
+          // KD-3: a line inside a code block is never a heading.
+          const heading = inCode[index] ? null : matchHeading(line);
+          if (heading) {
+            if (skipTitle) skipTitle = false;
+            else lastOriginal = heading.level;
+          }
+          const context: EmbedContext = {
+            depth: effectiveDepth,
+            lastOriginal,
+            line: lineMap[index],
+            quoted,
+            inSentence: holdsSentence(line),
+          };
+          // US-8.4 | AC-5: links carry their note and source line to link conversion.
+          const expand = (text: string, embedContext = context) => {
+            const marked = this.markLinks(text, path, lineMap[index]);
+            const withWiki = this.processWikiEmbeds(marked, path, embedContext);
+            return this.processMarkdownEmbeds(withWiki, path, embedContext);
+          };
+          // US-1.5 | AC-1: a quoted embed becomes one quote of the whole note.
+          const quotedEmbed = this.quotedNoteEmbed(line, path);
+          if (
+            quotedEmbed !== null &&
+            !inline.some(([start, end]) => start < at + line.length && end > at)
+          ) {
+            return this.quoteLines(
+              expand(quotedEmbed.embed, {...context, quoted: true}),
+              quotedEmbed.prefix,
+            );
+          }
+          let out = '';
+          let from = 0;
+          for (const [start, end] of inline) {
+            if (end <= at || start >= at + line.length) continue;
+            const codeFrom = Math.max(start, at) - at;
+            const codeTo = Math.min(end, at + line.length) - at;
+            out +=
+              expand(line.slice(from, codeFrom)) + line.slice(codeFrom, codeTo);
+            from = codeTo;
+          }
+          return out + expand(line.slice(from));
+        })
+        .join('\n');
     }
 
     if (quoted) {
       // US-1.5 | AC-3, AC-8: a quote title, and no place in the book for links.
       if (autoHeading) {
-        const title = titleFromBasename(this.basename(path)).replace(/[*_]/g, '\\$&');
+        const title = titleFromBasename(this.basename(path)).replace(
+          /[*_]/g,
+          '\\$&',
+        );
         content = `**${title}**\n\n${content.replace(/^(?:[ \t]*\n)+/, '')}`;
       }
     } else if (autoHeading && !normalise) {
@@ -1349,7 +1654,6 @@ export class InMemoryVaultCompiler {
     return this.wrapWithSentinel(content, path);
   }
 
-
   /**
    * US-1.3 | Definitions: classifies one list-item line.
    *
@@ -1361,8 +1665,16 @@ export class InMemoryVaultCompiler {
    *   non-note files).
    * `note` is true when the target resolves to a markdown note.
    */
-  private classifyTocItem(line: string, currentFile: string): {
-    kind: 'embed' | 'link' | 'other'; indent: string; text: string; target: string; note: boolean; line: string;
+  private classifyTocItem(
+    line: string,
+    currentFile: string,
+  ): {
+    kind: 'embed' | 'link' | 'other';
+    indent: string;
+    text: string;
+    target: string;
+    note: boolean;
+    line: string;
     file: boolean;
   } {
     const match = line.match(/^(\s*)(?:[-*]|\d+\.)\s+(.*)$/)!;
@@ -1374,28 +1686,63 @@ export class InMemoryVaultCompiler {
       // US-1.3 | AC-2: a file that is not a note — on the web, or with an
       // extension other than `.md` — keeps its list item.
       const local = raw.split('#')[0].trim();
-      const file = !note && (isWebAddress(local) || (/\.[A-Za-z0-9]+$/.test(local) && !this.isMarkdownPath(local)));
-      return { note, target: r.path, file };
+      const file =
+        !note &&
+        (isWebAddress(local) ||
+          (/\.[A-Za-z0-9]+$/.test(local) && !this.isMarkdownPath(local)));
+      return {note, target: r.path, file};
     };
     const embedWiki = rest.match(/^!\[\[([^\]|]+)(?:\|([^\]]*))?\]\]$/);
     if (embedWiki) {
-      return { kind: 'embed', indent, text: `![[${embedWiki[1]}]]`, line, ...isNote(embedWiki[1].trim()) };
+      return {
+        kind: 'embed',
+        indent,
+        text: `![[${embedWiki[1]}]]`,
+        line,
+        ...isNote(embedWiki[1].trim()),
+      };
     }
     const embedMd = rest.match(/^!\[([^\]]*)\]\(([^)]+)\)$/);
     if (embedMd) {
-      return { kind: 'embed', indent, text: `![${embedMd[1]}](${embedMd[2]})`, line, ...isNote(parseEmbedDestination(embedMd[2]).path) };
+      return {
+        kind: 'embed',
+        indent,
+        text: `![${embedMd[1]}](${embedMd[2]})`,
+        line,
+        ...isNote(parseEmbedDestination(embedMd[2]).path),
+      };
     }
     const wiki = rest.match(/^\[\[([^\]]+)\]\]$/);
     if (wiki) {
       const probe = isNote(wiki[1].split('|')[0].trim());
-      return { kind: probe.note ? 'link' : 'other', indent, text: `[[${wiki[1]}]]`, line, ...probe };
+      return {
+        kind: probe.note ? 'link' : 'other',
+        indent,
+        text: `[[${wiki[1]}]]`,
+        line,
+        ...probe,
+      };
     }
     const md = rest.match(/^\[([^\]]*)\]\(([^)]+)\)$/);
     if (md && !/^(?:https?:|mailto:|#)/i.test(md[2].trim())) {
       const probe = isNote(md[2].trim());
-      return { kind: probe.note ? 'link' : 'other', indent, text: `[${md[1]}](${md[2]})`, line, ...probe };
+      return {
+        kind: probe.note ? 'link' : 'other',
+        indent,
+        text: `[${md[1]}](${md[2]})`,
+        line,
+        ...probe,
+      };
     }
-    return { kind: 'other', indent, text: rest, target: '', note: false, line, file: false };
+    return {
+      kind: 'other',
+      indent,
+      text: rest,
+      target: '',
+      note: false,
+      line,
+      file: false,
+    };
   }
 
   /**
@@ -1410,7 +1757,12 @@ export class InMemoryVaultCompiler {
    * written (US-1.3 AC-2, decided 2026-10-31). With `links` false (a quoted
    * note, US-1.5 AC-7) link items always stay as written.
    */
-  private expandTocLists(content: string, currentFile: string, explicitEmbeds: Set<string>, links = true): string {
+  private expandTocLists(
+    content: string,
+    currentFile: string,
+    explicitEmbeds: Set<string>,
+    links = true,
+  ): string {
     const ITEM = /^\s*(?:[-*]|\d+\.)\s+/;
     const lines = content.split('\n');
     // US-1.4 | AC-2: a line that is code is never a list item.
@@ -1421,7 +1773,8 @@ export class InMemoryVaultCompiler {
       starts.push(at);
       at += line.length + 1;
     }
-    const isItem = (i: number) => ITEM.test(lines[i]) && !inRanges(code, starts[i] + lines[i].search(/\S/));
+    const isItem = (i: number) =>
+      ITEM.test(lines[i]) && !inRanges(code, starts[i] + lines[i].search(/\S/));
     const out: string[] = [];
     let i = 0;
     while (i < lines.length) {
@@ -1432,14 +1785,19 @@ export class InMemoryVaultCompiler {
       }
       const run: string[] = [];
       while (i < lines.length && isItem(i)) run.push(lines[i++]);
-      const items = run.map(line => this.classifyTocItem(line, currentFile));
-      const isToc = items.every(item => item.kind !== 'other' && item.note);
+      const items = run.map((line) => this.classifyTocItem(line, currentFile));
+      const isToc = items.every((item) => item.kind !== 'other' && item.note);
       for (const item of items) {
         if (item.kind === 'embed' && item.file) {
           out.push(item.line);
         } else if (item.kind === 'embed') {
           out.push(`${item.indent}${item.text}`);
-        } else if (item.kind === 'link' && links && isToc && !explicitEmbeds.has(item.target)) {
+        } else if (
+          item.kind === 'link' &&
+          links &&
+          isToc &&
+          !explicitEmbeds.has(item.target)
+        ) {
           out.push(`${item.indent}!${item.text}`);
         } else {
           out.push(item.line);
@@ -1455,9 +1813,9 @@ export class InMemoryVaultCompiler {
   // to the note the text came from (US-8.4 AC-5, AC-6).
   // Sentinels are stripped from the final CompileResult.content.
 
-  private static readonly SB = '<!-- __vs__:';  // sentinel begin prefix
-  private static readonly SE = '<!-- __ve__:';  // sentinel end   prefix
-  private static readonly SS = ' -->';           // sentinel suffix
+  private static readonly SB = '<!-- __vs__:'; // sentinel begin prefix
+  private static readonly SE = '<!-- __ve__:'; // sentinel end   prefix
+  private static readonly SS = ' -->'; // sentinel suffix
 
   private wrapWithSentinel(content: string, path: string): string {
     const b = InMemoryVaultCompiler.SB + path + InMemoryVaultCompiler.SS;
@@ -1475,15 +1833,18 @@ export class InMemoryVaultCompiler {
     // US-8.4 | AC-5: a link carries its location in the marker right before it.
     // The note part may not run past a ` -->`, so only the last marker on the
     // line is read, not the first one up to the last's end (#98).
-    const marked = content.slice(Math.max(0, offset - 1024), offset).match(/<!-- __vl__:(\d+):((?:(?! -->).)*) -->$/);
+    const marked = content
+      .slice(Math.max(0, offset - 1024), offset)
+      .match(/<!-- __vl__:(\d+):((?:(?! -->).)*) -->$/);
     if (marked) {
-      return { file: marked[2], line: Number(marked[1]) };
+      return {file: marked[2], line: Number(marked[1])};
     }
     const file = this.noteAt(content, offset) ?? this.root;
-    const beginTag = InMemoryVaultCompiler.SB + file + InMemoryVaultCompiler.SS + '\n';
+    const beginTag =
+      InMemoryVaultCompiler.SB + file + InMemoryVaultCompiler.SS + '\n';
     const begin = content.lastIndexOf(beginTag, offset);
     const from = begin === -1 ? 0 : begin + beginTag.length;
-    return { file, line: content.slice(from, offset).split('\n').length };
+    return {file, line: content.slice(from, offset).split('\n').length};
   }
 
   /**
@@ -1493,7 +1854,9 @@ export class InMemoryVaultCompiler {
    */
   private noteAt(content: string, offset: number): string | null {
     const stack: string[] = [];
-    for (const m of content.slice(0, offset).matchAll(/<!-- __v([se])__:(.*?) -->/g)) {
+    for (const m of content
+      .slice(0, offset)
+      .matchAll(/<!-- __v([se])__:(.*?) -->/g)) {
       if (m[1] === 's') {
         stack.push(m[2]);
       } else {
@@ -1522,7 +1885,10 @@ export class InMemoryVaultCompiler {
   private markLinks(line: string, path: string, sourceLine: number): string {
     const marker = `<!-- __vl__:${sourceLine}:${path} -->`;
     const mark = (text: string) =>
-      text.replace(/(?<!!)(?:\[\[[^\]|]+(?:\|[^\]]*)?\]\]|\[[^\]]*\]\([^)]+\))|<a\s+href="/g, link => marker + link);
+      text.replace(
+        /(?<!!)(?:\[\[[^\]|]+(?:\|[^\]]*)?\]\]|\[[^\]]*\]\([^)]+\))|<a\s+href="/g,
+        (link) => marker + link,
+      );
     // Embeds are left whole: their targets are read by the embed passes.
     const EMBED = /!\[\[[^\]|]+(?:\|[^\]]*)?\]\]|!\[[^\]]*\]\([^)]+\)/g;
     let out = '';
@@ -1534,7 +1900,6 @@ export class InMemoryVaultCompiler {
     return out + mark(line.slice(last));
   }
 
-
   /**
    * Process text-mapper fenced code blocks line by line.
    * Handles CRLF endings, empty blocks, and blocks nested inside other fences.
@@ -1544,8 +1909,8 @@ export class InMemoryVaultCompiler {
    */
   private processTextMapperFences(
     content: string,
-    onBlock: (code: string, start: number) => string
-  ): { text: string; from: number[] } {
+    onBlock: (code: string, start: number) => string,
+  ): {text: string; from: number[]} {
     const rawLines = content.split('\n');
     const result: string[] = [];
     const from: number[] = [];
@@ -1554,13 +1919,13 @@ export class InMemoryVaultCompiler {
       result.push(text);
       for (let k = text.split('\n').length; k > 0; k--) from.push(index);
     };
-    let outerFenceLen = 0;  // >0 means we are inside a non-text-mapper fence
+    let outerFenceLen = 0; // >0 means we are inside a non-text-mapper fence
     let outerFenceChar = '';
     let inTm = false;
     let tmLines: string[] = [];
 
     for (const [index, rawLine] of rawLines.entries()) {
-      const line = rawLine.replace(/\r$/, '');  // strip CRLF \r
+      const line = rawLine.replace(/\r$/, ''); // strip CRLF \r
 
       if (inTm) {
         const closeMatch = line.match(/^(`{3,})\s*$/);
@@ -1594,7 +1959,11 @@ export class InMemoryVaultCompiler {
       if (fenceMatch) {
         const backticks = fenceMatch[1];
         const lang = fenceMatch[2];
-        if (backticks[0] === '`' && backticks.length === 3 && lang === 'text-mapper') {
+        if (
+          backticks[0] === '`' &&
+          backticks.length === 3 &&
+          lang === 'text-mapper'
+        ) {
           // Start of a text-mapper block — consume the opening line
           inTm = true;
           tmLines = [];
@@ -1617,7 +1986,7 @@ export class InMemoryVaultCompiler {
       tmLines.forEach((tmLine, k) => push(tmLine, blockStart + 1 + k));
     }
 
-    return { text: result.join('\n'), from };
+    return {text: result.join('\n'), from};
   }
 
   /**
@@ -1642,7 +2011,12 @@ export class InMemoryVaultCompiler {
    * goes one level below the last original heading above the embed, or one
    * below the embedding file when there is none (OD-2).
    */
-  private fileDepth(base: string, parentDepth: number, lastOriginal: number, embeddedAt: Place): number {
+  private fileDepth(
+    base: string,
+    parentDepth: number,
+    lastOriginal: number,
+    embeddedAt: Place,
+  ): number {
     const prefixDepth = this.parsePrefixDepth(base);
     if (prefixDepth === null) {
       return lastOriginal > 0 ? lastOriginal + 1 : parentDepth + 1;
@@ -1651,7 +2025,7 @@ export class InMemoryVaultCompiler {
       const clampedTo = parentDepth + 1;
       const message = `Heading depth clamped: ${base} prefix depth ${prefixDepth} < parent depth ${parentDepth + 1}, clamped to ${clampedTo}`;
       this.warnings.push(`Warning: ${message}`);
-      this.warningDetails.push({ message, link: base, ...embeddedAt });
+      this.warningDetails.push({message, link: base, ...embeddedAt});
       return clampedTo;
     }
     return prefixDepth;
@@ -1674,14 +2048,16 @@ export class InMemoryVaultCompiler {
     content: string,
     depth: number,
     filePath: string,
-  ): { content: string; clamped: 'title' | number | null; title: string } {
+  ): {content: string; clamped: 'title' | number | null; title: string} {
     const lines = content.split('\n');
     const inCode = codeBlockMask(lines);
     const title = titleFromBasename(this.basename(filePath));
     let clamped: 'title' | number | null = depth > 6 ? 'title' : null;
-    const titleHeading = '#'.repeat(Math.min(6, Math.max(1, depth))) + ' ' + title;
+    const titleHeading =
+      '#'.repeat(Math.min(6, Math.max(1, depth))) + ' ' + title;
     // KD-3: lines inside code blocks are never headings and never shifted.
-    const headingAt = (i: number) => (inCode[i] ? null : matchHeading(lines[i]));
+    const headingAt = (i: number) =>
+      inCode[i] ? null : matchHeading(lines[i]);
     const shiftLine = (i: number, shift: number): string => {
       const h = headingAt(i);
       if (!h) return lines[i];
@@ -1690,24 +2066,33 @@ export class InMemoryVaultCompiler {
       return '#'.repeat(Math.min(6, Math.max(1, raw))) + h.rest;
     };
 
-    const firstNonEmpty = lines.findIndex(l => l.trim() !== '');
+    const firstNonEmpty = lines.findIndex((l) => l.trim() !== '');
     const firstHeading = lines.findIndex((_, i) => headingAt(i) !== null);
 
     if (firstHeading !== -1 && firstHeading === firstNonEmpty) {
       // Heading-first: the title takes the first heading's place.
       const shift = depth - headingAt(firstHeading)!.level;
-      const newLines = lines.map((_, i) => (i === firstHeading ? titleHeading : shiftLine(i, shift)));
-      return { content: newLines.join('\n'), clamped, title };
+      const newLines = lines.map((_, i) =>
+        i === firstHeading ? titleHeading : shiftLine(i, shift),
+      );
+      return {content: newLines.join('\n'), clamped, title};
     }
 
     if (firstHeading === -1) {
       // Headingless: prepend the title only.
-      return { content: titleHeading + '\n' + content, clamped, title };
+      return {content: titleHeading + '\n' + content, clamped, title};
     }
 
     // Preamble with internal headings: first internal heading → depth + 1.
     const shift = depth + 1 - headingAt(firstHeading)!.level;
-    return { content: titleHeading + '\n' + lines.map((_, i) => shiftLine(i, shift)).join('\n'), clamped, title };
+    return {
+      content:
+        titleHeading +
+        '\n' +
+        lines.map((_, i) => shiftLine(i, shift)).join('\n'),
+      clamped,
+      title,
+    };
   }
 
   /**
@@ -1717,27 +2102,34 @@ export class InMemoryVaultCompiler {
    * warning naming `label`, at `embeddedAt` — the embed whose place sets the
    * depth (US-8.4 AC-6). Heading text is never changed.
    */
-  private shiftSectionTo(section: string, depth: number, label: string, embeddedAt: Place): string {
+  private shiftSectionTo(
+    section: string,
+    depth: number,
+    label: string,
+    embeddedAt: Place,
+  ): string {
     const lines = section.split('\n');
     const inCode = codeBlockMask(lines);
     // KD-3: lines inside code blocks are never headings and never shifted.
     const headings = lines.map((l, i) => (inCode[i] ? null : matchHeading(l)));
-    const levels = headings.filter(h => h !== null).map(h => h!.level);
+    const levels = headings.filter((h) => h !== null).map((h) => h!.level);
     if (levels.length === 0) return section;
 
     const shift = depth - Math.min(...levels);
     let clamped = false;
-    const shifted = lines.map((line, i) => {
-      const h = headings[i];
-      if (!h) return line;
-      const raw = h.level + shift;
-      if (raw > 6) clamped = true;
-      return '#'.repeat(Math.min(6, Math.max(1, raw))) + h.rest;
-    }).join('\n');
+    const shifted = lines
+      .map((line, i) => {
+        const h = headings[i];
+        if (!h) return line;
+        const raw = h.level + shift;
+        if (raw > 6) clamped = true;
+        return '#'.repeat(Math.min(6, Math.max(1, raw))) + h.rest;
+      })
+      .join('\n');
     if (clamped) {
       const message = `Heading depth clamped to h6 in ${label}`;
       this.warnings.push(`Warning: ${message}`);
-      this.warningDetails.push({ message, link: label, ...embeddedAt });
+      this.warningDetails.push({message, link: label, ...embeddedAt});
     }
     return shifted;
   }
@@ -1748,20 +2140,28 @@ export class InMemoryVaultCompiler {
    * missing target counts when it names no other kind of file) — or null.
    * Resolving reports nothing (US-8.5 AC-1).
    */
-  private quotedNoteEmbed(line: string, currentFile: string): { prefix: string; embed: string } | null {
+  private quotedNoteEmbed(
+    line: string,
+    currentFile: string,
+  ): {prefix: string; embed: string} | null {
     const quote = splitQuote(line);
     if (quote.depth === 0) return null;
     const match = quote.body.match(SOLE_EMBED);
     if (match === null) return null;
     const embed = match[1];
     const wiki = embed.match(/^!\[\[([^\]|]+)/);
-    const raw = (wiki ? wiki[1] : parseEmbedDestination(embed.slice(embed.indexOf('](') + 2, -1)).path).trim();
+    const raw = (
+      wiki
+        ? wiki[1]
+        : parseEmbedDestination(embed.slice(embed.indexOf('](') + 2, -1)).path
+    ).trim();
     if (isWebAddress(raw)) return null;
     const resolved = this.resolve(raw, currentFile);
     const note = resolved.missing
-      ? !/\.[A-Za-z0-9]+$/.test(raw.split('#')[0].trim()) || this.isMarkdownPath(raw.split('#')[0].trim())
+      ? !/\.[A-Za-z0-9]+$/.test(raw.split('#')[0].trim()) ||
+        this.isMarkdownPath(raw.split('#')[0].trim())
       : this.isMarkdownPath(resolved.path);
-    return note ? { prefix: quote.prefix, embed } : null;
+    return note ? {prefix: quote.prefix, embed} : null;
   }
 
   /**
@@ -1787,11 +2187,21 @@ export class InMemoryVaultCompiler {
       lastEmpty = empty;
     }
     let end = kept.length;
-    while (end > 0 && (isSentinelLine(kept[end - 1]) || kept[end - 1].trim() === '')) end--;
+    while (
+      end > 0 &&
+      (isSentinelLine(kept[end - 1]) || kept[end - 1].trim() === '')
+    )
+      end--;
     const tail = kept.slice(end).filter(isSentinelLine);
     const empty = prefix.replace(/[ \t]+$/, '');
     return [...kept.slice(0, end), ...tail]
-      .map(line => (isSentinelLine(line) ? line : line.trim() === '' ? empty : prefix + line))
+      .map((line) =>
+        isSentinelLine(line)
+          ? line
+          : line.trim() === ''
+            ? empty
+            : prefix + line,
+      )
       .join('\n');
   }
 
@@ -1806,20 +2216,30 @@ export class InMemoryVaultCompiler {
    * empty lines are dropped and the rest joined by single spaces, each line
    * trimmed. A missing section gives the US-1.2 comment.
    */
-  private sentenceText(target: string, anchor: string | null, currentFile: string, line: number): string | null {
+  private sentenceText(
+    target: string,
+    anchor: string | null,
+    currentFile: string,
+    line: number,
+  ): string | null {
     const body = this.readNote(target).body;
-    const asWritten = anchor === null ? body : this.extractSection(body, anchor, true);
+    const asWritten =
+      anchor === null ? body : this.extractSection(body, anchor, true);
     if (asWritten !== null && !isOneParagraph(asWritten)) return null;
     let text = this.processMarkdown(target, false, 0, 0, null, true);
     if (anchor !== null) {
       const section = this.extractSection(text, anchor, true);
-      if (section === null) return this.missingSection(target, anchor, currentFile, line).trim();
+      if (section === null)
+        return this.missingSection(target, anchor, currentFile, line).trim();
       text = section;
     }
     return text
       .split('\n')
-      .filter(l => !isSentinelLine(l) && l.trim() !== '' && matchHeading(l) === null)
-      .map(l => l.trim())
+      .filter(
+        (l) =>
+          !isSentinelLine(l) && l.trim() !== '' && matchHeading(l) === null,
+      )
+      .map((l) => l.trim())
       .join(' ');
   }
 
@@ -1828,8 +2248,15 @@ export class InMemoryVaultCompiler {
    * its quote title, or the named section without one — in quote mode, so
    * nothing in it is normalised or registered as a place in the book.
    */
-  private quotedNote(path: string, anchor: string | null, rawLink: string, currentFile: string, line: number): string {
-    if (anchor === null) return this.processMarkdown(path, true, 0, 0, null, true);
+  private quotedNote(
+    path: string,
+    anchor: string | null,
+    rawLink: string,
+    currentFile: string,
+    line: number,
+  ): string {
+    if (anchor === null)
+      return this.processMarkdown(path, true, 0, 0, null, true);
     return this.quotedSection(path, anchor, rawLink, currentFile, line);
   }
 
@@ -1837,10 +2264,17 @@ export class InMemoryVaultCompiler {
    * US-1.5 | AC-5: the section `anchor` of note `path` as written, for a
    * quote; a missing heading gives the US-1.2 warning comment.
    */
-  private quotedSection(path: string, anchor: string, rawLink: string, currentFile: string, line: number): string {
+  private quotedSection(
+    path: string,
+    anchor: string,
+    rawLink: string,
+    currentFile: string,
+    line: number,
+  ): string {
     const processed = this.processMarkdown(path, false, 0, 0, null, true);
     const section = this.extractSection(processed, anchor, true);
-    if (section === null) return this.missingSection(path, anchor, currentFile, line);
+    if (section === null)
+      return this.missingSection(path, anchor, currentFile, line);
     return `\n${this.wrapWithSentinel(section, path)}\n`;
   }
 
@@ -1857,7 +2291,10 @@ export class InMemoryVaultCompiler {
    * a whole-note embed). A web address, a missing target or a file that is no
    * note gives null. Reports nothing (US-8.5 AC-1).
    */
-  private readWrapper(content: string, path: string): { rawPath: string; resolved: ResolvedTarget } | null {
+  private readWrapper(
+    content: string,
+    path: string,
+  ): {rawPath: string; resolved: ResolvedTarget} | null {
     const trimmed = content.trim();
     const wiki = trimmed.match(/^!\[\[([^\]|]+)(?:\|[^\]]*)?\]\]$/);
     const md = trimmed.match(/^!\[[^\]]*\]\(([^)]+)\)$/);
@@ -1867,7 +2304,10 @@ export class InMemoryVaultCompiler {
     const resolved = this.resolve(link, path);
     if (resolved.missing || !this.isMarkdownPath(resolved.path)) return null;
     const anchor = resolved.anchor === null ? null : resolved.anchor.trim();
-    return { rawPath: link.split('#')[0].trim(), resolved: { ...resolved, anchor } };
+    return {
+      rawPath: link.split('#')[0].trim(),
+      resolved: {...resolved, anchor},
+    };
   }
 
   /**
@@ -1878,13 +2318,28 @@ export class InMemoryVaultCompiler {
    * embed or its target is effectively heading-first. `lineMap` gives the
    * source line of each line of `content`; the embed's line goes with it.
    */
-  private matchPassThrough(content: string, path: string, lineMap: number[]): PassThrough | null {
+  private matchPassThrough(
+    content: string,
+    path: string,
+    lineMap: number[],
+  ): PassThrough | null {
     const wrapper = this.readWrapper(content, path);
     if (wrapper === null) return null;
-    const { rawPath, resolved } = wrapper;
-    if (resolved.anchor === null && !this.isEffectivelyHeadingFirst(resolved.path)) return null;
-    const line = lineMap[content.split('\n').findIndex(l => l.trim() !== '')] ?? 0;
-    return { rawPath, target: resolved.path, anchor: resolved.anchor, ambiguity: resolved.ambiguity, line };
+    const {rawPath, resolved} = wrapper;
+    if (
+      resolved.anchor === null &&
+      !this.isEffectivelyHeadingFirst(resolved.path)
+    )
+      return null;
+    const line =
+      lineMap[content.split('\n').findIndex((l) => l.trim() !== '')] ?? 0;
+    return {
+      rawPath,
+      target: resolved.path,
+      anchor: resolved.anchor,
+      ambiguity: resolved.ambiguity,
+      line,
+    };
   }
 
   /**
@@ -1894,11 +2349,16 @@ export class InMemoryVaultCompiler {
    * the comment that stands in the output for the section. The only place
    * this report is made for an embed.
    */
-  private missingSection(target: string, anchor: string, file: string, line: number): string {
+  private missingSection(
+    target: string,
+    anchor: string,
+    file: string,
+    line: number,
+  ): string {
     const anchorRef = `${target}#${anchor}`;
     const message = `Missing heading anchor: ${anchorRef}`;
     this.warnings.push(`Warning: ${message}`);
-    this.warningDetails.push({ message, link: anchorRef, file, line });
+    this.warningDetails.push({message, link: anchorRef, file, line});
     return `\n<!-- Warning: ${message} -->\n`;
   }
 
@@ -1912,24 +2372,53 @@ export class InMemoryVaultCompiler {
    * a heading the target does not have is reported by `missingSection`.
    * The wrapper's link anchor is the heading the pass-through shows.
    */
-  private expandPassThrough(pt: PassThrough, path: string, depth: number): string {
+  private expandPassThrough(
+    pt: PassThrough,
+    path: string,
+    depth: number,
+  ): string {
     const base = this.basename(path);
     if (pt.anchor === null) {
       // US-9.3 | AC-3: the wrapper keeps what it writes; a repeated target is the comment.
-      const inner = this.repeatOf(pt.target, path, pt.line)
-        ?? this.processMarkdown(pt.target, true, depth - 1, 0, depth, false, { file: path, line: pt.line });
-      this.headingMap.set(path, this.headingMap.get(pt.target) ?? titleFromBasename(this.basename(pt.target)));
+      const inner =
+        this.repeatOf(pt.target, path, pt.line) ??
+        this.processMarkdown(pt.target, true, depth - 1, 0, depth, false, {
+          file: path,
+          line: pt.line,
+        });
+      this.headingMap.set(
+        path,
+        this.headingMap.get(pt.target) ??
+          titleFromBasename(this.basename(pt.target)),
+      );
       return inner;
     }
 
-    const raw = this.processMarkdown(pt.target, false).replace(/<!-- __v[se]__:[^\s>]+ -->/g, '');
+    const raw = this.processMarkdown(pt.target, false).replace(
+      /<!-- __v[se]__:[^\s>]+ -->/g,
+      '',
+    );
     const section = this.extractSection(raw, pt.anchor);
-    if (section === null) return this.missingSection(pt.target, pt.anchor, path, pt.line);
+    if (section === null)
+      return this.missingSection(pt.target, pt.anchor, path, pt.line);
     // The section starts with its anchor heading (never inside a code block).
-    const shown = section.split('\n').map(l => matchHeading(l.replace(LINE_MARKER, ''))).find(h => h !== null);
-    this.headingMap.set(path, shown ? shown.rest.trim() : titleFromBasename(base));
+    const shown = section
+      .split('\n')
+      .map((l) => matchHeading(l.replace(LINE_MARKER, '')))
+      .find((h) => h !== null);
+    this.headingMap.set(
+      path,
+      shown ? shown.rest.trim() : titleFromBasename(base),
+    );
     // US-2.3 | AC-3 to AC-5: link conversion finds where the note is.
-    return '\n' + this.wrapWithSentinel(this.shiftSectionTo(section, depth, base, { file: path, line: pt.line }), pt.target) + '\n';
+    return (
+      '\n' +
+      this.wrapWithSentinel(
+        this.shiftSectionTo(section, depth, base, {file: path, line: pt.line}),
+        pt.target,
+      ) +
+      '\n'
+    );
   }
 
   /**
@@ -1938,7 +2427,9 @@ export class InMemoryVaultCompiler {
    * the embedding file.
    */
   private sectionDepth(context: EmbedContext): number {
-    return context.lastOriginal > 0 ? context.lastOriginal + 1 : context.depth + 1;
+    return context.lastOriginal > 0
+      ? context.lastOriginal + 1
+      : context.depth + 1;
   }
 
   /**
@@ -1953,19 +2444,22 @@ export class InMemoryVaultCompiler {
    * Anchor embeds are trivially heading-first by definition.
    * Uses its own visited-set guard (does NOT touch processedStack).
    */
-  private isEffectivelyHeadingFirst(filePath: string, visited: Set<string> = new Set()): boolean {
+  private isEffectivelyHeadingFirst(
+    filePath: string,
+    visited: Set<string> = new Set(),
+  ): boolean {
     if (!this.files.has(filePath)) return false;
     if (visited.has(filePath)) return false;
 
     const raw = this.readNote(filePath).body;
-    const firstNonEmpty = raw.split('\n').find(l => l.trim() !== '');
+    const firstNonEmpty = raw.split('\n').find((l) => l.trim() !== '');
     if (firstNonEmpty === undefined) return false;
     if (matchHeading(firstNonEmpty) !== null) return true;
 
     // Not heading-first on its own — check if it is a wrapper (US-6.5 AC-11).
     const wrapper = this.readWrapper(raw, filePath);
     if (wrapper === null) return false;
-    const { resolved } = wrapper;
+    const {resolved} = wrapper;
     if (resolved.anchor !== null) return true; // anchor embed is trivially heading-first
 
     visited.add(filePath);
@@ -1977,53 +2471,91 @@ export class InMemoryVaultCompiler {
    * of one source line. `context` carries the embedding file's depth, the last
    * original heading above this line and the line number for warnings.
    */
-  private processWikiEmbeds(content: string, currentFile: string, context: EmbedContext): string {
-    return content.replace(/!\[\[([^\]|]+)(?:\|([^\]]*))?\]\]/g, (_m, rawLink, display) => {
-      const link = rawLink.trim();
-      if (isWebAddress(link)) {
-        // US-2.6 | AC-2: the alias becomes the alt text, as for local images.
-        return `![${display ? display.trim() : ''}](${link})`;
-      }
-      const resolved = this.resolve(link, currentFile);
-      if (resolved.missing) {
-        this.stats.missingReferences += 1;
-        this.report('Missing include', link, currentFile, context.line);
-        return `\n<!-- Warning: Missing include -->\n`;
-      }
-      if (resolved.ambiguity !== null) {
-        this.report(resolved.ambiguity, link, currentFile, context.line);
-      }
-      // US-1.6: a note embedded in a sentence.
-      if (this.isMarkdownPath(resolved.path) && context.inSentence) {
-        const text = this.sentenceText(resolved.path, resolved.anchor, currentFile, context.line);
-        if (text !== null) return text;
-        this.report(NOT_ONE_PARAGRAPH, link, currentFile, context.line);
-      }
-      if (this.isMarkdownPath(resolved.path) && context.quoted) {
-        return this.quotedNote(resolved.path, resolved.anchor, link, currentFile, context.line);
-      }
-      if (this.isMarkdownPath(resolved.path)) {
-        if (resolved.anchor !== null) {
-          // Heading-anchored embed: process the whole file without auto-heading so
-          // original headings are preserved, then slice out only the matching section.
-          const processed = this.processMarkdown(resolved.path, false);
-          let section = this.extractSection(processed, resolved.anchor);
-          if (section === null) {
-            return this.missingSection(resolved.path, resolved.anchor, currentFile, context.line);
-          }
-          if (this.options.normaliseHeadings === true) {
-            section = this.shiftSectionTo(section, this.sectionDepth(context), this.basename(resolved.path), { file: currentFile, line: context.line });
-          }
-          // US-2.3 | AC-3 to AC-5: link conversion finds where the note is.
-          return `\n${this.wrapWithSentinel(section, resolved.path)}\n`;
+  private processWikiEmbeds(
+    content: string,
+    currentFile: string,
+    context: EmbedContext,
+  ): string {
+    return content.replace(
+      /!\[\[([^\]|]+)(?:\|([^\]]*))?\]\]/g,
+      (_m, rawLink, display) => {
+        const link = rawLink.trim();
+        if (isWebAddress(link)) {
+          // US-2.6 | AC-2: the alias becomes the alt text, as for local images.
+          return `![${display ? display.trim() : ''}](${link})`;
         }
-        // US-9.3 | AC-2: an entry note compiled before becomes a comment.
-        return this.repeatOf(resolved.path, currentFile, context.line)
-          ?? this.processMarkdown(resolved.path, true, context.depth, context.lastOriginal, null, false, { file: currentFile, line: context.line });
-      }
-      const alt = display ? display.trim() : '';
-      return this.assetTag(resolved.path, alt);
-    });
+        const resolved = this.resolve(link, currentFile);
+        if (resolved.missing) {
+          this.stats.missingReferences += 1;
+          this.report('Missing include', link, currentFile, context.line);
+          return `\n<!-- Warning: Missing include -->\n`;
+        }
+        if (resolved.ambiguity !== null) {
+          this.report(resolved.ambiguity, link, currentFile, context.line);
+        }
+        // US-1.6: a note embedded in a sentence.
+        if (this.isMarkdownPath(resolved.path) && context.inSentence) {
+          const text = this.sentenceText(
+            resolved.path,
+            resolved.anchor,
+            currentFile,
+            context.line,
+          );
+          if (text !== null) return text;
+          this.report(NOT_ONE_PARAGRAPH, link, currentFile, context.line);
+        }
+        if (this.isMarkdownPath(resolved.path) && context.quoted) {
+          return this.quotedNote(
+            resolved.path,
+            resolved.anchor,
+            link,
+            currentFile,
+            context.line,
+          );
+        }
+        if (this.isMarkdownPath(resolved.path)) {
+          if (resolved.anchor !== null) {
+            // Heading-anchored embed: process the whole file without auto-heading so
+            // original headings are preserved, then slice out only the matching section.
+            const processed = this.processMarkdown(resolved.path, false);
+            let section = this.extractSection(processed, resolved.anchor);
+            if (section === null) {
+              return this.missingSection(
+                resolved.path,
+                resolved.anchor,
+                currentFile,
+                context.line,
+              );
+            }
+            if (this.options.normaliseHeadings === true) {
+              section = this.shiftSectionTo(
+                section,
+                this.sectionDepth(context),
+                this.basename(resolved.path),
+                {file: currentFile, line: context.line},
+              );
+            }
+            // US-2.3 | AC-3 to AC-5: link conversion finds where the note is.
+            return `\n${this.wrapWithSentinel(section, resolved.path)}\n`;
+          }
+          // US-9.3 | AC-2: an entry note compiled before becomes a comment.
+          return (
+            this.repeatOf(resolved.path, currentFile, context.line) ??
+            this.processMarkdown(
+              resolved.path,
+              true,
+              context.depth,
+              context.lastOriginal,
+              null,
+              false,
+              {file: currentFile, line: context.line},
+            )
+          );
+        }
+        const alt = display ? display.trim() : '';
+        return this.assetTag(resolved.path, alt);
+      },
+    );
   }
 
   /**
@@ -2035,7 +2567,11 @@ export class InMemoryVaultCompiler {
    * With `ownOnly`, only the headings of the note itself (not of the notes it
    * embeds, inside nested sentinels) start or end the section (US-1.5 AC-5).
    */
-  private extractSection(content: string, anchor: string, ownOnly = false): string | null {
+  private extractSection(
+    content: string,
+    anchor: string,
+    ownOnly = false,
+  ): string | null {
     const lines = content.split('\n');
     const inCode = codeBlockMask(lines);
     const normalizedAnchor = anchor.toLowerCase().trim();
@@ -2054,7 +2590,9 @@ export class InMemoryVaultCompiler {
       if (ownOnly && nesting > 1) continue;
 
       // KD-3: a line inside a code block is never a heading.
-      const heading = inCode[i] ? null : matchHeading(lines[i].replace(LINE_MARKER, ''));
+      const heading = inCode[i]
+        ? null
+        : matchHeading(lines[i].replace(LINE_MARKER, ''));
       if (heading && heading.rest.trim() !== '') {
         const level = heading.level;
         const text = heading.rest.trim().toLowerCase();
@@ -2076,7 +2614,11 @@ export class InMemoryVaultCompiler {
    * US-1.2 | Recursive embedding (markdown syntax); US-6.3 | AC-4, AC-7: the
    * markdown-syntax twin of `processWikiEmbeds`, with the same `context`.
    */
-  private processMarkdownEmbeds(content: string, currentFile: string, context: EmbedContext): string {
+  private processMarkdownEmbeds(
+    content: string,
+    currentFile: string,
+    context: EmbedContext,
+  ): string {
     return content.replace(/!\[([^\]]*)\]\(([^)]+)\)/g, (_m, alt, rawPath) => {
       // Already-processed asset references (e.g. assets/shared.png from a prior embed pass) — pass through
       // without re-resolving, so the same source is not re-registered by the magic basename search.
@@ -2094,20 +2636,46 @@ export class InMemoryVaultCompiler {
           return _m;
         }
         this.stats.missingReferences += 1;
-        this.report('Missing asset', destination.path, currentFile, context.line);
+        this.report(
+          'Missing asset',
+          destination.path,
+          currentFile,
+          context.line,
+        );
         return `<!-- Warning: Missing asset -->`;
       }
       if (resolved.ambiguity !== null) {
-        this.report(resolved.ambiguity, destination.path, currentFile, context.line);
+        this.report(
+          resolved.ambiguity,
+          destination.path,
+          currentFile,
+          context.line,
+        );
       }
       // US-1.6: a note embedded in a sentence.
       if (this.isMarkdownPath(resolved.path) && context.inSentence) {
-        const text = this.sentenceText(resolved.path, resolved.anchor, currentFile, context.line);
+        const text = this.sentenceText(
+          resolved.path,
+          resolved.anchor,
+          currentFile,
+          context.line,
+        );
         if (text !== null) return text;
-        this.report(NOT_ONE_PARAGRAPH, destination.path, currentFile, context.line);
+        this.report(
+          NOT_ONE_PARAGRAPH,
+          destination.path,
+          currentFile,
+          context.line,
+        );
       }
       if (this.isMarkdownPath(resolved.path) && context.quoted) {
-        return this.quotedNote(resolved.path, resolved.anchor, destination.path, currentFile, context.line);
+        return this.quotedNote(
+          resolved.path,
+          resolved.anchor,
+          destination.path,
+          currentFile,
+          context.line,
+        );
       }
       if (this.isMarkdownPath(resolved.path)) {
         if (resolved.anchor !== null) {
@@ -2115,53 +2683,93 @@ export class InMemoryVaultCompiler {
           const processed = this.processMarkdown(resolved.path, false);
           let section = this.extractSection(processed, resolved.anchor);
           if (section === null) {
-            return this.missingSection(resolved.path, resolved.anchor, currentFile, context.line);
+            return this.missingSection(
+              resolved.path,
+              resolved.anchor,
+              currentFile,
+              context.line,
+            );
           }
           if (this.options.normaliseHeadings === true) {
-            section = this.shiftSectionTo(section, this.sectionDepth(context), this.basename(resolved.path), { file: currentFile, line: context.line });
+            section = this.shiftSectionTo(
+              section,
+              this.sectionDepth(context),
+              this.basename(resolved.path),
+              {file: currentFile, line: context.line},
+            );
           }
           // US-2.3 | AC-3 to AC-5: link conversion finds where the note is.
           return `\n${this.wrapWithSentinel(section, resolved.path)}\n`;
         }
         // US-9.3 | AC-2: an entry note compiled before becomes a comment.
-        return this.repeatOf(resolved.path, currentFile, context.line)
-          ?? this.processMarkdown(resolved.path, true, context.depth, context.lastOriginal, null, false, { file: currentFile, line: context.line });
+        return (
+          this.repeatOf(resolved.path, currentFile, context.line) ??
+          this.processMarkdown(
+            resolved.path,
+            true,
+            context.depth,
+            context.lastOriginal,
+            null,
+            false,
+            {file: currentFile, line: context.line},
+          )
+        );
       }
       const tag = this.assetTag(resolved.path, alt);
       // US-2.6 | AC-3: an image keeps its title after the new path.
-      return destination.title !== '' && tag.startsWith('![') ? `${tag.slice(0, -1)}${destination.title})` : tag;
+      return destination.title !== '' && tag.startsWith('![')
+        ? `${tag.slice(0, -1)}${destination.title})`
+        : tag;
     });
   }
 
   private sanitizeOutput(content: string): string {
     const portable = (target: string) =>
-      target.startsWith('#') || target.startsWith('assets/') || /^https?:\/\//i.test(target) || target.startsWith('mailto:');
+      target.startsWith('#') ||
+      target.startsWith('assets/') ||
+      /^https?:\/\//i.test(target) ||
+      target.startsWith('mailto:');
     // US-1.4 | AC-2: links inside code stay as written.
     let code = codeRanges(content, isProvenanceLine);
-    let result = content.replace(/<a\s+href="([^"]+)"/g, (_m, target, offset, source) => {
-      if (inRanges(code, offset as number)) return _m;
-      const clean = target.trim();
-      if (portable(clean)) return _m;
-      const message = 'Invalid output link';
-      this.warnings.push(`Warning: ${message}`);
-      const loc = this.findSourceLocation(source as string, offset as number);
-      this.warningDetails.push({ message, link: clean, file: loc.file, line: loc.line });
-      return '<!-- Warning: Invalid output link -->';
-    });
+    let result = content.replace(
+      /<a\s+href="([^"]+)"/g,
+      (_m, target, offset, source) => {
+        if (inRanges(code, offset as number)) return _m;
+        const clean = target.trim();
+        if (portable(clean)) return _m;
+        const message = 'Invalid output link';
+        this.warnings.push(`Warning: ${message}`);
+        const loc = this.findSourceLocation(source as string, offset as number);
+        this.warningDetails.push({
+          message,
+          link: clean,
+          file: loc.file,
+          line: loc.line,
+        });
+        return '<!-- Warning: Invalid output link -->';
+      },
+    );
     code = codeRanges(result, isProvenanceLine);
-    result = result.replace(/(?<!!)\[([^\]]*)\]\(([^)]+)\)/g, (_m, text, target, offset, source) => {
-      if (inRanges(code, offset as number)) return _m;
-      const clean = target.trim().replace(/^<|>$/g, '');
-      if (portable(clean)) return _m;
-      const message = 'Invalid markdown link';
-      this.warnings.push(`Warning: ${message}`);
-      const loc = this.findSourceLocation(source as string, offset as number);
-      this.warningDetails.push({ message, link: clean, file: loc.file, line: loc.line });
-      return `<!-- Warning: ${message} -->`;
-    });
+    result = result.replace(
+      /(?<!!)\[([^\]]*)\]\(([^)]+)\)/g,
+      (_m, text, target, offset, source) => {
+        if (inRanges(code, offset as number)) return _m;
+        const clean = target.trim().replace(/^<|>$/g, '');
+        if (portable(clean)) return _m;
+        const message = 'Invalid markdown link';
+        this.warnings.push(`Warning: ${message}`);
+        const loc = this.findSourceLocation(source as string, offset as number);
+        this.warningDetails.push({
+          message,
+          link: clean,
+          file: loc.file,
+          line: loc.line,
+        });
+        return `<!-- Warning: ${message} -->`;
+      },
+    );
     return result;
   }
-
 
   /**
    * US-2.3 | AC-1 to AC-7: turns links into anchors Obsidian finds. Links in
@@ -2173,7 +2781,7 @@ export class InMemoryVaultCompiler {
   private convertLinks(content: string): string {
     // Which output heading is which source heading is decided on the text
     // before any link in a heading is converted (`## See [[Pools]]`).
-    const sourceTexts = this.outlineOf(content).headings.map(h => h.text);
+    const sourceTexts = this.outlineOf(content).headings.map((h) => h.text);
     const headingsDone = this.convertLinkPhase(content, true, sourceTexts);
     const done = this.convertLinkPhase(headingsDone, false, sourceTexts);
     this.finishDetails(done, sourceTexts);
@@ -2190,19 +2798,28 @@ export class InMemoryVaultCompiler {
    * note and the key's line.
    */
   private finishDetails(content: string, sourceTexts: string[]): void {
-    if (!this.entryBlocks.some(block => typeof block !== 'string')) return;
+    if (!this.entryBlocks.some((block) => typeof block !== 'string')) return;
     const doc = this.outlineOf(content);
     for (const found of content.matchAll(/^<!-- __ventry__:(\d+) -->$/gm)) {
       const index = Number(found[1]);
       const block = this.entryBlocks[index];
       if (typeof block === 'string') continue;
-      const items = block.items.map(item => {
+      const items = block.items.map((item) => {
         if (typeof item.value !== 'string') return item;
         const at: LinkPlace = {
-          doc, sourceTexts, headingLines: false, offset: found.index, source: content,
-          location: { file: block.path, line: item.line },
+          doc,
+          sourceTexts,
+          headingLines: false,
+          offset: found.index,
+          source: content,
+          location: {file: block.path, line: item.line},
         };
-        return { ...item, value: this.reportDetailLinksOnce(() => this.convertDetailValue(item.value as string, at)) };
+        return {
+          ...item,
+          value: this.reportDetailLinksOnce(() =>
+            this.convertDetailValue(item.value as string, at),
+          ),
+        };
       });
       this.entryBlocks[index] = detailBlockText(items);
     }
@@ -2238,16 +2855,28 @@ export class InMemoryVaultCompiler {
    * by `LINK`) stay as converted.
    */
   private convertDetailValue(text: string, at: LinkPlace): string {
-    return text.replace(LINK, (m, rawLink?: string, display?: string, label?: string, rawPath?: string) => {
-      const converted = rawLink !== undefined
-        ? this.convertWikiLink(rawLink, display, at)
-        : this.convertMarkdownLink(m, label ?? '', rawPath ?? '', at);
-      return converted.startsWith('<!--') ? flattenLinks(m) : headingForm(converted);
-    });
+    return text.replace(
+      LINK,
+      (
+        m,
+        rawLink?: string,
+        display?: string,
+        label?: string,
+        rawPath?: string,
+      ) => {
+        const converted =
+          rawLink !== undefined
+            ? this.convertWikiLink(rawLink, display, at)
+            : this.convertMarkdownLink(m, label ?? '', rawPath ?? '', at);
+        return converted.startsWith('<!--')
+          ? flattenLinks(m)
+          : headingForm(converted);
+      },
+    );
   }
 
   /** US-8.4 | AC-5; US-9.5 | AC-13: the note and line a link of this place is reported at. */
-  private locate(at: LinkPlace): { file: string; line: number } {
+  private locate(at: LinkPlace): {file: string; line: number} {
     return at.location ?? this.findSourceLocation(at.source, at.offset);
   }
 
@@ -2255,23 +2884,45 @@ export class InMemoryVaultCompiler {
    * US-2.3 | AC-1 to AC-7: one phase of `convertLinks` — the links on heading
    * lines (`headingLines`) or on all other lines.
    */
-  private convertLinkPhase(content: string, headingLines: boolean, sourceTexts: string[]): string {
+  private convertLinkPhase(
+    content: string,
+    headingLines: boolean,
+    sourceTexts: string[],
+  ): string {
     const doc = this.outlineOf(content);
     // US-1.4 | AC-2: links inside code stay as written.
     const code = codeRanges(content, isProvenanceLine);
-    return content.replace(LINK, (m, rawLink?: string, display?: string, text?: string, rawPath?: string, ...rest: unknown[]) => {
-      const offset = rest[rest.length - 2] as number;
-      const source = rest[rest.length - 1] as string;
-      if (doc.isHeadingLine(offset) !== headingLines || inRanges(code, offset)) return m;
-      const at: LinkPlace = { doc, sourceTexts, headingLines, offset, source };
-      return rawLink !== undefined
-        ? this.convertWikiLink(rawLink, display, at)
-        : this.convertMarkdownLink(m, text ?? '', rawPath ?? '', at);
-    });
+    return content.replace(
+      LINK,
+      (
+        m,
+        rawLink?: string,
+        display?: string,
+        text?: string,
+        rawPath?: string,
+        ...rest: unknown[]
+      ) => {
+        const offset = rest[rest.length - 2] as number;
+        const source = rest[rest.length - 1] as string;
+        if (
+          doc.isHeadingLine(offset) !== headingLines ||
+          inRanges(code, offset)
+        )
+          return m;
+        const at: LinkPlace = {doc, sourceTexts, headingLines, offset, source};
+        return rawLink !== undefined
+          ? this.convertWikiLink(rawLink, display, at)
+          : this.convertMarkdownLink(m, text ?? '', rawPath ?? '', at);
+      },
+    );
   }
 
   /** US-2.3 | AC-1, AC-3 to AC-5; US-8.3: one wiki link `[[rawLink|display]]`. */
-  private convertWikiLink(rawLink: string, display: string | undefined, at: LinkPlace): string {
+  private convertWikiLink(
+    rawLink: string,
+    display: string | undefined,
+    at: LinkPlace,
+  ): string {
     const raw = rawLink.trim();
     const label = display ? display.trim() : null;
     const hash = raw.indexOf('#');
@@ -2302,7 +2953,12 @@ export class InMemoryVaultCompiler {
       const loc = this.locate(at);
       const message = `link target '${raw}' not embedded in compiled output`;
       this.warnings.push(`Warning: ${message}`);
-      this.warningDetails.push({ message, link: raw, file: loc.file, line: loc.line });
+      this.warningDetails.push({
+        message,
+        link: raw,
+        file: loc.file,
+        line: loc.line,
+      });
       return `<!-- Warning: link target '${raw}' not embedded in compiled output -->`;
     }
     if (toHeading) {
@@ -2312,7 +2968,12 @@ export class InMemoryVaultCompiler {
   }
 
   /** US-2.3 | AC-1, AC-3 to AC-5: one markdown link `[text](rawPath)`. */
-  private convertMarkdownLink(m: string, text: string, rawPath: string, at: LinkPlace): string {
+  private convertMarkdownLink(
+    m: string,
+    text: string,
+    rawPath: string,
+    at: LinkPlace,
+  ): string {
     // Pass through external URLs and mailto: unchanged.
     if (/^https?:\/\//i.test(rawPath) || rawPath.startsWith('mailto:')) {
       return m;
@@ -2335,7 +2996,10 @@ export class InMemoryVaultCompiler {
       }
       // Generated or existing asset references should not be reported as
       // missing source files.
-      if (/^(?:\.\.\/|\.\/)assets\//.test(rawPath) || this.usedAssetNames.has(this.basename(rawPath))) {
+      if (
+        /^(?:\.\.\/|\.\/)assets\//.test(rawPath) ||
+        this.usedAssetNames.has(this.basename(rawPath))
+      ) {
         return m;
       }
       // Asset download link.
@@ -2357,7 +3021,13 @@ export class InMemoryVaultCompiler {
       const hash = rawPath.indexOf('#');
       const headingPart = hash === -1 ? '' : rawPath.slice(hash + 1);
       if (headingPart.trim() !== '' && !headingPart.startsWith('^')) {
-        return this.headingLink(resolved.path, headingPart, text || null, rawPath, at);
+        return this.headingLink(
+          resolved.path,
+          headingPart,
+          text || null,
+          rawPath,
+          at,
+        );
       }
       return this.noteLink(resolved.path, text || null, rawPath, at);
     }
@@ -2373,8 +3043,14 @@ export class InMemoryVaultCompiler {
    * the note first appears in the output — its title, or the heading of the
    * only section embedded. The label is the link's own text, else the title.
    */
-  private noteLink(path: string, label: string | null, raw: string, at: LinkPlace): string {
-    const title = this.headingMap.get(path) || titleFromBasename(this.basename(path));
+  private noteLink(
+    path: string,
+    label: string | null,
+    raw: string,
+    at: LinkPlace,
+  ): string {
+    const title =
+      this.headingMap.get(path) || titleFromBasename(this.basename(path));
     return `[${label ?? title}](#${this.noteStartAnchor(path, null, title, raw, at)})`;
   }
 
@@ -2383,11 +3059,20 @@ export class InMemoryVaultCompiler {
    * in the part of the output that came from that note. Returns null when the
    * link's note is not known (the caller keeps its own handling).
    */
-  private sameNoteLink(headingPart: string, label: string | null, raw: string, asWritten: string | null, at: LinkPlace): string | null {
+  private sameNoteLink(
+    headingPart: string,
+    label: string | null,
+    raw: string,
+    asWritten: string | null,
+    at: LinkPlace,
+  ): string | null {
     const file = this.locate(at).file;
     if (!this.files.has(file)) return null;
     const region = at.doc.regionAt(at.offset, file);
-    return this.headingLink(file, headingPart, label, raw, at, { region, asWritten });
+    return this.headingLink(file, headingPart, label, raw, at, {
+      region,
+      asWritten,
+    });
   }
 
   /**
@@ -2405,32 +3090,49 @@ export class InMemoryVaultCompiler {
     label: string | null,
     raw: string,
     at: LinkPlace,
-    same: { region: number; asWritten: string | null } | null = null,
+    same: {region: number; asWritten: string | null} | null = null,
   ): string {
-    const parts = headingPart.split('#').filter(part => part.trim() !== '');
+    const parts = headingPart.split('#').filter((part) => part.trim() !== '');
     const source = this.sourceHeadings(path);
     const index = new Outline(source).find(parts.map(linkKey));
     const loc = () => this.locate(at);
     if (index === -1) {
       const where = loc();
-      this.report(`Missing heading anchor: ${raw}`, raw, where.file, where.line);
+      this.report(
+        `Missing heading anchor: ${raw}`,
+        raw,
+        where.file,
+        where.line,
+      );
       const written = parts[parts.length - 1].trim();
       if (same !== null) {
-        return same.asWritten ?? `[${label ?? written}](#${parts.map(part => encodeAnchor(part.trim())).join('#')})`;
+        return (
+          same.asWritten ??
+          `[${label ?? written}](#${parts.map((part) => encodeAnchor(part.trim())).join('#')})`
+        );
       }
       return `[${label ?? written}](#${this.noteStartAnchor(path, null, null, raw, at)})`;
     }
     const text = source[index].text;
-    const regions = same !== null && same.region !== -1 ? [same.region] : at.doc.regionsOf(path);
+    const regions =
+      same !== null && same.region !== -1
+        ? [same.region]
+        : at.doc.regionsOf(path);
     for (const region of regions) {
       const placed = this.placeInRegion(at, region, path, index);
-      if (placed !== -1) return `[${label ?? text}](#${this.anchorOf(placed, raw, at)})`;
+      if (placed !== -1)
+        return `[${label ?? text}](#${this.anchorOf(placed, raw, at)})`;
     }
     const where = loc();
     const name = this.basename(path).replace(/\.md$/i, '');
     const message = `heading '${name}#${text}' not embedded in compiled output`;
     this.warnings.push(`Warning: ${message}`);
-    this.warningDetails.push({ message, link: raw, file: where.file, line: where.line });
+    this.warningDetails.push({
+      message,
+      link: raw,
+      file: where.file,
+      line: where.line,
+    });
     const fallback = same !== null && same.region !== -1 ? same.region : null;
     return `[${label ?? text}](#${this.noteStartAnchor(path, fallback, null, raw, at)})`;
   }
@@ -2439,13 +3141,24 @@ export class InMemoryVaultCompiler {
    * US-2.3 | AC-3: the anchor of the first heading of `region`, else of the
    * note's first part of the output; else the title as text.
    */
-  private noteStartAnchor(path: string, region: number | null, title: string | null, raw: string, at: LinkPlace): string {
+  private noteStartAnchor(
+    path: string,
+    region: number | null,
+    title: string | null,
+    raw: string,
+    at: LinkPlace,
+  ): string {
     const regions = region !== null ? [region] : at.doc.regionsOf(path);
     for (const r of regions) {
       const first = at.doc.firstHeadingIn(r);
       if (first !== -1) return this.anchorOf(first, raw, at);
     }
-    return encodeAnchor(anchorText(title ?? (this.headingMap.get(path) || titleFromBasename(this.basename(path)))));
+    return encodeAnchor(
+      anchorText(
+        title ??
+          (this.headingMap.get(path) || titleFromBasename(this.basename(path))),
+      ),
+    );
   }
 
   /**
@@ -2454,14 +3167,20 @@ export class InMemoryVaultCompiler {
    * apart from an earlier heading with the same text.
    */
   private anchorOf(index: number, raw: string, at: LinkPlace): string {
-    const texts = at.headingLines ? at.sourceTexts : at.doc.headings.map(h => h.text);
-    const outline = new Outline(at.doc.headings.map((h, i) => ({ level: h.level, text: texts[i] })));
-    const { anchor, duplicates } = outline.anchorFor(index);
+    const texts = at.headingLines
+      ? at.sourceTexts
+      : at.doc.headings.map((h) => h.text);
+    const outline = new Outline(
+      at.doc.headings.map((h, i) => ({level: h.level, text: texts[i]})),
+    );
+    const {anchor, duplicates} = outline.anchorFor(index);
     if (duplicates > 0) {
       const where = this.locate(at);
       this.report(
         `Heading "${texts[index]}" occurs ${duplicates} times and no heading path tells them apart; the link goes to the first`,
-        raw, where.file, where.line,
+        raw,
+        where.file,
+        where.line,
       );
     }
     return anchor;
@@ -2475,9 +3194,16 @@ export class InMemoryVaultCompiler {
    * the two readings — the region starts with an injected or replacing title,
    * or it does not — the one that places more headings wins.
    */
-  private placeInRegion(at: LinkPlace, region: number, path: string, index: number): number {
+  private placeInRegion(
+    at: LinkPlace,
+    region: number,
+    path: string,
+    index: number,
+  ): number {
     const source = this.sourceHeadings(path);
-    const owned = at.doc.headings.flatMap((h, i) => (h.region === region ? [i] : []));
+    const owned = at.doc.headings.flatMap((h, i) =>
+      h.region === region ? [i] : [],
+    );
     const align = (titled: boolean): Map<number, number> => {
       const placed = new Map<number, number>();
       let next = 0;
@@ -2491,7 +3217,12 @@ export class InMemoryVaultCompiler {
           next = m + 1;
         }
       });
-      if (titled && owned.length > 0 && !placed.has(0) && startsWithHeading(this.readNote(path).body)) {
+      if (
+        titled &&
+        owned.length > 0 &&
+        !placed.has(0) &&
+        startsWithHeading(this.readNote(path).body)
+      ) {
         placed.set(0, owned[0]);
       }
       return placed;
@@ -2507,7 +3238,9 @@ export class InMemoryVaultCompiler {
     const inCode = codeBlockMask(lines);
     return lines.flatMap((line, i) => {
       const heading = inCode[i] ? null : matchHeading(line);
-      return heading && heading.rest.trim() !== '' ? [{ level: heading.level, text: heading.rest.trim() }] : [];
+      return heading && heading.rest.trim() !== ''
+        ? [{level: heading.level, text: heading.rest.trim()}]
+        : [];
     });
   }
 
@@ -2519,9 +3252,14 @@ export class InMemoryVaultCompiler {
    */
   private outlineOf(content: string): DocOutline {
     const sentinels = [...content.matchAll(/<!-- __v([se])__:(.*?) -->/g)];
-    const regions: Array<{ path: string; start: number; end: number }> = [];
+    const regions: Array<{path: string; start: number; end: number}> = [];
     const open: number[] = [];
-    const headings: Array<{ level: number; text: string; offset: number; region: number }> = [];
+    const headings: Array<{
+      level: number;
+      text: string;
+      offset: number;
+      region: number;
+    }> = [];
     const lineStarts: number[] = [];
     const headingStarts = new Set<number>();
     const lines = content.split('\n');
@@ -2533,10 +3271,10 @@ export class InMemoryVaultCompiler {
         const [, kind, path] = sentinels[next];
         const at = sentinels[next].index ?? 0;
         if (kind === 's') {
-          regions.push({ path, start: at, end: content.length });
+          regions.push({path, start: at, end: content.length});
           open.push(regions.length - 1);
         } else {
-          const pos = open.map(r => regions[r].path).lastIndexOf(path);
+          const pos = open.map((r) => regions[r].path).lastIndexOf(path);
           if (pos !== -1) {
             regions[open[pos]].end = at;
             open.splice(pos);
@@ -2548,9 +3286,16 @@ export class InMemoryVaultCompiler {
     lines.forEach((line, i) => {
       consume(offset);
       lineStarts.push(offset);
-      const heading = inCode[i] ? null : matchHeading(line.replace(LINE_MARKER, ''));
+      const heading = inCode[i]
+        ? null
+        : matchHeading(line.replace(LINE_MARKER, ''));
       if (heading && heading.rest.trim() !== '') {
-        headings.push({ level: heading.level, text: heading.rest.trim(), offset, region: open.length > 0 ? open[open.length - 1] : -1 });
+        headings.push({
+          level: heading.level,
+          text: heading.rest.trim(),
+          offset,
+          region: open.length > 0 ? open[open.length - 1] : -1,
+        });
         headingStarts.add(offset);
       }
       offset += line.length + 1;
@@ -2567,25 +3312,35 @@ export class InMemoryVaultCompiler {
     };
     return {
       headings,
-      isHeadingLine: pos => headingStarts.has(lineStartOf(pos)),
-      regionsOf: path => regions.flatMap((r, i) => (r.path === path ? [i] : [])),
+      isHeadingLine: (pos) => headingStarts.has(lineStartOf(pos)),
+      regionsOf: (path) =>
+        regions.flatMap((r, i) => (r.path === path ? [i] : [])),
       regionAt: (pos, path) => {
         let best = -1;
         regions.forEach((r, i) => {
-          if (r.path === path && r.start <= pos && pos < r.end && (best === -1 || r.start >= regions[best].start)) best = i;
+          if (
+            r.path === path &&
+            r.start <= pos &&
+            pos < r.end &&
+            (best === -1 || r.start >= regions[best].start)
+          )
+            best = i;
         });
         return best;
       },
-      firstHeadingIn: region => headings.findIndex(h => h.offset >= regions[region].start && h.offset < regions[region].end),
+      firstHeadingIn: (region) =>
+        headings.findIndex(
+          (h) =>
+            h.offset >= regions[region].start && h.offset < regions[region].end,
+        ),
     };
   }
-
 }
 
-function splitExtensionForUnique(name: string): { stem: string; ext: string } {
+function splitExtensionForUnique(name: string): {stem: string; ext: string} {
   const match = name.match(/^(.*)(\.[^.]+)$/);
   if (!match) {
-    return { stem: name, ext: '' };
+    return {stem: name, ext: ''};
   }
-  return { stem: match[1], ext: match[2] };
+  return {stem: match[1], ext: match[2]};
 }

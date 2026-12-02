@@ -1,9 +1,9 @@
-export function splitExtension(name: string): { stem: string; ext: string } {
+export function splitExtension(name: string): {stem: string; ext: string} {
   const match = name.match(/^(.*)(\.[^.]+)$/);
   if (!match) {
-    return { stem: name, ext: '' };
+    return {stem: name, ext: ''};
   }
-  return { stem: match[1], ext: match[2] };
+  return {stem: match[1], ext: match[2]};
 }
 
 /**
@@ -27,7 +27,8 @@ export function titleFromBasename(basename: string): string {
 
 export function headingLevel(filename: string): number {
   const base = filename.replace(/\.[^.]+$/, '');
-  const numeric = base.match(/^([\d.]+)\s/)?.[1] ?? base.match(/^([\d.]+)$/)?.[1];
+  const numeric =
+    base.match(/^([\d.]+)\s/)?.[1] ?? base.match(/^([\d.]+)$/)?.[1];
   if (!numeric) {
     return 2;
   }
@@ -53,14 +54,20 @@ export function headingLevel(filename: string): number {
  * rules are kept, and a first-line `---` without a closing line is not
  * frontmatter.
  */
-export function splitFrontmatter(text: string): { body: string; lines: number; yaml: string | null } {
-  const match = text.match(/^---[ \t]*\r?\n((?:[^\n]*\n)*?)---[ \t]*(?:\r?\n|$)/);
+export function splitFrontmatter(text: string): {
+  body: string;
+  lines: number;
+  yaml: string | null;
+} {
+  const match = text.match(
+    /^---[ \t]*\r?\n((?:[^\n]*\n)*?)---[ \t]*(?:\r?\n|$)/,
+  );
   if (!match) {
-    return { body: text, lines: 0, yaml: null };
+    return {body: text, lines: 0, yaml: null};
   }
   const block = match[0];
   const lines = block.split('\n').length - (block.endsWith('\n') ? 1 : 0);
-  return { body: text.slice(block.length), lines, yaml: match[1] };
+  return {body: text.slice(block.length), lines, yaml: match[1]};
 }
 
 /**
@@ -69,9 +76,11 @@ export function splitFrontmatter(text: string): { body: string; lines: number; y
  * (with its leading space), or null. Callers that scan several lines skip
  * lines inside code blocks (`codeBlockMask`).
  */
-export function matchHeading(line: string): { level: number; rest: string } | null {
+export function matchHeading(
+  line: string,
+): {level: number; rest: string} | null {
   const m = line.match(/^(#{1,6})([ \t].*)$/);
-  return m ? { level: m[1].length, rest: m[2] } : null;
+  return m ? {level: m[1].length, rest: m[2]} : null;
 }
 
 /** KD-3 (US-6.6): a line that opens or closes a code block, and its fence. */
@@ -81,11 +90,17 @@ const FENCE = /^\s*(```|~~~)/;
  * KD-3 (US-6.6); US-1.4 | AC-1: the fence a line opens or closes with — its
  * character and how many of them — or null.
  */
-function fenceOf(line: string): { char: string; length: number; info: string } | null {
+function fenceOf(
+  line: string,
+): {char: string; length: number; info: string} | null {
   if (!FENCE.test(line)) return null;
   const text = line.trimStart();
   const run = text.match(/^(`+|~+)/)![1];
-  return { char: run[0], length: run.length, info: text.slice(run.length).trim() };
+  return {
+    char: run[0],
+    length: run.length,
+    info: text.slice(run.length).trim(),
+  };
 }
 
 /**
@@ -112,7 +127,10 @@ const QUOTE_MARKER = /^ {0,3}>[ \t]?/;
  * (`body`). Nothing else changes: `> > x` → `> > `, 2, `x`; `>>x` → `>>`, 2,
  * `x`; `x` → ``, 0, `x`.
  */
-export function splitQuote(line: string, max = Infinity): { prefix: string; depth: number; body: string } {
+export function splitQuote(
+  line: string,
+  max = Infinity,
+): {prefix: string; depth: number; body: string} {
   let depth = 0;
   let at = 0;
   while (depth < max) {
@@ -121,7 +139,7 @@ export function splitQuote(line: string, max = Infinity): { prefix: string; dept
     at += marker[0].length;
     depth += 1;
   }
-  return { prefix: line.slice(0, at), depth, body: line.slice(at) };
+  return {prefix: line.slice(0, at), depth, body: line.slice(at)};
 }
 
 /**
@@ -134,8 +152,9 @@ function walkFences(
   lines: string[],
   onLine: (inside: boolean) => void,
   blocks: FencedBlock[] = [],
-): { line: number; char: string; length: number; depth: number } | null {
-  let open: { line: number; char: string; length: number; depth: number } | null = null;
+): {line: number; char: string; length: number; depth: number} | null {
+  let open: {line: number; char: string; length: number; depth: number} | null =
+    null;
   let block: FencedBlock | null = null;
   lines.forEach((line, index) => {
     if (open !== null && block !== null) {
@@ -143,7 +162,11 @@ function walkFences(
       if (quote.depth === open.depth) {
         onLine(true);
         const fence = fenceOf(quote.body);
-        if (fence !== null && fence.char === open.char && fence.length >= open.length) {
+        if (
+          fence !== null &&
+          fence.char === open.char &&
+          fence.length >= open.length
+        ) {
           open = null;
           block.end = index;
           block.closed = true;
@@ -158,9 +181,15 @@ function walkFences(
     onLine(false);
     const quote = splitQuote(line);
     const fence = fenceOf(quote.body);
-    open = fence === null ? null : { line: index, ...fence, depth: quote.depth };
+    open = fence === null ? null : {line: index, ...fence, depth: quote.depth};
     if (fence !== null) {
-      block = { start: index, end: lines.length - 1, info: fence.info, depth: quote.depth, closed: false };
+      block = {
+        start: index,
+        end: lines.length - 1,
+        info: fence.info,
+        depth: quote.depth,
+        closed: false,
+      };
       blocks.push(block);
     }
   });
@@ -190,7 +219,7 @@ export function fencedBlocks(lines: string[]): FencedBlock[] {
  */
 export function codeBlockMask(lines: string[]): boolean[] {
   const mask: boolean[] = [];
-  walkFences(lines, inside => mask.push(inside));
+  walkFences(lines, (inside) => mask.push(inside));
   return mask;
 }
 
@@ -200,14 +229,21 @@ export function codeBlockMask(lines: string[]): boolean[] {
  * many times) — or null when every block is closed. A block inside a quote
  * is closed by its quote, so it is never left open.
  */
-export function unclosedFence(lines: string[]): { line: number; fence: string } | null {
+export function unclosedFence(
+  lines: string[],
+): {line: number; fence: string} | null {
   const open = walkFences(lines, () => undefined);
-  return open === null || open.depth > 0 ? null : { line: open.line, fence: open.char.repeat(open.length) };
+  return open === null || open.depth > 0
+    ? null
+    : {line: open.line, fence: open.char.repeat(open.length)};
 }
 
 /** US-1.4 | AC-1: the width of a line's leading whitespace, a tab as four. */
 function indentWidth(text: string): number {
-  return [...(text.match(/^[ \t]*/)?.[0] ?? '')].reduce((width, c) => width + (c === '\t' ? 4 : 1), 0);
+  return [...(text.match(/^[ \t]*/)?.[0] ?? '')].reduce(
+    (width, c) => width + (c === '\t' ? 4 : 1),
+    0,
+  );
 }
 
 /**
@@ -227,14 +263,18 @@ function indentWidth(text: string): number {
  * follows its quote prefix (`splitQuote`; `>` alone is a blank line), and a
  * change of quote depth ends a paragraph and a list (US-1.4 AC-7).
  */
-function scanCode(text: string, blank: (line: string) => boolean): { lines: boolean[]; inline: Array<[number, number]> } {
+function scanCode(
+  text: string,
+  blank: (line: string) => boolean,
+): {lines: boolean[]; inline: Array<[number, number]>} {
   const textLines = text.split('\n');
   const fenced = codeBlockMask(textLines);
   const lines: boolean[] = [];
   const inline: Array<[number, number]> = [];
   let paragraph: [number, number] | null = null;
   const endParagraph = () => {
-    if (paragraph !== null) inline.push(...inlineCode(text, paragraph[0], paragraph[1]));
+    if (paragraph !== null)
+      inline.push(...inlineCode(text, paragraph[0], paragraph[1]));
     paragraph = null;
   };
   let afterBlank = true;
@@ -276,7 +316,10 @@ function scanCode(text: string, blank: (line: string) => boolean): { lines: bool
       return;
     }
     const indent = indentWidth(line);
-    if ((afterBlank || afterCode) && indent >= (itemText === null ? 4 : itemText + 4)) {
+    if (
+      (afterBlank || afterCode) &&
+      indent >= (itemText === null ? 4 : itemText + 4)
+    ) {
       endParagraph();
       lines[i] = true;
       afterBlank = false;
@@ -302,16 +345,22 @@ function scanCode(text: string, blank: (line: string) => boolean): { lines: bool
     paragraph = paragraph === null ? [start, end] : [paragraph[0], end];
   });
   endParagraph();
-  return { lines, inline };
+  return {lines, inline};
 }
 
 /** US-1.4 | AC-1: for each line of `text`, whether it is block code (fenced or indented). */
-export function codeLines(text: string, blank: (line: string) => boolean = () => false): boolean[] {
+export function codeLines(
+  text: string,
+  blank: (line: string) => boolean = () => false,
+): boolean[] {
   return scanCode(text, blank).lines;
 }
 
 /** US-1.4 | AC-1: the inline code spans of `text`, sorted `[start, end)` ranges. */
-export function inlineCodeRanges(text: string, blank: (line: string) => boolean = () => false): Array<[number, number]> {
+export function inlineCodeRanges(
+  text: string,
+  blank: (line: string) => boolean = () => false,
+): Array<[number, number]> {
   return scanCode(text, blank).inline;
 }
 
@@ -319,8 +368,11 @@ export function inlineCodeRanges(text: string, blank: (line: string) => boolean 
  * US-1.4 | AC-1: every part of `text` that is code — whole lines of block
  * code and inline spans — as sorted `[start, end)` character ranges.
  */
-export function codeRanges(text: string, blank: (line: string) => boolean = () => false): Array<[number, number]> {
-  const { lines, inline } = scanCode(text, blank);
+export function codeRanges(
+  text: string,
+  blank: (line: string) => boolean = () => false,
+): Array<[number, number]> {
+  const {lines, inline} = scanCode(text, blank);
   const ranges: Array<[number, number]> = [...inline];
   let offset = 0;
   text.split('\n').forEach((line, i) => {
@@ -331,14 +383,21 @@ export function codeRanges(text: string, blank: (line: string) => boolean = () =
 }
 
 /** US-1.4 | AC-1: the inline code spans of `text` between `start` and `end`. */
-function inlineCode(text: string, start: number, end: number): Array<[number, number]> {
+function inlineCode(
+  text: string,
+  start: number,
+  end: number,
+): Array<[number, number]> {
   const runs = [...text.slice(start, end).matchAll(/`+/g)];
   const spans: Array<[number, number]> = [];
   for (let k = 0; k < runs.length; k++) {
     let m = k + 1;
     while (m < runs.length && runs[m][0].length !== runs[k][0].length) m++;
     if (m < runs.length) {
-      spans.push([start + (runs[k].index ?? 0), start + (runs[m].index ?? 0) + runs[m][0].length]);
+      spans.push([
+        start + (runs[k].index ?? 0),
+        start + (runs[m].index ?? 0) + runs[m][0].length,
+      ]);
       k = m;
     }
   }
@@ -346,7 +405,10 @@ function inlineCode(text: string, start: number, end: number): Array<[number, nu
 }
 
 /** US-1.4 | AC-2: whether `pos` lies in one of the sorted `ranges`. */
-export function inRanges(ranges: Array<[number, number]>, pos: number): boolean {
+export function inRanges(
+  ranges: Array<[number, number]>,
+  pos: number,
+): boolean {
   let lo = 0;
   let hi = ranges.length - 1;
   while (lo <= hi) {
@@ -388,7 +450,7 @@ export function isAssetFilename(name: string): boolean {
 export function encodeAssetPath(path: string): string {
   return path
     .split('/')
-    .map(part => encodeURIComponent(part))
+    .map((part) => encodeURIComponent(part))
     .join('/');
 }
 
@@ -443,7 +505,8 @@ export function tidyBlankLines(text: string): string {
       return;
     }
     const isHeading = matchHeading(raw) !== null;
-    if (out.length > 0 && (isHeading || (pendingEmpty && !afterHeading))) out.push('');
+    if (out.length > 0 && (isHeading || (pendingEmpty && !afterHeading)))
+      out.push('');
     out.push(raw);
     afterHeading = isHeading;
     pendingEmpty = false;
@@ -460,7 +523,7 @@ export function decodeLink(text: string): string {
   try {
     return decodeURIComponent(text);
   } catch {
-    return text.replace(/(?:%[0-9A-Fa-f]{2})+/g, run => {
+    return text.replace(/(?:%[0-9A-Fa-f]{2})+/g, (run) => {
       try {
         return decodeURIComponent(run);
       } catch {
@@ -494,7 +557,10 @@ const BLOCK_START: RegExp[] = [
  * indented code. An empty result is one (empty) paragraph.
  */
 export function isOneParagraph(text: string): boolean {
-  const lines = text.split('\n').map(line => line.replace(/\r$/, '')).filter(line => matchHeading(line) === null);
+  const lines = text
+    .split('\n')
+    .map((line) => line.replace(/\r$/, ''))
+    .filter((line) => matchHeading(line) === null);
   let start = 0;
   let end = lines.length;
   while (start < end && lines[start].trim() === '') start++;
@@ -502,9 +568,10 @@ export function isOneParagraph(text: string): boolean {
   return lines.slice(start, end).every((line, index) => {
     if (line.trim() === '') return false;
     if (index === 0 && /^(?: {4}|\t)/.test(line)) return false;
-    if (/^ {0,3}</.test(line) && !/^[ \t]*<!--.*-->[ \t]*$/.test(line)) return false;
+    if (/^ {0,3}</.test(line) && !/^[ \t]*<!--.*-->[ \t]*$/.test(line))
+      return false;
     if (splitQuote(line, 1).depth > 0 || FENCE.test(line)) return false;
-    return !BLOCK_START.some(rule => rule.test(line));
+    return !BLOCK_START.some((rule) => rule.test(line));
   });
 }
 
@@ -514,6 +581,11 @@ export function isOneParagraph(text: string): boolean {
  * embed in a sentence.
  */
 export function holdsSentence(line: string): boolean {
-  const body = splitQuote(line).body.replace(/^[ \t]*(?:[-*+]|\d{1,9}[.)])[ \t]+/, '');
-  return body.replace(/!\[\[[^\]]+\]\]|!\[[^\]]*\]\([^)]*\)/g, '').trim() !== '';
+  const body = splitQuote(line).body.replace(
+    /^[ \t]*(?:[-*+]|\d{1,9}[.)])[ \t]+/,
+    '',
+  );
+  return (
+    body.replace(/!\[\[[^\]]+\]\]|!\[[^\]]*\]\([^)]*\)/g, '').trim() !== ''
+  );
 }

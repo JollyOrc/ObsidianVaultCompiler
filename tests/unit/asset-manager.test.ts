@@ -9,9 +9,9 @@
  * the canonical implementation of these behaviours.
  */
 
-import { describe, it } from 'vitest';
+import {describe, it} from 'vitest';
 import assert from 'node:assert/strict';
-import { InMemoryVaultCompiler } from '../../plugin/src/compiler.ts';
+import {InMemoryVaultCompiler} from '../../plugin/src/compiler.ts';
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -27,43 +27,64 @@ function compile(files: Record<string, string>, start = 'index.md') {
 
 describe('asset copy — file types', () => {
   it('copies a PNG image and rewrites the reference to assets/filename.png', () => {
-    const r = compile({ 'index.md': '![alt](photo.png)\n', 'photo.png': 'binary' });
+    const r = compile({
+      'index.md': '![alt](photo.png)\n',
+      'photo.png': 'binary',
+    });
     assert.match(r.content, /assets\/photo\.png/);
     assert.equal(r.stats.assetsCopied, 1);
   });
 
   it('copies a PDF and rewrites the reference to assets/filename.pdf', () => {
-    const r = compile({ 'index.md': '[Report](report.pdf)\n', 'report.pdf': 'binary' });
+    const r = compile({
+      'index.md': '[Report](report.pdf)\n',
+      'report.pdf': 'binary',
+    });
     assert.match(r.content, /assets\/report\.pdf/);
     assert.equal(r.stats.assetsCopied, 1);
   });
 
   it('copies an MP3 audio file and rewrites the reference', () => {
-    const r = compile({ 'index.md': '![audio](narration.mp3)\n', 'narration.mp3': 'binary' });
+    const r = compile({
+      'index.md': '![audio](narration.mp3)\n',
+      'narration.mp3': 'binary',
+    });
     assert.match(r.content, /assets\/narration\.mp3/);
     assert.equal(r.stats.assetsCopied, 1);
   });
 
   it('copies an MP4 video file and rewrites the reference', () => {
-    const r = compile({ 'index.md': '![video](demo.mp4)\n', 'demo.mp4': 'binary' });
+    const r = compile({
+      'index.md': '![video](demo.mp4)\n',
+      'demo.mp4': 'binary',
+    });
     assert.match(r.content, /assets\/demo\.mp4/);
     assert.equal(r.stats.assetsCopied, 1);
   });
 
   it('copies a generic binary file and rewrites the reference', () => {
-    const r = compile({ 'index.md': '[Download](data.zip)\n', 'data.zip': 'binary' });
+    const r = compile({
+      'index.md': '[Download](data.zip)\n',
+      'data.zip': 'binary',
+    });
     assert.match(r.content, /assets\/data\.zip/);
     assert.equal(r.stats.assetsCopied, 1);
   });
 
   it('copies a JPEG image and rewrites the reference', () => {
-    const r = compile({ 'index.md': '![shot](photo.jpg)\n', 'photo.jpg': 'binary' });
+    const r = compile({
+      'index.md': '![shot](photo.jpg)\n',
+      'photo.jpg': 'binary',
+    });
     assert.match(r.content, /assets\/photo\.jpg/);
     assert.equal(r.stats.assetsCopied, 1);
   });
 
   it('copies an SVG image and rewrites the reference', () => {
-    const r = compile({ 'index.md': '![diagram](arch.svg)\n', 'arch.svg': '<svg/>' });
+    const r = compile({
+      'index.md': '![diagram](arch.svg)\n',
+      'arch.svg': '<svg/>',
+    });
     assert.match(r.content, /assets\/arch\.svg/);
     assert.equal(r.stats.assetsCopied, 1);
   });
@@ -81,11 +102,19 @@ describe('asset deduplication — same source path', () => {
     };
     const r = compile(files);
     assert.equal(r.stats.assetsCopied, 1, 'should copy the asset only once');
-    assert.equal(r.stats.assetsDeduplicated, 1, 'should record one deduplication');
+    assert.equal(
+      r.stats.assetsDeduplicated,
+      1,
+      'should record one deduplication',
+    );
     // Both image references should point to the same assets/ path
-    const refs = [...r.content.matchAll(/assets\/[^\s)'"]+/g)].map(m => m[0]);
+    const refs = [...r.content.matchAll(/assets\/[^\s)'"]+/g)].map((m) => m[0]);
     assert.ok(refs.length >= 2, 'expected two image references in output');
-    assert.equal(refs[0], refs[1], 'both references should resolve to the same asset path');
+    assert.equal(
+      refs[0],
+      refs[1],
+      'both references should resolve to the same asset path',
+    );
   });
 
   it('does not create a second output file for the same source referenced twice', () => {
@@ -113,7 +142,11 @@ describe('asset collision handling — same basename, different paths', () => {
       'folder-b/map.png': 'binary-b',
     };
     const r = compile(files);
-    assert.equal(r.stats.assetsCopied, 2, 'both distinct sources should be copied');
+    assert.equal(
+      r.stats.assetsCopied,
+      2,
+      'both distinct sources should be copied',
+    );
     assert.match(r.content, /assets\/map\.png/);
     assert.match(r.content, /assets\/map_1\.png/);
   });
@@ -127,7 +160,9 @@ describe('asset collision handling — same basename, different paths', () => {
     };
     const r = compile(files);
     assert.equal(r.stats.assetsCopied, 3);
-    const paths = new Set([...r.content.matchAll(/assets\/[^\s)'"]+/g)].map(m => m[0]));
+    const paths = new Set(
+      [...r.content.matchAll(/assets\/[^\s)'"]+/g)].map((m) => m[0]),
+    );
     assert.equal(paths.size, 3, 'each collision should produce a unique path');
   });
 
@@ -157,7 +192,11 @@ describe('asset copy — idempotency', () => {
     };
     const r = compile(files);
     // sourceToAssetMap should contain exactly one entry
-    assert.equal(r.stats.assetsCopied, 1, 'only one physical copy should be made');
+    assert.equal(
+      r.stats.assetsCopied,
+      1,
+      'only one physical copy should be made',
+    );
   });
 });
 
@@ -173,7 +212,11 @@ describe('asset deduplication — reuse is recorded in stats', () => {
     };
     const r = compile(files);
     assert.equal(r.stats.assetsCopied, 1);
-    assert.equal(r.stats.assetsDeduplicated, 2, 'two reuses expected (second and third reference)');
+    assert.equal(
+      r.stats.assetsDeduplicated,
+      2,
+      'two reuses expected (second and third reference)',
+    );
   });
 });
 

@@ -6,11 +6,13 @@
  * written the new version to package.json. Sets `version` in manifest.json and
  * adds `<version>: <minAppVersion>` to versions.json.
  */
-import { readFileSync, writeFileSync } from 'node:fs';
+import {readFileSync, writeFileSync} from 'node:fs';
 
 const targetVersion = process.env.npm_package_version;
 if (!targetVersion) {
-  console.error('version-bump.mjs: npm_package_version is not set; run it through npm.');
+  console.error(
+    'version-bump.mjs: npm_package_version is not set; run it through npm.',
+  );
   process.exit(1);
 }
 

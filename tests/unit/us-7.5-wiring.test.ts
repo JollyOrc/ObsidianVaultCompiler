@@ -5,9 +5,9 @@
  * Red until US-7.5 is implemented (G2, 2026-11-26).
  */
 
-import { describe, it } from 'vitest';
+import {describe, it} from 'vitest';
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
+import {existsSync, readFileSync} from 'node:fs';
 
 const read = (name: string): string => {
   const url = new URL(`../../plugin/src/${name}`, import.meta.url);
@@ -34,7 +34,10 @@ describe('US-7.5 AC-1: all three entry points read the note target', () => {
 
 describe('US-7.5 AC-3: the dialog', () => {
   it('passes fromNote to settingsAfterCompile', () => {
-    assert.match(flat(read('compile-dialog.ts')), /settingsAfterCompile\([^)]*,[^)]*,[^)]+\)/);
+    assert.match(
+      flat(read('compile-dialog.ts')),
+      /settingsAfterCompile\([^)]*,[^)]*,[^)]+\)/,
+    );
   });
   it('says the info line from the string table', () => {
     assert.match(read('strings.ts'), /Output from the note's properties/);
@@ -56,11 +59,15 @@ describe('US-7.5 AC-5: the menu "Compile target…"', () => {
     assert.match(strings, /Compile target…/);
     assert.match(strings, /Compile target of "\$\{[^}]+\}": the settings/);
     assert.match(strings, /Could not set the compile target: /);
-    for (const word of ['Save', 'Clear', 'Cancel']) assert.match(strings, new RegExp(`'${word}'`));
+    for (const word of ['Save', 'Clear', 'Cancel'])
+      assert.match(strings, new RegExp(`'${word}'`));
   });
   it('the file menu of a .md note gets a second item that opens the target dialog', () => {
     const main = flat(read('main.ts'));
-    assert.match(main, /setTitle\(STRINGS\.menus\.compileTarget\)[\s\S]{0,300}new \w*Target\w*\(/);
+    assert.match(
+      main,
+      /setTitle\(STRINGS\.menus\.compileTarget\)[\s\S]{0,300}new \w*Target\w*\(/,
+    );
     assert.match(main, /extension\.toLowerCase\(\) === 'md'/);
   });
   it('the dialog file exists, keys go through dialogKey-style Enter/Escape (SCAR-013)', () => {
@@ -87,7 +94,10 @@ describe('US-7.5 AC-6, AC-7: the one write', () => {
 // survived — the text checks did not look at the order inside Save (SCAR-023).
 describe('US-7.5 AC-5: Save checks before it writes', () => {
   it('save(): noteTargetRefusal first; a refusal is shown and returns before write()', () => {
-    const text = readFileSync(new URL('../../plugin/src/compile-target-dialog.ts', import.meta.url), 'utf8');
+    const text = readFileSync(
+      new URL('../../plugin/src/compile-target-dialog.ts', import.meta.url),
+      'utf8',
+    );
     const start = text.indexOf('private async save()');
     assert.ok(start >= 0, 'save() exists');
     const body = text.slice(start, text.indexOf('\n  }\n', start));

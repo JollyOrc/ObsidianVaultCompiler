@@ -21,9 +21,9 @@
  * itself — headings brought in by prior embeds do not count.
  */
 
-import { describe, it } from 'vitest';
+import {describe, it} from 'vitest';
 import assert from 'node:assert/strict';
-import { InMemoryVaultCompiler } from '../../plugin/src/compiler.ts';
+import {InMemoryVaultCompiler} from '../../plugin/src/compiler.ts';
 
 // ---------------------------------------------------------------------------
 // Helper
@@ -41,7 +41,9 @@ function compile(
   entry: string,
   normalise = true,
 ) {
-  return new InMemoryVaultCompiler(files, { normaliseHeadings: normalise }).compile(entry);
+  return new InMemoryVaultCompiler(files, {
+    normaliseHeadings: normalise,
+  }).compile(entry);
 }
 
 // ---------------------------------------------------------------------------
@@ -137,8 +139,8 @@ describe('preamble injection: AC-2 no-prefix preamble — last output heading + 
       'Appendix.md': 'Appendix text only.',
     };
     const result = compile(files, 'index.md');
-    assert.match(result.content, /^## Section/m);   // prefix depth 2 → title h2
-    assert.match(result.content, /^### Details/m);  // source h1 → output h3 (h2+1)
+    assert.match(result.content, /^## Section/m); // prefix depth 2 → title h2
+    assert.match(result.content, /^### Details/m); // source h1 → output h3 (h2+1)
     assert.match(result.content, /^#### Appendix/m); // last output heading h3 → title h4
   });
 });
@@ -250,8 +252,14 @@ describe('preamble injection: AC-5 preamble text preserved in correct position',
     const titleIdx = result.content.indexOf('## Section');
     const preambleIdx = result.content.indexOf('Introductory prose.');
     const internalIdx = result.content.indexOf('### First Heading');
-    assert.ok(titleIdx < preambleIdx, 'injected title must come before preamble text');
-    assert.ok(preambleIdx < internalIdx, 'preamble text must come before first internal heading');
+    assert.ok(
+      titleIdx < preambleIdx,
+      'injected title must come before preamble text',
+    );
+    assert.ok(
+      preambleIdx < internalIdx,
+      'preamble text must come before first internal heading',
+    );
   });
 
   it('multi-paragraph preamble text is fully preserved', () => {
@@ -348,7 +356,9 @@ describe('preamble injection: AC-7 h6 ceiling clamping', () => {
     const result = compile(files, 'index.md');
     assert.ok(result.warnings.length > 0, 'expected at least one warning');
     assert.ok(
-      result.warningDetails.some(d => d.message.toLowerCase().includes('clamp')),
+      result.warningDetails.some((d) =>
+        d.message.toLowerCase().includes('clamp'),
+      ),
       'WarningDetail message should mention clamping',
     );
   });
@@ -423,8 +433,10 @@ describe('preamble injection: AC-9 nested preamble embeds use output heading lev
      */
     const files = {
       'index.md': '![[2.2.2 Third-Level.md]]',
-      '2.2.2 Third-Level.md': 'Some text\n# Heading\n![[Detailbit.md]]\nSome more text',
-      'Detailbit.md': 'Some text inside\nSome more text inside\n# Heading inside Detail\nlast text',
+      '2.2.2 Third-Level.md':
+        'Some text\n# Heading\n![[Detailbit.md]]\nSome more text',
+      'Detailbit.md':
+        'Some text inside\nSome more text inside\n# Heading inside Detail\nlast text',
     };
     const result = compile(files, 'index.md');
     assert.match(result.content, /^### Third-Level/m);
@@ -459,8 +471,8 @@ describe('preamble injection: AC-10 only original headings count', () => {
       'Notes.md': 'Just notes.',
     };
     const result = compile(files, 'index.md');
-    assert.match(result.content, /^### Deep/m);    // Deep.md itself starts with heading → normal
-    assert.match(result.content, /^# Notes/m);     // no original heading in index.md → h1
+    assert.match(result.content, /^### Deep/m); // Deep.md itself starts with heading → normal
+    assert.match(result.content, /^# Notes/m); // no original heading in index.md → h1
   });
 
   it('only the LAST original heading above the embed point is used', () => {
@@ -486,19 +498,25 @@ describe('preamble injection: AC-10 only original headings count', () => {
 describe('preamble injection: title rule', () => {
   it('keeps hyphens and underscores and upper-cases only the first character', () => {
     /** US-6.4 | Title rule: `1.2 my-file_name.md` → `My-file_name`. */
-    const result = compile({
-      'index.md': '![[1.2 my-file_name.md]]',
-      '1.2 my-file_name.md': 'text',
-    }, 'index.md');
+    const result = compile(
+      {
+        'index.md': '![[1.2 my-file_name.md]]',
+        '1.2 my-file_name.md': 'text',
+      },
+      'index.md',
+    );
     assert.match(result.content, /^## My-file_name$/m);
   });
 
   it('does not title-case later words', () => {
     /** US-6.4 | Title rule: `The Songbook (music spells).md` stays as written. */
-    const result = compile({
-      'index.md': '![[The Songbook (music spells).md]]',
-      'The Songbook (music spells).md': 'text',
-    }, 'index.md');
+    const result = compile(
+      {
+        'index.md': '![[The Songbook (music spells).md]]',
+        'The Songbook (music spells).md': 'text',
+      },
+      'index.md',
+    );
     assert.match(result.content, /^# The Songbook \(music spells\)$/m);
   });
 });

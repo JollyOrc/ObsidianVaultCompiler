@@ -15,22 +15,25 @@
  * InMemoryVaultCompiler so the tests run without any Obsidian runtime.
  */
 
-import { describe, it, beforeAll } from 'vitest';
+import {describe, it, beforeAll} from 'vitest';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync } from 'node:fs';
-import { join, resolve } from 'node:path';
-import { InMemoryVaultCompiler } from '../../plugin/src/compiler.ts';
-import type { CompileResult } from '../../plugin/src/compiler.ts';
+import {readFileSync, readdirSync} from 'node:fs';
+import {join, resolve} from 'node:path';
+import {InMemoryVaultCompiler} from '../../plugin/src/compiler.ts';
+import type {CompileResult} from '../../plugin/src/compiler.ts';
 
 // ---------------------------------------------------------------------------
 // Load the fixture vault from disk into an in-memory file map
 // ---------------------------------------------------------------------------
 
-const VAULT_DIR = resolve(new URL('../../', import.meta.url).pathname, 'tests/fixtures/basic-vault');
+const VAULT_DIR = resolve(
+  new URL('../../', import.meta.url).pathname,
+  'tests/fixtures/basic-vault',
+);
 
 function loadVault(dir: string): Record<string, string> {
   const files: Record<string, string> = {};
-  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+  for (const entry of readdirSync(dir, {withFileTypes: true})) {
     if (entry.isFile()) {
       const path = join(dir, entry.name);
       files[entry.name] = readFileSync(path, 'utf8');
@@ -178,10 +181,22 @@ describe('fixture vault — integration', () => {
 
   describe('stats completeness', () => {
     it('result.stats has all required fields', () => {
-      assert.ok(typeof result.stats.filesProcessed === 'number', 'filesProcessed missing');
-      assert.ok(typeof result.stats.assetsCopied === 'number', 'assetsCopied missing');
-      assert.ok(typeof result.stats.assetsDeduplicated === 'number', 'assetsDeduplicated missing');
-      assert.ok(typeof result.stats.missingReferences === 'number', 'missingReferences missing');
+      assert.ok(
+        typeof result.stats.filesProcessed === 'number',
+        'filesProcessed missing',
+      );
+      assert.ok(
+        typeof result.stats.assetsCopied === 'number',
+        'assetsCopied missing',
+      );
+      assert.ok(
+        typeof result.stats.assetsDeduplicated === 'number',
+        'assetsDeduplicated missing',
+      );
+      assert.ok(
+        typeof result.stats.missingReferences === 'number',
+        'missingReferences missing',
+      );
     });
 
     it('filesProcessed is at least 3 (index2compile + A + B)', () => {
@@ -202,7 +217,9 @@ describe('fixture vault — ToC order', () => {
 
   beforeAll(() => {
     const orderedFiles = loadVault(VAULT_DIR);
-    orderedResult = new InMemoryVaultCompiler(orderedFiles).compile('index2compile.md');
+    orderedResult = new InMemoryVaultCompiler(orderedFiles).compile(
+      'index2compile.md',
+    );
   });
 
   it('content from A.md appears before content from B.md in the output', () => {
@@ -212,7 +229,10 @@ describe('fixture vault — ToC order', () => {
     const posB = orderedResult.content.indexOf('Hello from B.');
     assert.ok(posA !== -1, 'A.md heading not found in output');
     assert.ok(posB !== -1, 'B.md prose not found in output');
-    assert.ok(posA < posB, `A section (pos ${posA}) should precede B prose (pos ${posB})`);
+    assert.ok(
+      posA < posB,
+      `A section (pos ${posA}) should precede B prose (pos ${posB})`,
+    );
   });
 
   it('region-map.md content appears after A and B content in the output', () => {
@@ -221,7 +241,10 @@ describe('fixture vault — ToC order', () => {
     // US-6.1 title rule (2026-10-27): hyphens are kept, so `region-map.md` → `Region-map`.
     const posMap = orderedResult.content.indexOf('## Region-map');
     assert.ok(posMap !== -1, 'region-map.md heading not found in output');
-    assert.ok(posB < posMap, `B content (pos ${posB}) should precede region-map (pos ${posMap})`);
+    assert.ok(
+      posB < posMap,
+      `B content (pos ${posB}) should precede region-map (pos ${posMap})`,
+    );
   });
 
   it('filesProcessed accounts for successfully embedded files', () => {
@@ -243,7 +266,9 @@ describe('fixture vault — asset handling', () => {
 
   beforeAll(() => {
     const assetFiles = loadVault(VAULT_DIR);
-    assetResult = new InMemoryVaultCompiler(assetFiles).compile('index2compile.md');
+    assetResult = new InMemoryVaultCompiler(assetFiles).compile(
+      'index2compile.md',
+    );
   });
 
   it('stats.assetsCopied is at least 1 (media.png is referenced)', () => {
@@ -264,7 +289,9 @@ describe('fixture vault — asset handling', () => {
 
   it('assetsDeduplicated is consistent with reference count (≥ 0, ≤ refs − 1)', () => {
     // media.png is referenced at least once; dedup count cannot exceed refs − 1
-    const refs = (assetResult.content.match(/assets\/media(?:_\d+)?\.png/g) ?? []).length;
+    const refs = (
+      assetResult.content.match(/assets\/media(?:_\d+)?\.png/g) ?? []
+    ).length;
     assert.ok(
       assetResult.stats.assetsDeduplicated >= 0,
       'assetsDeduplicated must not be negative',
@@ -287,7 +314,9 @@ describe('fixture vault — internal link rewriting', () => {
 
   beforeAll(() => {
     const linkFiles = loadVault(VAULT_DIR);
-    linkResult = new InMemoryVaultCompiler(linkFiles).compile('index2compile.md');
+    linkResult = new InMemoryVaultCompiler(linkFiles).compile(
+      'index2compile.md',
+    );
   });
 
   it('no raw [[...]] wiki link syntax survives in the output', () => {
@@ -300,7 +329,11 @@ describe('fixture vault — internal link rewriting', () => {
 
   it('the [[B]] wiki link from A.md becomes an anchor link in the output', () => {
     // A.md contains "- [[B]]"; after compilation this should be an anchor
-    assert.doesNotMatch(linkResult.content, /\[\[B\]\]/, '[[B]] was not rewritten');
+    assert.doesNotMatch(
+      linkResult.content,
+      /\[\[B\]\]/,
+      '[[B]] was not rewritten',
+    );
     assert.match(
       linkResult.content,
       /\]\(#b(?:-\S+)?\)/i,
@@ -314,7 +347,7 @@ describe('fixture vault — internal link rewriting', () => {
     assert.equal(
       mdHrefLinks.length,
       0,
-      `found ${mdHrefLinks.length} unconverted .md href(s): ${mdHrefLinks.map(m => m[1]).join(', ')}`,
+      `found ${mdHrefLinks.length} unconverted .md href(s): ${mdHrefLinks.map((m) => m[1]).join(', ')}`,
     );
   });
 });
@@ -342,8 +375,12 @@ describe('fixture vault — TextMapper block handling', () => {
   });
 
   it('output contains either a PNG image reference or a TextMapper warning comment — not both, not neither', () => {
-    const hasPng = /!\[.*?\]\(assets\/textmapper\/[^)]+\.png\)/.test(tmResult.content);
-    const hasPlaceholder = /<!--.*?Warning.*?TextMapper.*?-->/.test(tmResult.content);
+    const hasPng = /!\[.*?\]\(assets\/textmapper\/[^)]+\.png\)/.test(
+      tmResult.content,
+    );
+    const hasPlaceholder = /<!--.*?Warning.*?TextMapper.*?-->/.test(
+      tmResult.content,
+    );
     assert.ok(
       hasPng || hasPlaceholder,
       'expected either a PNG reference or a TextMapper warning comment in output',
@@ -356,12 +393,20 @@ describe('fixture vault — TextMapper block handling', () => {
 
   it('when no renderer is configured, stats.mapsRendered is 0 and a placeholder is present', () => {
     // InMemoryVaultCompiler constructed without a renderer option → placeholder path
-    const hasPlaceholder = /<!--.*?Warning.*?TextMapper.*?-->/.test(tmResult.content);
+    const hasPlaceholder = /<!--.*?Warning.*?TextMapper.*?-->/.test(
+      tmResult.content,
+    );
     if (hasPlaceholder) {
       // We are on the placeholder path — verify mapsRendered
-      const mapsRendered = (tmResult.stats as Record<string, unknown>)['mapsRendered'];
+      const mapsRendered = (tmResult.stats as Record<string, unknown>)[
+        'mapsRendered'
+      ];
       if (mapsRendered !== undefined) {
-        assert.equal(mapsRendered, 0, 'expected mapsRendered to be 0 when no renderer is configured');
+        assert.equal(
+          mapsRendered,
+          0,
+          'expected mapsRendered to be 0 when no renderer is configured',
+        );
       }
       // Placeholder confirmed — test passes
     } else {

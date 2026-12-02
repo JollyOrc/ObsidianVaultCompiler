@@ -1,11 +1,12 @@
-import { describe, it } from 'vitest';
+import {describe, it} from 'vitest';
 import assert from 'node:assert/strict';
-import { InMemoryVaultCompiler } from '../../plugin/src/compiler.ts';
+import {InMemoryVaultCompiler} from '../../plugin/src/compiler.ts';
 
 describe('basic vault compilation', () => {
   const files = {
     'index2compile.md': '# Index\n- ![[A.md]]\n- ![[B.md]]\n- ![[media.png]]\n',
-    'A.md': '# A\nThis is the A section.\nSee [details](B.md) for more information.\n',
+    'A.md':
+      '# A\nThis is the A section.\nSee [details](B.md) for more information.\n',
     'B.md': '# B\nHello from B.\nThis is additional B content.\n',
     'media.png': 'binary',
   };
@@ -109,7 +110,10 @@ describe('nested ToC expansion', () => {
       'chapter2.md': '# Chapter 2\nMD link chapter two.\n',
     };
     const result = new InMemoryVaultCompiler(files).compile('index.md');
-    assert.match(result.content, /MD link chapter one\.[\s\S]*MD link chapter two\./);
+    assert.match(
+      result.content,
+      /MD link chapter one\.[\s\S]*MD link chapter two\./,
+    );
     assert.doesNotMatch(result.content, /\[Ch 1\]\(/);
   });
 
@@ -169,7 +173,10 @@ describe('warning comment formats', () => {
       'corrupt.md': 'start\x00\x01\x02end',
     };
     const result = new InMemoryVaultCompiler(files).compile('index.md');
-    assert.match(result.content, /<!-- Warning: Unreadable file: corrupt\.md -->/);
+    assert.match(
+      result.content,
+      /<!-- Warning: Unreadable file: corrupt\.md -->/,
+    );
   });
 });
 
@@ -214,12 +221,18 @@ describe('compilation statistics', () => {
   });
 
   it('result.stats contains all required top-level fields', () => {
-    const files = { 'index.md': '# Index\n' };
+    const files = {'index.md': '# Index\n'};
     const result = new InMemoryVaultCompiler(files).compile('index.md');
     assert.ok('filesProcessed' in result.stats, 'missing stats.filesProcessed');
     assert.ok('assetsCopied' in result.stats, 'missing stats.assetsCopied');
-    assert.ok('assetsDeduplicated' in result.stats, 'missing stats.assetsDeduplicated');
-    assert.ok('missingReferences' in result.stats, 'missing stats.missingReferences');
+    assert.ok(
+      'assetsDeduplicated' in result.stats,
+      'missing stats.assetsDeduplicated',
+    );
+    assert.ok(
+      'missingReferences' in result.stats,
+      'missing stats.missingReferences',
+    );
     // TextMapper stats — added by T-4.1 / ADR-013:
     // assert.ok('mapsRendered' in result.stats, 'missing stats.mapsRendered');
     // assert.ok('mapsDeduplicated' in result.stats, 'missing stats.mapsDeduplicated');
@@ -240,8 +253,13 @@ describe('repeated non-circular file embedding', () => {
     };
     const result = new InMemoryVaultCompiler(files).compile('index.md');
     // "Unique content of A." should appear twice — once per ToC entry.
-    const occurrences = (result.content.match(/Unique content of A\./g) ?? []).length;
-    assert.equal(occurrences, 2, `expected 2 embeddings of A, got ${occurrences}`);
+    const occurrences = (result.content.match(/Unique content of A\./g) ?? [])
+      .length;
+    assert.equal(
+      occurrences,
+      2,
+      `expected 2 embeddings of A, got ${occurrences}`,
+    );
   });
 
   it('after a circular chain unwinds, the same file is embedded again in a fresh ToC entry', () => {
@@ -258,7 +276,10 @@ describe('repeated non-circular file embedding', () => {
     assert.match(result.content, /<!-- Circular dependency avoided: A\.md -->/);
     // Content of A must appear at least twice (both ToC entries)
     const aCount = (result.content.match(/Content of A\./g) ?? []).length;
-    assert.ok(aCount >= 2, `expected Content of A at least twice, got ${aCount}`);
+    assert.ok(
+      aCount >= 2,
+      `expected Content of A at least twice, got ${aCount}`,
+    );
   });
 
   it('a file embedded inside a child is also embedded at its own direct ToC entry', () => {
@@ -271,6 +292,9 @@ describe('repeated non-circular file embedding', () => {
     };
     const result = new InMemoryVaultCompiler(files).compile('index.md');
     const bCount = (result.content.match(/B body\./g) ?? []).length;
-    assert.ok(bCount >= 2, `expected B body to appear at least twice (via A and directly), got ${bCount}`);
+    assert.ok(
+      bCount >= 2,
+      `expected B body to appear at least twice (via A and directly), got ${bCount}`,
+    );
   });
 });

@@ -10,9 +10,9 @@
  * import those functions directly.
  */
 
-import { describe, it } from 'vitest';
+import {describe, it} from 'vitest';
 import assert from 'node:assert/strict';
-import { InMemoryVaultCompiler } from '../../plugin/src/compiler.ts';
+import {InMemoryVaultCompiler} from '../../plugin/src/compiler.ts';
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -153,10 +153,13 @@ describe('resolveMagicLink — bare filename search', () => {
       'bbb/ambiguous.md': '# B\n',
     };
     const result = new InMemoryVaultCompiler(files).compile('index.md');
-    const hasAmbiguityWarning = result.warnings.some(w =>
+    const hasAmbiguityWarning = result.warnings.some((w) =>
       /[Aa]mbiguous|multiple|more than one/i.test(w),
     );
-    assert.ok(hasAmbiguityWarning, `expected an ambiguity warning, got: ${JSON.stringify(result.warnings)}`);
+    assert.ok(
+      hasAmbiguityWarning,
+      `expected an ambiguity warning, got: ${JSON.stringify(result.warnings)}`,
+    );
   });
 
   it('emits a missing-reference warning when no file matches the bare filename', () => {
@@ -248,7 +251,8 @@ describe('URL-encoded anchors — options.resolve path (regression for v0.6.2 bu
     return (raw: string, _currentFile: string) => {
       const base = raw.split('#')[0].trim();
       const found = Object.keys(files).find(
-        k => k === base || k.endsWith('/' + base) || k.split('/').pop() === base,
+        (k) =>
+          k === base || k.endsWith('/' + base) || k.split('/').pop() === base,
       );
       return found ?? null;
     };
@@ -256,14 +260,22 @@ describe('URL-encoded anchors — options.resolve path (regression for v0.6.2 bu
 
   it('wiki embed: %20-encoded anchor resolves to the correct section via options.resolve', () => {
     const files = {
-      'notes.md': '# Main\n\n## Leaf Craft\n\nSpell content here.\n\n## Other\n\nOther content.',
+      'notes.md':
+        '# Main\n\n## Leaf Craft\n\nSpell content here.\n\n## Other\n\nOther content.',
       'index.md': '![[notes.md#Leaf%20Craft]]',
     };
-    const result = new InMemoryVaultCompiler(files, { resolve: makeResolver(files) })
-      .compile('index.md');
+    const result = new InMemoryVaultCompiler(files, {
+      resolve: makeResolver(files),
+    }).compile('index.md');
     assert.ok(result.content.includes('Leaf Craft'), 'heading preserved');
-    assert.ok(result.content.includes('Spell content here'), 'section body included');
-    assert.ok(!result.content.includes('Other content'), 'other section excluded');
+    assert.ok(
+      result.content.includes('Spell content here'),
+      'section body included',
+    );
+    assert.ok(
+      !result.content.includes('Other content'),
+      'other section excluded',
+    );
     assert.strictEqual(result.warnings.length, 0, 'no warnings');
   });
 
@@ -272,43 +284,59 @@ describe('URL-encoded anchors — options.resolve path (regression for v0.6.2 bu
       'notes.md': '# Main\n\n## Leaf Craft\n\nContent.',
       'index.md': '![[notes.md#Leaf%20Craft]]',
     };
-    const result = new InMemoryVaultCompiler(files, { resolve: makeResolver(files) })
-      .compile('index.md');
+    const result = new InMemoryVaultCompiler(files, {
+      resolve: makeResolver(files),
+    }).compile('index.md');
     assert.strictEqual(result.warnings.length, 0);
   });
 
   it('markdown embed: %20-encoded anchor resolves to the correct section via options.resolve', () => {
     const files = {
-      'notes.md': '# Main\n\n## Leaf Craft\n\nSpell content here.\n\n## Other\n\nOther content.',
+      'notes.md':
+        '# Main\n\n## Leaf Craft\n\nSpell content here.\n\n## Other\n\nOther content.',
       'index.md': '![](notes.md#Leaf%20Craft)',
     };
-    const result = new InMemoryVaultCompiler(files, { resolve: makeResolver(files) })
-      .compile('index.md');
+    const result = new InMemoryVaultCompiler(files, {
+      resolve: makeResolver(files),
+    }).compile('index.md');
     assert.ok(result.content.includes('Leaf Craft'), 'heading preserved');
-    assert.ok(result.content.includes('Spell content here'), 'section body included');
-    assert.ok(!result.content.includes('Other content'), 'other section excluded');
+    assert.ok(
+      result.content.includes('Spell content here'),
+      'section body included',
+    );
+    assert.ok(
+      !result.content.includes('Other content'),
+      'other section excluded',
+    );
     assert.strictEqual(result.warnings.length, 0, 'no warnings');
   });
 
   it('anchor with multiple encoded chars (%20 and %26) resolves correctly via options.resolve', () => {
     const files = {
-      'notes.md': '# Main\n\n## Swords & Shields\n\nCombat rules.\n\n## Other\n\nOther.',
+      'notes.md':
+        '# Main\n\n## Swords & Shields\n\nCombat rules.\n\n## Other\n\nOther.',
       'index.md': '![[notes.md#Swords%20%26%20Shields]]',
     };
-    const result = new InMemoryVaultCompiler(files, { resolve: makeResolver(files) })
-      .compile('index.md');
-    assert.ok(result.content.includes('Swords & Shields'), 'heading with & preserved');
+    const result = new InMemoryVaultCompiler(files, {
+      resolve: makeResolver(files),
+    }).compile('index.md');
+    assert.ok(
+      result.content.includes('Swords & Shields'),
+      'heading with & preserved',
+    );
     assert.ok(result.content.includes('Combat rules'), 'section body included');
     assert.strictEqual(result.warnings.length, 0, 'no warnings');
   });
 
   it('unencoded anchor still works via options.resolve (regression guard)', () => {
     const files = {
-      'notes.md': '# Main\n\n## Introduction\n\nIntro text.\n\n## Other\n\nOther.',
+      'notes.md':
+        '# Main\n\n## Introduction\n\nIntro text.\n\n## Other\n\nOther.',
       'index.md': '![[notes.md#Introduction]]',
     };
-    const result = new InMemoryVaultCompiler(files, { resolve: makeResolver(files) })
-      .compile('index.md');
+    const result = new InMemoryVaultCompiler(files, {
+      resolve: makeResolver(files),
+    }).compile('index.md');
     assert.ok(result.content.includes('Introduction'), 'heading preserved');
     assert.ok(result.content.includes('Intro text'), 'section body included');
     assert.strictEqual(result.warnings.length, 0, 'no warnings');

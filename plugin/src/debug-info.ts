@@ -7,7 +7,7 @@ export interface DebugFacts {
   obsidianVersion: string;
   /** The settings file's text, or null when there is none. */
   settingsText: string | null;
-  plugins: readonly { id: string; version: string }[];
+  plugins: readonly {id: string; version: string}[];
 }
 
 /**

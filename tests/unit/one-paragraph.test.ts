@@ -7,9 +7,9 @@
  * starts a block. One test per block start of the definition.
  */
 
-import { describe, it } from 'vitest';
+import {describe, it} from 'vitest';
 import assert from 'node:assert/strict';
-import { isOneParagraph } from '../../plugin/src/utils.ts';
+import {isOneParagraph} from '../../plugin/src/utils.ts';
 
 describe('US-1.6 Definitions: isOneParagraph', () => {
   const yes: Array<[string, string]> = [
@@ -20,7 +20,10 @@ describe('US-1.6 Definitions: isOneParagraph', () => {
     ['empty', ''],
     ['only headings', '# A\n\n## B'],
     ['empty lines at both ends', '\n\nWise words.\n\n'],
-    ['inline markup, links and an image in the text', '**Wise** [[Other]] and ![](pic.png) words.'],
+    [
+      'inline markup, links and an image in the text',
+      '**Wise** [[Other]] and ![](pic.png) words.',
+    ],
     ['an embed in the text', 'Wise ![[Fool]] words.'],
     ['a single comment line', 'Wise words.\n<!-- note to self -->'],
     ['a line with a hyphen inside', 'Wise - words.'],

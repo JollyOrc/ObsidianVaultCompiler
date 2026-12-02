@@ -1,9 +1,9 @@
-import { Notice, Plugin, TFile, apiVersion, normalizePath } from 'obsidian';
-import { InMemoryVaultCompiler } from './compiler.ts';
-import { completionNotice, parseListSetting } from './entries.ts';
-import { ObsidianLinkResolver } from './resolver.ts';
-import { ObsidianAssetManager } from './assets.ts';
-import { computeContentHash, splitFrontmatter } from './utils.ts';
+import {Notice, Plugin, TFile, apiVersion, normalizePath} from 'obsidian';
+import {InMemoryVaultCompiler} from './compiler.ts';
+import {completionNotice, parseListSetting} from './entries.ts';
+import {ObsidianLinkResolver} from './resolver.ts';
+import {ObsidianAssetManager} from './assets.ts';
+import {computeContentHash, splitFrontmatter} from './utils.ts';
 import {
   joinOutputPath,
   outputPathText,
@@ -12,16 +12,25 @@ import {
   type OutputLocationResult,
   foldersToIgnore,
 } from './output-location.ts';
-import { OutputWriter, type WriterFs } from './output-writer.ts';
-import { CompileDialog } from './compile-dialog.ts';
-import { CompileTargetDialog } from './compile-target-dialog.ts';
-import { effectiveTarget, noteTargetRefusal, readNoteTarget, type NoteTarget, type NoteTargetRequest } from './note-target.ts';
-import type { CompileRun } from './compile-dialog-rules.ts';
-import { debugInfo } from './debug-info.ts';
-import { failedNotice } from './notices.ts';
-import { DEFAULT_SETTINGS, type VaultCompilerSettings } from './settings-layout.ts';
-import { VaultCompilerSettingTab } from './settings-tab.ts';
-import { STRINGS } from './strings.ts';
+import {OutputWriter, type WriterFs} from './output-writer.ts';
+import {CompileDialog} from './compile-dialog.ts';
+import {CompileTargetDialog} from './compile-target-dialog.ts';
+import {
+  effectiveTarget,
+  noteTargetRefusal,
+  readNoteTarget,
+  type NoteTarget,
+  type NoteTargetRequest,
+} from './note-target.ts';
+import type {CompileRun} from './compile-dialog-rules.ts';
+import {debugInfo} from './debug-info.ts';
+import {failedNotice} from './notices.ts';
+import {
+  DEFAULT_SETTINGS,
+  type VaultCompilerSettings,
+} from './settings-layout.ts';
+import {VaultCompilerSettingTab} from './settings-tab.ts';
+import {STRINGS} from './strings.ts';
 import {
   getTextMapperPlugin,
   mapImageKey,
@@ -38,11 +47,14 @@ function isDesktopRuntime(): boolean {
 }
 
 /** Electron's renderer has Node's `require` on `window` (desktop only; not in the DOM types). */
-type NodeWindow = Window & { require?: (id: string) => unknown };
+type NodeWindow = Window & {require?: (id: string) => unknown};
 
 /** The part of Electron's `dialog` (from `@electron/remote`) the folder picker uses. */
 interface RemoteDialog {
-  showOpenDialog(options: { properties: string[]; title: string }): Promise<{ canceled: boolean; filePaths?: string[] }>;
+  showOpenDialog(options: {
+    properties: string[];
+    title: string;
+  }): Promise<{canceled: boolean; filePaths?: string[]}>;
 }
 
 export default class VaultCompilerPlugin extends Plugin {
@@ -63,7 +75,13 @@ export default class VaultCompilerPlugin extends Plugin {
     this.addCommand({
       id: 'compile-vault-dialog',
       name: STRINGS.commands.compileDialog,
-      callback: () => new CompileDialog(this.app, this, this.settingsRun(), 'settings').open(),
+      callback: () =>
+        new CompileDialog(
+          this.app,
+          this,
+          this.settingsRun(),
+          'settings',
+        ).open(),
     });
     this.addRibbonIcon('combine', STRINGS.commands.ribbon, () =>
       new CompileDialog(this.app, this, this.settingsRun(), 'settings').open(),
@@ -72,24 +90,31 @@ export default class VaultCompilerPlugin extends Plugin {
     this.registerEvent(
       this.app.workspace.on('file-menu', (menu, file) => {
         if (file instanceof TFile && file.extension.toLowerCase() === 'md') {
-          menu.addItem(item => {
+          menu.addItem((item) => {
             item
               .setTitle(STRINGS.menus.compileFromFile)
               .setIcon('document')
               .onClick(() => {
                 // US-7.2 | AC-3, US-7.4 AC-1: the dialog; the note is this run's starting file.
-                new CompileDialog(this.app, this, { ...this.settingsRun(), startingFile: file.path }, 'file-menu').open();
+                new CompileDialog(
+                  this.app,
+                  this,
+                  {...this.settingsRun(), startingFile: file.path},
+                  'file-menu',
+                ).open();
               });
           });
           // US-7.5 | AC-5: sets the note's compile-folder and compile-file.
-          menu.addItem(item => {
+          menu.addItem((item) => {
             item
               .setTitle(STRINGS.menus.compileTarget)
               .setIcon('target')
-              .onClick(() => new CompileTargetDialog(this.app, this, file).open());
+              .onClick(() =>
+                new CompileTargetDialog(this.app, this, file).open(),
+              );
           });
         }
-      })
+      }),
     );
 
     this.settingTab = new VaultCompilerSettingTab(this.app, this);
@@ -137,8 +162,10 @@ export default class VaultCompilerPlugin extends Plugin {
    */
   private getVaultRoot(): string | null {
     // Only the desktop FileSystemAdapter has getBasePath; checked before the call.
-    const adapter = this.app.vault.adapter as { getBasePath?: () => string };
-    return typeof adapter.getBasePath === 'function' ? adapter.getBasePath() : null;
+    const adapter = this.app.vault.adapter as {getBasePath?: () => string};
+    return typeof adapter.getBasePath === 'function'
+      ? adapter.getBasePath()
+      : null;
   }
 
   /**
@@ -146,7 +173,9 @@ export default class VaultCompilerPlugin extends Plugin {
    */
   private getNodeFs(): WriterFs | null {
     // isDesktopRuntime() has just checked that `require` exists.
-    return isDesktopRuntime() ? ((window as NodeWindow).require!('fs') as WriterFs) : null;
+    return isDesktopRuntime()
+      ? ((window as NodeWindow).require!('fs') as WriterFs)
+      : null;
   }
 
   /**
@@ -159,7 +188,7 @@ export default class VaultCompilerPlugin extends Plugin {
       startingFile,
       configDir: this.app.vault.configDir,
       vaultRoot: fs ? this.getVaultRoot() : null,
-      folderExists: absolute => fs !== null && fs.existsSync(absolute),
+      folderExists: (absolute) => fs !== null && fs.existsSync(absolute),
     };
   }
 
@@ -167,7 +196,9 @@ export default class VaultCompilerPlugin extends Plugin {
    * US-0.3 | AC-OL-1 to AC-OL-6: Resolves the configured folder and filename
    * into the output location of this compile, or the reason to refuse it.
    */
-  resolveOutputLocation(run: CompileRun = this.settingsRun()): OutputLocationResult {
+  resolveOutputLocation(
+    run: CompileRun = this.settingsRun(),
+  ): OutputLocationResult {
     return resolveOutputLocation({
       ...this.locationRequest(run.startingFile),
       folder: run.outputFolder,
@@ -181,8 +212,10 @@ export default class VaultCompilerPlugin extends Plugin {
    */
   async readStartingNoteTarget(path: string): Promise<NoteTarget> {
     const file = this.app.vault.getAbstractFileByPath(path);
-    if (!(file instanceof TFile)) return { problems: [] };
-    return readNoteTarget(splitFrontmatter(await this.app.vault.read(file)).yaml);
+    if (!(file instanceof TFile)) return {problems: []};
+    return readNoteTarget(
+      splitFrontmatter(await this.app.vault.read(file)).yaml,
+    );
   }
 
   /**
@@ -191,13 +224,19 @@ export default class VaultCompilerPlugin extends Plugin {
    * `compile-file` in front of them; `refusal` names the property whose value
    * the settings' rules refuse (or whose type is wrong).
    */
-  private async runFromNote(): Promise<{ run: CompileRun; refusal: string | null }> {
+  private async runFromNote(): Promise<{
+    run: CompileRun;
+    refusal: string | null;
+  }> {
     const saved = this.settingsRun();
     const target = await this.readStartingNoteTarget(saved.startingFile);
-    const { outputFolder, outputFile } = effectiveTarget(saved, target);
+    const {outputFolder, outputFile} = effectiveTarget(saved, target);
     return {
-      run: { ...saved, outputFolder, outputFile },
-      refusal: noteTargetRefusal(target, this.locationRequest(saved.startingFile)),
+      run: {...saved, outputFolder, outputFile},
+      refusal: noteTargetRefusal(
+        target,
+        this.locationRequest(saved.startingFile),
+      ),
     };
   }
 
@@ -210,7 +249,7 @@ export default class VaultCompilerPlugin extends Plugin {
     // US-7.5 | AC-1: no run (the plain command) takes the settings and the
     // note's keys; the dialog passes the values it shows.
     let refusal: string | null = null;
-    if (run === undefined) ({ run, refusal } = await this.runFromNote());
+    if (run === undefined) ({run, refusal} = await this.runFromNote());
     const resolved = this.resolveOutputLocation(run);
     if (refusal === null && !resolved.ok) refusal = resolved.reason;
     if (refusal !== null || !resolved.ok) {
@@ -230,7 +269,9 @@ export default class VaultCompilerPlugin extends Plugin {
     const outputFile = location.outputPath;
 
     try {
-      const sourceSnapshot = new Map(this.app.vault.getFiles().map(file => [file.path, file.stat.mtime]));
+      const sourceSnapshot = new Map(
+        this.app.vault.getFiles().map((file) => [file.path, file.stat.mtime]),
+      );
       const files: Record<string, string> = {};
       const vaultFiles = this.app.vault.getFiles();
       for (const file of vaultFiles) {
@@ -255,15 +296,30 @@ export default class VaultCompilerPlugin extends Plugin {
         normaliseHeadings: this.settings.normaliseHeadings,
         mapFontKey: mapImageKey(mapFont.key, this.settings.tidyMapLabels),
         assetFolder: 'assets',
-        resolve: (raw: string, currentFile: string) => resolver.resolve(raw, currentFile),
+        resolve: (raw: string, currentFile: string) =>
+          resolver.resolve(raw, currentFile),
         // US-3.1 "Output folder": the settings' folder and this run's.
-        ignoredFolders: foldersToIgnore([this.resolveOutputLocation(), resolved]),
+        ignoredFolders: foldersToIgnore([
+          this.resolveOutputLocation(),
+          resolved,
+        ]),
         // Epic 9 | Settings (#108).
-        entryMarkerKeys: parseListSetting(this.settings.entryMarkerKeys, { lowerCase: true }),
-        entryExcludeKeys: parseListSetting(this.settings.entryExcludeKeys, { lowerCase: true }),
-        entryAssetKeys: parseListSetting(this.settings.entryAssetKeys, { lowerCase: true }),
-        expectCompiledFolders: parseListSetting(this.settings.expectCompiledFolders, { lowerCase: false }),
-        detailMarkerKeys: parseListSetting(this.settings.detailMarkerKeys, { lowerCase: true }),
+        entryMarkerKeys: parseListSetting(this.settings.entryMarkerKeys, {
+          lowerCase: true,
+        }),
+        entryExcludeKeys: parseListSetting(this.settings.entryExcludeKeys, {
+          lowerCase: true,
+        }),
+        entryAssetKeys: parseListSetting(this.settings.entryAssetKeys, {
+          lowerCase: true,
+        }),
+        expectCompiledFolders: parseListSetting(
+          this.settings.expectCompiledFolders,
+          {lowerCase: false},
+        ),
+        detailMarkerKeys: parseListSetting(this.settings.detailMarkerKeys, {
+          lowerCase: true,
+        }),
         encounterCalloutType: this.settings.encounterCalloutType,
       });
 
@@ -284,15 +340,21 @@ export default class VaultCompilerPlugin extends Plugin {
         const resultContent = result.content;
         // US-4.8 | AC-6: map PNG names are parsed only by parseMapAssetRef.
         const refs = new Set(
-          [...resultContent.matchAll(/\]\((assets\/textmapper\/[^)\s]+\.png)\)/g)]
-            .map(match => match[1])
-            .filter(ref => parseMapAssetRef(ref) !== null),
+          [
+            ...resultContent.matchAll(
+              /\]\((assets\/textmapper\/[^)\s]+\.png)\)/g,
+            ),
+          ]
+            .map((match) => match[1])
+            .filter((ref) => parseMapAssetRef(ref) !== null),
         );
         const blockMap = new Map<string, string>();
         for (const file of vaultFiles) {
           if (!file.path.toLowerCase().endsWith('.md')) continue;
           const content = files[file.path];
-          for (const match of content.matchAll(/```text-mapper\n([\s\S]*?)\n```/g)) {
+          for (const match of content.matchAll(
+            /```text-mapper\n([\s\S]*?)\n```/g,
+          )) {
             const hash = computeContentHash(match[1]);
             if (!blockMap.has(hash)) {
               blockMap.set(hash, match[1]);
@@ -313,31 +375,54 @@ export default class VaultCompilerPlugin extends Plugin {
           if (!code) {
             const message = 'source block not found';
             result.content = result.content.replace(
-              new RegExp('!\\[[^\\]]*\\]\\(' + this.escapeRegExp(ref) + '\\)', 'g'),
-              `<!-- TextMapper Render Failure: ${message} -->`
+              new RegExp(
+                '!\\[[^\\]]*\\]\\(' + this.escapeRegExp(ref) + '\\)',
+                'g',
+              ),
+              `<!-- TextMapper Render Failure: ${message} -->`,
             );
             continue;
           }
           try {
-            const tidy = await renderTextMapperBlock(this.app, code, destinationPath, writer, mapFont, this.settings.tidyMapLabels);
-            tidy.skipped.forEach(step => skippedSteps.add(step));
-            tidy.skippedDirectives.forEach(directive => skippedDirectives.add(directive));
+            const tidy = await renderTextMapperBlock(
+              this.app,
+              code,
+              destinationPath,
+              writer,
+              mapFont,
+              this.settings.tidyMapLabels,
+            );
+            tidy.skipped.forEach((step) => skippedSteps.add(step));
+            tidy.skippedDirectives.forEach((directive) =>
+              skippedDirectives.add(directive),
+            );
             if (tidy.unbreakable) {
               // US-4.9 | AC-4: once per map.
-              const alt = result.content.match(new RegExp('!\\[([^\\]]*)\\]\\(' + this.escapeRegExp(ref) + '\\)'))?.[1] ?? ref;
+              const alt =
+                result.content.match(
+                  new RegExp(
+                    '!\\[([^\\]]*)\\]\\(' + this.escapeRegExp(ref) + '\\)',
+                  ),
+                )?.[1] ?? ref;
               new Notice(STRINGS.notices.wideLabel(alt), 5000);
             }
           } catch (error) {
             const message = (error as Error).message;
             result.content = result.content.replace(
-              new RegExp('!\\[[^\\]]*\\]\\(' + this.escapeRegExp(ref) + '\\)', 'g'),
-              `<!-- TextMapper Render Failure: ${message} -->`
+              new RegExp(
+                '!\\[[^\\]]*\\]\\(' + this.escapeRegExp(ref) + '\\)',
+                'g',
+              ),
+              `<!-- TextMapper Render Failure: ${message} -->`,
             );
           }
         }
         if (skippedSteps.size > 0) {
           // US-4.9 | AC-6: once per compile.
-          new Notice(STRINGS.notices.notTidied([...skippedSteps].join(', ')), 5000);
+          new Notice(
+            STRINGS.notices.notTidied([...skippedSteps].join(', ')),
+            5000,
+          );
         }
         for (const directive of skippedDirectives) {
           // US-4.10 | AC-7: once per compile and directive.
@@ -361,8 +446,9 @@ export default class VaultCompilerPlugin extends Plugin {
           '',
           '| warning | original link | filename of imported file where the original link was | line number within that filename |',
           '|---|---|---|---|',
-          ...result.warningDetails.map(detail =>
-            `| ${escapeCell(detail.message)} | ${escapeCell(detail.link)} | ${escapeCell(detail.file)} | ${detail.line} |`
+          ...result.warningDetails.map(
+            (detail) =>
+              `| ${escapeCell(detail.message)} | ${escapeCell(detail.link)} | ${escapeCell(detail.file)} | ${detail.line} |`,
           ),
         ];
         await writer.writeText(warningPath, lines.join('\n'));
@@ -371,7 +457,10 @@ export default class VaultCompilerPlugin extends Plugin {
       await this.verifySourceVaultUnchanged(sourceSnapshot, writer);
 
       // US-9.4 | AC-5: the wording lives in entries.ts.
-      new Notice(completionNotice(result, warningsName, location.outputPath), 5000);
+      new Notice(
+        completionNotice(result, warningsName, location.outputPath),
+        5000,
+      );
     } catch (error) {
       new Notice(failedNotice((error as Error).message), 5000);
     }
@@ -385,7 +474,10 @@ export default class VaultCompilerPlugin extends Plugin {
    * US-8.1 | AC-8.1-V: Fails the compile when a vault file changed or appeared,
    * other than the paths the output writer may write in the vault.
    */
-  private async verifySourceVaultUnchanged(snapshot: Map<string, number>, writer: OutputWriter): Promise<void> {
+  private async verifySourceVaultUnchanged(
+    snapshot: Map<string, number>,
+    writer: OutputWriter,
+  ): Promise<void> {
     for (const file of this.app.vault.getFiles()) {
       if (writer.isOutputPath(file.path)) {
         continue;
@@ -410,17 +502,26 @@ export default class VaultCompilerPlugin extends Plugin {
   async pickOutputFolder(current: string): Promise<string | null> {
     let remoteDialog: RemoteDialog | undefined;
     try {
-      remoteDialog = ((window as NodeWindow).require?.('@electron/remote') as { dialog?: RemoteDialog } | undefined)?.dialog;
+      remoteDialog = (
+        (window as NodeWindow).require?.('@electron/remote') as
+          {dialog?: RemoteDialog} | undefined
+      )?.dialog;
     } catch {
       remoteDialog = undefined;
     }
 
     if (remoteDialog) {
-      const result = await remoteDialog.showOpenDialog({ properties: ['openDirectory'], title: STRINGS.dialog.pickerTitle });
+      const result = await remoteDialog.showOpenDialog({
+        properties: ['openDirectory'],
+        title: STRINGS.dialog.pickerTitle,
+      });
       if (!result.canceled && result.filePaths?.length) {
         const absolute: string = result.filePaths[0];
         const vaultRoot = this.getVaultRoot();
-        const relative = vaultRoot === null ? null : vaultRelativeFromAbsolute(absolute, vaultRoot);
+        const relative =
+          vaultRoot === null
+            ? null
+            : vaultRelativeFromAbsolute(absolute, vaultRoot);
         return relative ?? absolute;
       }
       return null;
@@ -434,13 +535,18 @@ export default class VaultCompilerPlugin extends Plugin {
    */
   outputModified(result: OutputLocationResult): Date | null {
     if (!result.ok) return null;
-    const { location } = result;
+    const {location} = result;
     if (location.kind === 'vault') {
       const file = this.app.vault.getAbstractFileByPath(location.outputPath);
       return file instanceof TFile ? new Date(file.stat.mtime) : null;
     }
-    const fs = this.getNodeFs() as unknown as { existsSync(p: string): boolean; statSync(p: string): { mtime: Date } } | null;
-    return fs && fs.existsSync(location.outputPath) ? fs.statSync(location.outputPath).mtime : null;
+    const fs = this.getNodeFs() as unknown as {
+      existsSync(p: string): boolean;
+      statSync(p: string): {mtime: Date};
+    } | null;
+    return fs && fs.existsSync(location.outputPath)
+      ? fs.statSync(location.outputPath).mtime
+      : null;
   }
 
   /**
@@ -450,14 +556,24 @@ export default class VaultCompilerPlugin extends Plugin {
   async copyDebugInfo(): Promise<void> {
     const adapter = this.app.vault.adapter;
     const file = normalizePath(`${this.manifest.dir ?? ''}/data.json`);
-    const plugins = (this.app as unknown as {
-      plugins?: { enabledPlugins?: Set<string>; manifests?: Record<string, { version: string }> };
-    }).plugins;
+    const plugins = (
+      this.app as unknown as {
+        plugins?: {
+          enabledPlugins?: Set<string>;
+          manifests?: Record<string, {version: string}>;
+        };
+      }
+    ).plugins;
     const text = debugInfo({
       pluginVersion: this.manifest.version,
       obsidianVersion: apiVersion,
-      settingsText: (await adapter.exists(file)) ? await adapter.read(file) : null,
-      plugins: [...(plugins?.enabledPlugins ?? [])].map((id) => ({ id, version: plugins?.manifests?.[id]?.version ?? '?' })),
+      settingsText: (await adapter.exists(file))
+        ? await adapter.read(file)
+        : null,
+      plugins: [...(plugins?.enabledPlugins ?? [])].map((id) => ({
+        id,
+        version: plugins?.manifests?.[id]?.version ?? '?',
+      })),
     });
     await navigator.clipboard.writeText(text);
     new Notice(STRINGS.notices.debugInfoCopied, 5000);

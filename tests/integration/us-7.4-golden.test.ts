@@ -6,11 +6,11 @@
  * and its warnings, `basic-vault.warnings.expected.json`).
  */
 
-import { describe, it } from 'vitest';
+import {describe, it} from 'vitest';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync } from 'node:fs';
-import { join, relative } from 'node:path';
-import { InMemoryVaultCompiler } from '../../plugin/src/compiler.ts';
+import {readFileSync, readdirSync} from 'node:fs';
+import {join, relative} from 'node:path';
+import {InMemoryVaultCompiler} from '../../plugin/src/compiler.ts';
 
 const FIXTURES = new URL('../fixtures/', import.meta.url).pathname;
 const VAULT = join(FIXTURES, 'basic-vault');
@@ -19,11 +19,16 @@ const VAULT = join(FIXTURES, 'basic-vault');
 export function loadWholeVault(root: string): Record<string, string> {
   const files: Record<string, string> = {};
   const walk = (dir: string) => {
-    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    for (const entry of readdirSync(dir, {withFileTypes: true})) {
       if (entry.name.startsWith('.')) continue;
       const full = join(dir, entry.name);
       if (entry.isDirectory()) walk(full);
-      else files[relative(root, full).replace(/\\/g, '/')] = entry.name.toLowerCase().endsWith('.md') ? readFileSync(full, 'utf8') : '';
+      else
+        files[relative(root, full).replace(/\\/g, '/')] = entry.name
+          .toLowerCase()
+          .endsWith('.md')
+          ? readFileSync(full, 'utf8')
+          : '';
     }
   };
   walk(root);
@@ -32,11 +37,26 @@ export function loadWholeVault(root: string): Record<string, string> {
 
 describe('US-7.4 AC-6: the compiled book is unchanged', () => {
   it('the fixture vault compiles to the output of 0.24.0, byte for byte, with the same warnings', () => {
-    const result = new InMemoryVaultCompiler(loadWholeVault(VAULT), { enableTextMapper: true, assetFolder: 'assets' }).compile('index2compile.md');
-    assert.equal(result.content, readFileSync(join(FIXTURES, 'basic-vault.compiled.expected.md'), 'utf8'));
+    const result = new InMemoryVaultCompiler(loadWholeVault(VAULT), {
+      enableTextMapper: true,
+      assetFolder: 'assets',
+    }).compile('index2compile.md');
+    assert.equal(
+      result.content,
+      readFileSync(join(FIXTURES, 'basic-vault.compiled.expected.md'), 'utf8'),
+    );
     assert.deepEqual(
-      { warnings: result.warnings, warningDetails: result.warningDetails, stats: result.stats },
-      JSON.parse(readFileSync(join(FIXTURES, 'basic-vault.warnings.expected.json'), 'utf8')),
+      {
+        warnings: result.warnings,
+        warningDetails: result.warningDetails,
+        stats: result.stats,
+      },
+      JSON.parse(
+        readFileSync(
+          join(FIXTURES, 'basic-vault.warnings.expected.json'),
+          'utf8',
+        ),
+      ),
     );
   });
 });

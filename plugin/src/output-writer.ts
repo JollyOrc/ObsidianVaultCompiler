@@ -6,7 +6,7 @@
  * fs, which the plugin passes in on the desktop app only. Only type imports,
  * so the tests run this module directly.
  */
-import type { OutputLocation } from './output-location.ts';
+import type {OutputLocation} from './output-location.ts';
 
 /** The vault calls the writer uses; `app.vault` satisfies it. */
 export interface WriterVault {
@@ -20,7 +20,7 @@ export interface WriterVault {
 /** The Node.js fs calls the writer uses for an outside location. */
 export interface WriterFs {
   existsSync(path: string): boolean;
-  mkdirSync(path: string, options: { recursive: true }): unknown;
+  mkdirSync(path: string, options: {recursive: true}): unknown;
   writeFileSync(path: string, data: string | Uint8Array): void;
 }
 
@@ -30,11 +30,11 @@ const WARNINGS_FILE = /^warnings_\d{8}_\d{4}\.md$/;
  * US-8.1 | AC-8.1-W: Splits a path into its folder and its last name at the
  * last `/` (all output paths are joined with `/`).
  */
-function splitPath(path: string): { parent: string; name: string } {
+function splitPath(path: string): {parent: string; name: string} {
   const index = path.lastIndexOf('/');
   return index === -1
-    ? { parent: '', name: path }
-    : { parent: path.slice(0, index), name: path.slice(index + 1) };
+    ? {parent: '', name: path}
+    : {parent: path.slice(0, index), name: path.slice(index + 1)};
 }
 
 export class OutputWriter {
@@ -46,7 +46,11 @@ export class OutputWriter {
    * US-8.1 | AC-8.1-W: A writer for one compile's output location. `fs` is
    * Node.js fs on the desktop app and `null` on mobile.
    */
-  constructor(location: OutputLocation, vault: WriterVault, fs: WriterFs | null) {
+  constructor(
+    location: OutputLocation,
+    vault: WriterVault,
+    fs: WriterFs | null,
+  ) {
     this.location = location;
     this.vault = vault;
     this.fs = fs;
@@ -59,9 +63,9 @@ export class OutputWriter {
    */
   private isAllowedFile(path: string): boolean {
     if (path.split(/[\\/]/).includes('..')) return false;
-    const { folder, outputPath, assetsFolder } = this.location;
+    const {folder, outputPath, assetsFolder} = this.location;
     if (path === outputPath) return true;
-    const { parent, name } = splitPath(path);
+    const {parent, name} = splitPath(path);
     if (parent === folder && WARNINGS_FILE.test(name)) return true;
     return path.startsWith(`${assetsFolder}/`);
   }
@@ -72,9 +76,12 @@ export class OutputWriter {
    */
   private isAllowedFolder(path: string): boolean {
     if (path === '' || path.split(/[\\/]/).includes('..')) return false;
-    const { kind, folder, assetsFolder } = this.location;
-    if (path === assetsFolder || path.startsWith(`${assetsFolder}/`)) return true;
-    return kind === 'vault' && (path === folder || folder.startsWith(`${path}/`));
+    const {kind, folder, assetsFolder} = this.location;
+    if (path === assetsFolder || path.startsWith(`${assetsFolder}/`))
+      return true;
+    return (
+      kind === 'vault' && (path === folder || folder.startsWith(`${path}/`))
+    );
   }
 
   /**
@@ -82,9 +89,12 @@ export class OutputWriter {
    * location.
    */
   private assertAllowed(path: string, type: 'file' | 'folder'): void {
-    const allowed = type === 'file' ? this.isAllowedFile(path) : this.isAllowedFolder(path);
+    const allowed =
+      type === 'file' ? this.isAllowedFile(path) : this.isAllowedFolder(path);
     if (!allowed) {
-      throw new Error(`Refused to write "${path}": not part of the output location.`);
+      throw new Error(
+        `Refused to write "${path}": not part of the output location.`,
+      );
     }
   }
 
@@ -93,7 +103,8 @@ export class OutputWriter {
    * where there is none (mobile).
    */
   private requireFs(): WriterFs {
-    if (!this.fs) throw new Error('Writing outside the vault needs the desktop app.');
+    if (!this.fs)
+      throw new Error('Writing outside the vault needs the desktop app.');
     return this.fs;
   }
 
@@ -110,7 +121,8 @@ export class OutputWriter {
    * already exists at `path`, in the vault or outside it.
    */
   exists(path: string): boolean {
-    if (this.location.kind === 'vault') return this.vault.getAbstractFileByPath(path) !== null;
+    if (this.location.kind === 'vault')
+      return this.vault.getAbstractFileByPath(path) !== null;
     return this.fs !== null && this.fs.existsSync(path);
   }
 
@@ -122,7 +134,7 @@ export class OutputWriter {
     this.assertAllowed(folder, 'folder');
     if (this.location.kind === 'outside') {
       const fs = this.requireFs();
-      fs.mkdirSync(folder, { recursive: true });
+      fs.mkdirSync(folder, {recursive: true});
       return;
     }
     let current = '';
@@ -140,8 +152,12 @@ export class OutputWriter {
    * is the vault root or the outside output folder (which must exist).
    */
   private async ensureParent(path: string): Promise<void> {
-    const { parent } = splitPath(path);
-    if (parent === '' || (this.location.kind === 'outside' && parent === this.location.folder)) return;
+    const {parent} = splitPath(path);
+    if (
+      parent === '' ||
+      (this.location.kind === 'outside' && parent === this.location.folder)
+    )
+      return;
     await this.ensureFolder(parent);
   }
 

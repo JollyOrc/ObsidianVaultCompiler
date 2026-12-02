@@ -8,17 +8,19 @@
  * decoded), anything else unchanged.
  */
 
-import { describe, it } from 'vitest';
+import {describe, it} from 'vitest';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { headingForm, parseListSetting } from '../../plugin/src/entries.ts';
+import {readFileSync} from 'node:fs';
+import {headingForm, parseListSetting} from '../../plugin/src/entries.ts';
 
 describe('US-9.5: detailMarkerKeys is read as an ordered key list (SCAR-019)', () => {
-  const keys = (text: string) => parseListSetting(text, { lowerCase: true });
+  const keys = (text: string) => parseListSetting(text, {lowerCase: true});
   it('empty → off', () => assert.deepEqual(keys(''), []));
   it('one key', () => assert.deepEqual(keys('pace'), ['pace']));
-  it('trimmed, case folded, empty items dropped', () => assert.deepEqual(keys(' Pace , kind,,'), ['pace', 'kind']));
-  it('the order of the setting is kept', () => assert.deepEqual(keys('kind, pace'), ['kind', 'pace']));
+  it('trimmed, case folded, empty items dropped', () =>
+    assert.deepEqual(keys(' Pace , kind,,'), ['pace', 'kind']));
+  it('the order of the setting is kept', () =>
+    assert.deepEqual(keys('kind, pace'), ['kind', 'pace']));
 });
 
 describe('US-9.5 AC-8: headingForm', () => {
@@ -34,30 +36,58 @@ describe('US-9.5 AC-8: headingForm', () => {
     ['[x](#bad%zz)', '[[#bad%zz|x]]'],
   ];
   for (const [input, expected] of rows) {
-    it(`${input} → ${expected}`, () => assert.equal(headingForm(input), expected));
+    it(`${input} → ${expected}`, () =>
+      assert.equal(headingForm(input), expected));
   }
 });
 
 describe('US-9.5: main.ts decides nothing about details (SCAR-031)', () => {
-  const src = readFileSync(new URL('../../plugin/src/main.ts', import.meta.url), 'utf8');
+  const src = readFileSync(
+    new URL('../../plugin/src/main.ts', import.meta.url),
+    'utf8',
+  );
 
   it('the setting is read with parseListSetting, lower case', () => {
-    assert.match(src, /detailMarkerKeys:\s*parseListSetting\(\s*this\.settings\.detailMarkerKeys,\s*\{\s*lowerCase:\s*true/);
+    assert.match(
+      src,
+      /detailMarkerKeys:\s*parseListSetting\(\s*this\.settings\.detailMarkerKeys,\s*\{\s*lowerCase:\s*true/,
+    );
   });
 
   // US-7.4 AC-11, AC-12 (amended at G2, 2026-11-18): the defaults moved to
   // settings-layout.ts, the rows to settings-tab.ts, the texts to strings.ts;
   // text rows commit on Enter or blur.
   it('the default is empty (off)', () => {
-    assert.match(readFileSync(new URL('../../plugin/src/settings-layout.ts', import.meta.url), 'utf8'), /detailMarkerKeys:\s*''/);
+    assert.match(
+      readFileSync(
+        new URL('../../plugin/src/settings-layout.ts', import.meta.url),
+        'utf8',
+      ),
+      /detailMarkerKeys:\s*''/,
+    );
   });
 
   it('the settings row exists, in Entry data, and commits like every text row', () => {
-    const tab = readFileSync(new URL('../../plugin/src/settings-tab.ts', import.meta.url), 'utf8');
-    const strings = readFileSync(new URL('../../plugin/src/strings.ts', import.meta.url), 'utf8');
-    assert.match(tab, /detailMarkerKeys: \{\s*name: STRINGS\.tab\.detailMarker/);
+    const tab = readFileSync(
+      new URL('../../plugin/src/settings-tab.ts', import.meta.url),
+      'utf8',
+    );
+    const strings = readFileSync(
+      new URL('../../plugin/src/strings.ts', import.meta.url),
+      'utf8',
+    );
+    assert.match(
+      tab,
+      /detailMarkerKeys: \{\s*name: STRINGS\.tab\.detailMarker/,
+    );
     assert.match(strings, /detailMarker: 'Detail marker keys'/);
-    assert.match(readFileSync(new URL('../../plugin/src/settings-layout.ts', import.meta.url), 'utf8'), /'detailMarkerKeys'[,\]]/); // #135: narrowed to the criterion (in Entry data), not "last" (SCAR-023)
+    assert.match(
+      readFileSync(
+        new URL('../../plugin/src/settings-layout.ts', import.meta.url),
+        'utf8',
+      ),
+      /'detailMarkerKeys'[,\]]/,
+    ); // #135: narrowed to the criterion (in Entry data), not "last" (SCAR-023)
   });
 
   it('no YAML and no o2t-details in main.ts', () => {

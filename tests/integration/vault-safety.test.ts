@@ -12,10 +12,10 @@
  * were not configured output/assets paths.
  */
 
-import { describe, it } from 'vitest';
+import {describe, it} from 'vitest';
 import assert from 'node:assert/strict';
-import { createHash } from 'node:crypto';
-import { InMemoryVaultCompiler } from '../../plugin/src/compiler.ts';
+import {createHash} from 'node:crypto';
+import {InMemoryVaultCompiler} from '../../plugin/src/compiler.ts';
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -73,11 +73,15 @@ describe('vault safety — source file hashes unchanged after compilation', () =
   it('compiling the same vault twice produces identical source hashes each time', () => {
     const files = richVault();
     const before = hashAll(files);
-    new InMemoryVaultCompiler({ ...files }).compile('index.md');
-    new InMemoryVaultCompiler({ ...files }).compile('index.md');
+    new InMemoryVaultCompiler({...files}).compile('index.md');
+    new InMemoryVaultCompiler({...files}).compile('index.md');
     const after = hashAll(files);
     for (const [path, hash] of Object.entries(before)) {
-      assert.equal(after[path], hash, `Source file hash changed across two compiles: ${path}`);
+      assert.equal(
+        after[path],
+        hash,
+        `Source file hash changed across two compiles: ${path}`,
+      );
     }
   });
 });
@@ -94,22 +98,36 @@ describe('vault safety — no spurious files in source vault', () => {
     // The compiler works on its own internal copy; the original object keys
     // should be unchanged (no new source paths added).
     for (const key of Object.keys(files)) {
-      assert.ok(sourceKeys.has(key), `unexpected key added to source map: ${key}`);
+      assert.ok(
+        sourceKeys.has(key),
+        `unexpected key added to source map: ${key}`,
+      );
     }
-    assert.equal(Object.keys(files).length, sourceKeys.size, 'source file count changed');
+    assert.equal(
+      Object.keys(files).length,
+      sourceKeys.size,
+      'source file count changed',
+    );
   });
 
   it('compiled asset paths are under the configured assets folder, not the source vault root', () => {
     const files = richVault();
-    const result = new InMemoryVaultCompiler(files, { assetFolder: 'out-assets' }).compile('index.md');
-    const assetPaths = [...result.content.matchAll(/!\[([^\]]*)\]\(([^)]+)\)/g)].map(m => m[2]);
+    const result = new InMemoryVaultCompiler(files, {
+      assetFolder: 'out-assets',
+    }).compile('index.md');
+    const assetPaths = [
+      ...result.content.matchAll(/!\[([^\]]*)\]\(([^)]+)\)/g),
+    ].map((m) => m[2]);
     for (const path of assetPaths) {
       const isAssetOrExternal =
         path.startsWith('out-assets/') ||
         path.startsWith('assets/') ||
         /^https?:\/\//.test(path) ||
         path.startsWith('#');
-      assert.ok(isAssetOrExternal, `unexpected non-asset path in output: ${path}`);
+      assert.ok(
+        isAssetOrExternal,
+        `unexpected non-asset path in output: ${path}`,
+      );
     }
   });
 });
@@ -144,7 +162,9 @@ describe('vault safety — partial failures do not abort compilation', () => {
     };
     const result = new InMemoryVaultCompiler(files).compile('index.md');
     assert.match(result.content, /Good content\./);
-    const hasUnreadableWarning = result.warnings.some(w => /[Uu]nreadable/i.test(w));
+    const hasUnreadableWarning = result.warnings.some((w) =>
+      /[Uu]nreadable/i.test(w),
+    );
     assert.ok(hasUnreadableWarning, 'expected an unreadable-file warning');
   });
 
@@ -166,7 +186,7 @@ describe('vault safety — partial failures do not abort compilation', () => {
 
 describe('vault safety — preflight failures stop output writing', () => {
   it('throws rather than producing partial output when the starting file is missing', () => {
-    const files = { 'other.md': '# Other\n' };
+    const files = {'other.md': '# Other\n'};
     assert.throws(
       () => new InMemoryVaultCompiler(files).compile('nonexistent.md'),
       /not found|does not exist|missing/i,
@@ -199,16 +219,19 @@ describe('vault safety — TextMapper rendering timeout is caught and reported',
    */
   it('a rendering failure does not abort the compilation (sync path)', () => {
     const files = {
-      'index.md': [
-        '# Index',
-        '```text-mapper',
-        '0101 forest "Forest"',
-        '```',
-        'After the map.',
-      ].join('\n') + '\n',
+      'index.md':
+        [
+          '# Index',
+          '```text-mapper',
+          '0101 forest "Forest"',
+          '```',
+          'After the map.',
+        ].join('\n') + '\n',
     };
     // Even if TextMapper rendering is broken/disabled, compile() should not throw.
-    const result = new InMemoryVaultCompiler(files, { enableTextMapper: false }).compile('index.md');
+    const result = new InMemoryVaultCompiler(files, {
+      enableTextMapper: false,
+    }).compile('index.md');
     assert.ok(result.content.length > 0);
     assert.match(result.content, /After the map\./);
   });

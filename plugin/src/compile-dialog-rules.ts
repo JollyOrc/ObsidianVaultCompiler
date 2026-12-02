@@ -1,7 +1,7 @@
 // US-7.4 AC-2 to AC-4: the compile dialog's rules. No Obsidian import.
-import type { OutputLocationResult } from './output-location.ts';
-import { isConfirmKey } from './prompt-keys.ts';
-import { STRINGS } from './strings.ts';
+import type {OutputLocationResult} from './output-location.ts';
+import {isConfirmKey} from './prompt-keys.ts';
+import {STRINGS} from './strings.ts';
 
 /** US-7.2, US-7.3, US-7.4: the values one compile runs with. */
 export interface CompileRun {
@@ -20,14 +20,15 @@ const pad = (n: number): string => String(n).padStart(2, '0');
 export function destinationLine(
   result: OutputLocationResult,
   modified: Date | null,
-): { kind: 'refused' | 'info'; text: string } {
-  if (!result.ok) return { kind: 'refused', text: result.reason };
+): {kind: 'refused' | 'info'; text: string} {
+  if (!result.ok) return {kind: 'refused', text: result.reason};
   const path = result.location.outputPath;
-  if (modified === null) return { kind: 'info', text: STRINGS.dialog.willWrite(path) };
+  if (modified === null)
+    return {kind: 'info', text: STRINGS.dialog.willWrite(path)};
   const when =
     `${modified.getFullYear()}-${pad(modified.getMonth() + 1)}-${pad(modified.getDate())} ` +
     `${pad(modified.getHours())}:${pad(modified.getMinutes())}`;
-  return { kind: 'info', text: STRINGS.dialog.willReplace(path, when) };
+  return {kind: 'info', text: STRINGS.dialog.willReplace(path, when)};
 }
 
 /**
@@ -35,7 +36,7 @@ export function destinationLine(
  * is enabled and no input method composes (SCAR-013); Escape cancels.
  */
 export function dialogKey(
-  event: { key: string; isComposing: boolean; keyCode: number },
+  event: {key: string; isComposing: boolean; keyCode: number},
   enabled: boolean,
 ): 'run' | 'cancel' | 'none' {
   if (event.key === 'Escape') return 'cancel';
