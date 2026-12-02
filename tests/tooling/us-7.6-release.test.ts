@@ -110,7 +110,12 @@ describe('US-7.6 AC-3 (#141): the zip is the same bytes for the same files', () 
 });
 
 describe('US-7.6 AC-3 and AC-4 (#141, #142): release.mjs does its steps in order', () => {
-  const release = (): string => readFileSync(join(pluginDir, 'release.mjs'), 'utf8');
+  // The code only: the header names the same steps in prose (amended at G4
+  // #142, 2026-12-02: the markers were first matched inside comments).
+  const release = (): string =>
+    readFileSync(join(pluginDir, 'release.mjs'), 'utf8')
+      .replace(/\/\*[\s\S]*?\*\//g, '')
+      .replace(/^\s*\/\/.*$/gm, '');
   const at = (text: string, marker: string): number => {
     const index = text.indexOf(marker);
     assert.ok(index >= 0, `release.mjs contains ${marker}`);

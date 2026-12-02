@@ -1,7 +1,7 @@
 import esbuild from 'esbuild';
 import process from 'process';
 import { builtinModules } from 'node:module';
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 
 // US-9.1 | AC-6 (SCAR-036): the bundled `yaml` package is ISC-licensed; its
 // copyright and permission notice must appear in every copy, so it heads
@@ -39,10 +39,15 @@ const context = await esbuild.context({
   outfile: 'main.js',
   minify: prod,
   banner: { js: banner },
+  // US-7.6 | AC-4 (#142): the inputs of the bundle, for the release's licence check.
+  metafile: true,
 });
 
 if (prod) {
-  await context.rebuild();
+  const result = await context.rebuild();
+  // US-7.6 | AC-4 (#142): release.mjs reads the packages the bundle really
+  // holds from this file (git-ignored, like main.js).
+  writeFileSync('main.meta.json', JSON.stringify(result.metafile));
   process.exit(0);
 } else {
   await context.watch();

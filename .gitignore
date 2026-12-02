@@ -18,3 +18,5 @@ CLAUDE.local.md
 
 # Private word list read by development/scripts/check-private-words.sh (never commit)
 development/scripts/private-words.sh
+# The bundle's metafile, read by the release's licence check (US-7.6, #142)
+plugin/main.meta.json

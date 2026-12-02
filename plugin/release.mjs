@@ -3,7 +3,10 @@
  *
  * 0. Refuses when releases/<plugin-id>-v<version>.zip exists (exit 1, nothing
  *    written: a released version is never rebuilt), then runs `npm run build`
- *    (the whole gate and the production bundle; it stops on any failure).
+ *    (the whole gate and the production bundle; it stops on any failure),
+ *    then checks the licences of the bundled packages (from main.meta.json)
+ *    and runs development/scripts/check-private-words.sh; any finding stops
+ *    the release before anything is written (exit 1).
  *
  * 1. Creates releases/<plugin-id>-v<version>.zip containing main.js,
  *    manifest.json, styles.css — everything needed to install the plugin
@@ -19,11 +22,12 @@
  * The zip writer is in release-lib.mjs; the same files give the same bytes.
  */
 
-import { execSync } from 'node:child_process';
+import { execSync, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildZip, releaseRefusal } from './release-lib.mjs';
+import { bundledPackages, checkLicences, licenceReport, packageDirs } from './licences.mjs';
 
 const __dirname   = dirname(fileURLToPath(import.meta.url));
 const root        = resolve(__dirname, '..');
@@ -60,6 +64,26 @@ if (refusal) {
   process.exit(1);
 }
 execSync('npm run build', { cwd: pluginDir, stdio: 'inherit' });
+
+// 0b. The licences of what the bundle really holds (US-7.6 AC-4, SCAR-036) ---
+const metafile = readJson(join(pluginDir, 'main.meta.json'));
+const dirs = packageDirs(metafile);
+const readPackage = (name) => {
+  const path = join(pluginDir, dirs.get(name), 'package.json');
+  return existsSync(path) ? readJson(path) : null;
+};
+const licenceProblems = checkLicences(licenceReport(bundledPackages(metafile), readPackage));
+if (licenceProblems.length > 0) {
+  for (const line of licenceProblems) console.error(`release: ${line}`);
+  process.exit(1);
+}
+
+// 0c. Nothing private in what is published (SCAR-035) ------------------------
+const privateWords = spawnSync('bash', [join(root, 'development/scripts/check-private-words.sh')], { stdio: 'inherit' });
+if (privateWords.status !== 0) {
+  console.error('release: check-private-words.sh did not pass; nothing written');
+  process.exit(1);
+}
 
 mkdirSync(releasesDir, { recursive: true });
 

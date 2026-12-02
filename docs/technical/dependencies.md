@@ -62,6 +62,18 @@ the plugin's Unlicense as long as the notice travels with the code. The
 notice holds the author's e-mail address; it is inside `main.js`, which is
 not tracked and ships only inside the release zip.
 
+**Licence check at release (US-7.6 AC-4, #142, SCAR-036).** The production
+bundle writes its metafile to `plugin/main.meta.json` (git-ignored).
+`npm run release` reads from it the packages the bundle really holds, reads
+each one's own `package.json`, and stops (exit 1, nothing written) on a
+package with no licence or a licence not on the allowed list: MIT, ISC,
+BSD-2-Clause, BSD-3-Clause, Apache-2.0, 0BSD (owner, 2026-12-02); an SPDX
+`OR` needs one allowed licence, `AND` needs all. Each problem is one line,
+`release: <name> <version> has the licence <licence>, not on the allowed
+list`. The check (`plugin/licences.mjs`) is a copy of Game Card Creator's
+`build/licences.mjs`. Measured 2026-12-02: the bundle holds `yaml` 2.9.1,
+ISC, and nothing else.
+
 ## 4. TextMapper diagram support (core feature)
 
 ### How maps are drawn (v0.14.0, decided 2026-10-27)

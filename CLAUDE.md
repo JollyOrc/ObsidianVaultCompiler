@@ -311,10 +311,14 @@ least `0.0.1`, a new feature `0.1`.
    issues as `#n`).
 3. Run `npm run release`. It refuses (exit 1, nothing written) when
    `releases/obsidian-vault-compiler-v<version>.zip` exists; otherwise it runs
-   `npm run build`, which stops on any type, lint or test failure, then writes
-   the zip (the same files give the same bytes) and updates
-   `releases/RELEASES.md` (hand-written notes are kept). It does not deploy.
-4. Run `development/scripts/check-private-words.sh`; on the user's go, push
+   `npm run build`, which stops on any type, lint or test failure, then checks
+   the licences of the bundled packages (`docs/technical/dependencies.md`)
+   and runs `development/scripts/check-private-words.sh`; any finding stops
+   it before anything is written. Then it writes the zip (the same files give
+   the same bytes) and updates `releases/RELEASES.md` (hand-written notes are
+   kept). It does not deploy. It needs the git-ignored word list.
+4. Run `development/scripts/check-private-words.sh` again after the release
+   commit (it reads the commit messages too); on the user's go, push
    (`main` and the tag), then create the GitHub release tagged with the exact
    version number.
 5. Attach `manifest.json`, `main.js`, and `styles.css` to the release.
