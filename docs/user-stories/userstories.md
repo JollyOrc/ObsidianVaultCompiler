@@ -3708,3 +3708,51 @@ code meet at one place:
   `yaml` 2.9.1, with each `count` a double-quoted scalar (a plain `"1d4"` is
   not quoted by the writer on its own; the contract says always quoted); the
   fence is the one of US-9.1 AC-7.
+
+### US-9.7 A contract sample for the reader
+
+*Status: Ready (2026-12-02, owner: copied samples plus a hash check, control
+project review PR-20). Written for the plugin review of 2026-12-02 (WP-3).
+[#151](https://github.com/JollyOrc/ObsidianVaultCompiler/issues/151).*
+
+**As** the author of the book,
+**I want** one small compiled book that holds every block this compiler writes
+for Obsidian2Typst, kept byte for byte by a test here and copied into
+Obsidian2Typst's tests,
+**so that** a change to what this compiler writes, or to what Obsidian2Typst
+reads, breaks a test in one of the two plugins before it reaches the book.
+
+**Today (checked 2026-12-02):** the golden books `entry-book.expected.md`
+(3 `o2t-entry` blocks) and `detail-book.expected.md` (5 `o2t-details`
+blocks) are pinned here; no golden book holds an `o2t-encounter` block; no
+test of Obsidian2Typst reads this compiler's real output (its tests write the
+blocks by hand).
+
+**The sample's format is the reader's (SCAR-040):** Obsidian2Typst's
+`docs/technical/entry-block.md` and its US-030, US-038, US-043. This story
+says only what sample is kept and how.
+
+**Acceptance criteria**
+
+- **AC-1 The sample.** `tests/fixtures/contract/vc-o2t-sample.md` is the
+  compiled book of a fixed set of synthetic notes, written in the test
+  itself: a starting note `# Sample book` with three chapters, as a real
+  book: `## Creatures` embeds one entry note (`Fen Hare`: vigour 11, might 4,
+  wits 2, speed 5, two attacks, one skill, one tag, an opening paragraph of
+  at least 10 words), `## Crafts` one detail note (`Reed Weaving`: pace,
+  kind) and `## Places` one room note (`Mire Hollow`, an `encounter` callout
+  with a row for `[[Fen Hare]]` and a row for a name with no note). Settings: `entryMarkerKeys` `vigour`,
+  `detailMarkerKeys` `pace, kind`, `encounterCalloutType` `encounter`, "Normalise
+  headings" on. The book holds exactly one `o2t-entry`, one `o2t-details` and
+  one `o2t-encounter` block and gives no warnings.
+- **AC-2 Byte for byte.** A test compiles the notes and compares the result
+  with the file, byte for byte. A difference fails the test; the file
+  changes only on purpose, with a note in the test of why.
+- **AC-3 The reader's copy.** Obsidian2Typst keeps an identical copy at the
+  same path (its own story). The control project's `scripts/check-env.sh`
+  compares the two files' sha256 and reports a difference. A change to the
+  sample here is a change to the contract: the copy is updated in the same
+  session, and Obsidian2Typst's test must pass with it.
+
+**Not measured here (SCAR-024):** how Obsidian2Typst lays the blocks out; its
+test of the copy says that it reads them.

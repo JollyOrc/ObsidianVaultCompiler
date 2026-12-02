@@ -1175,6 +1175,14 @@ UI, the author's book vault read only for AC-6 (the book compiled by 0.24.0 and 
 outside the vault, compared by SHA-256). Result 2026-11-18 (owner): passed — parts A, B and C;
 AC-6 holds, 68 of 68 files with the same SHA-256 (details in the M23 file).
 
+### Epic 9 — US-9.7 the contract sample (#151, 2026-12-02)
+
+- `tests/integration/us-9.7-contract-sample.test.ts` — 2 tests: AC-1 one
+  `o2t-entry`, one `o2t-details`, one `o2t-encounter` block and no warnings;
+  AC-2 the compiled book equals `tests/fixtures/contract/vc-o2t-sample.md`
+  byte for byte (a changed byte fails it). AC-3: Obsidian2Typst keeps an
+  identical copy; the control project compares the hashes.
+
 ### Epic 9 — US-9.6 encounter lists (#134, #135, G2 2026-11-25)
 
 Written before the code; 102 tests in five integration files, 22 green before
