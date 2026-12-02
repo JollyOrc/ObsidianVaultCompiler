@@ -1,7 +1,11 @@
 # ADR-010: Prefer installed text-mapper plugin over bundled fallback
 
 ## Status
-Accepted
+Superseded (noted 2026-12-02). The bundled parser was removed in 0.13.0
+(`docs/technical/dependencies.md`, section 4). The installed `text-mapper`
+plugin is now the only engine; without it each map becomes a placeholder
+with one notice (US-4.2 AC-5). The first half of the decision (use the
+installed plugin, never patch it) still holds.
 
 ## Context
 The `text-mapper` Obsidian community plugin contains a pure-TypeScript parser

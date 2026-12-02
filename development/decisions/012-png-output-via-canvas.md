@@ -1,7 +1,9 @@
 # ADR-012: PNG output via canvas rasterization
 
 ## Status
-Accepted
+Accepted; amended 2026-12-02. The decision holds; the code uses
+`canvas.toBlob(..., 'image/png')` rather than `toDataURL`
+(`plugin/src/textmapper.ts`).
 
 ## Context
 Compiled documents need images as portable binary assets, not inline SVG

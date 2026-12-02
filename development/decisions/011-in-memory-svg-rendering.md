@@ -1,7 +1,10 @@
 # ADR-011: In-memory DOM-based SVG rendering
 
 ## Status
-Accepted
+Accepted; amended 2026-12-02. The decision (SVG in memory, no Node modules)
+still holds, but the call changed: the compiler now calls the installed
+plugin's `processMarkdown(code, container, ctx)` (`plugin/src/textmapper.ts`),
+not `TextMapperParser.svg()`.
 
 ## Context
 The previous `textmapper.ts` used `require('fs')`, `require('os')`, and

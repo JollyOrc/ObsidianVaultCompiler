@@ -12,7 +12,7 @@ Important files:
   acceptance criteria.
 - `docs/technical/dependencies.md` — dependencies and build requirements.
 - `docs/technical/tests.md` — quality gates and required tests.
-- `scars/GATES.md` — the SCAR gate table, shared by the three plugins.
+- `scars/GATES.md` — the SCAR gate table, shared by the four plugins.
 - `development/decisions/` — architecture decisions (ADR 001 to 015).
 - `tests/fixtures/basic-vault/` — the sample vault for development, manual
   smoke tests and the fixture integration tests (synthetic data only).
@@ -26,7 +26,7 @@ or Python script.
 
 The development process (steps 0 to 4), code style, function headers, agent
 rules 1 to 15, documentation maintenance and versioning are shared with the
-two sibling plugins and live in the SCARs repository:
+three sibling plugins and live in the SCARs repository:
 
 @scars/AGENT-RULES.md
 
@@ -35,7 +35,7 @@ What follows is specific to this project and refines the shared rules.
 Shared knowledge about Obsidian plugins (API findings and pitfalls, past
 problems, tooling, and the **preferred UI standard**) lives in
 <https://github.com/JollyOrc/ObsidianKnowledge> (local clone
-`~/Documents/ObsidianKnowledge`). Read the files that touch the work at
+`~/Documents/Gits/ObsidianKnowledge`). Read the files that touch the work at
 step 0; a new or changed screen, dialog, menu or notice follows its
 `ui-standard.md`. A fact about Obsidian learned here goes there; a general
 failure mode goes to a SCAR.
@@ -62,8 +62,8 @@ project rule V6); 4 to 8 → V1 to V5; 9 → 3.
 - **Rule 2.** Never modify notes under `tests/fixtures/basic-vault/` except
   configured compiler output and assets; a fixture change is a test change
   (steps 1–2). The example vault `Example Vault/` was removed on 2026-10-30
-  because it held real data (SCAR-035); leftovers in tests and documents:
-  [#87](https://github.com/JollyOrc/ObsidianVaultCompiler/issues/87).
+  because it held real data (SCAR-035); its leftovers in tests and documents
+  were replaced in [#87](https://github.com/JollyOrc/ObsidianVaultCompiler/issues/87) (closed).
 - **Rules 6 to 8.** The compiled markdown is valid for its named reader
   (SCAR-040); the same vault and settings give the same output; failed
   renders become placeholders plus warnings that name a note and a source
