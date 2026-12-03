@@ -1,5 +1,5 @@
 import type {OutputWriter} from './output-writer.ts';
-import {commentText, computeContentHash} from './utils.ts';
+import {commentText, computeContentHash, escapeRegExp} from './utils.ts';
 
 /**
  * US-4.2 | AC-1, AC-2: the part of the installed Text Mapper plugin the
@@ -652,7 +652,7 @@ function findGroup(
   docId: string,
 ): {start: number; innerStart: number; innerEnd: number; end: number} | null {
   const open = new RegExp(
-    `<g id="${name}(?:-${docId.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})?"(/?)>`,
+    `<g id="${name}(?:-${escapeRegExp(docId)})?"(/?)>`,
   ).exec(svg);
   if (!open) return null;
   if (open[1] === '/') {

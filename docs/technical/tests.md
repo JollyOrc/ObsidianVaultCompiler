@@ -1183,6 +1183,15 @@ AC-6 holds, 68 of 68 files with the same SHA-256 (details in the M23 file).
   byte for byte (a changed byte fails it). AC-3: Obsidian2Typst keeps an
   identical copy; the control project compares the hashes.
 
+### Epic 4 — one map embed pattern (#152, 2026-12-03)
+
+- `tests/unit/embed-pattern.test.ts` — 10 tests: `escapeRegExp` (every
+  special character, nothing else changed); `imageEmbedPattern` for US-4.2
+  AC-5 and US-4.9 AC-4 (alt captured, empty alt, a literal dot, no other or
+  longer reference, no plain link, the global replace); source checks that
+  `main.ts` builds no pattern of its own, `textmapper.ts` uses the shared
+  escape, and `loadSettings` has no `outputFile` migration (D3).
+
 ### Epic 9 — US-9.6 encounter lists (#134, #135, G2 2026-11-25)
 
 Written before the code; 102 tests in five integration files, 22 green before

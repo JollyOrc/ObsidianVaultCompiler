@@ -1,11 +1,3 @@
-export function splitExtension(name: string): {stem: string; ext: string} {
-  const match = name.match(/^(.*)(\.[^.]+)$/);
-  if (!match) {
-    return {stem: name, ext: ''};
-  }
-  return {stem: match[1], ext: match[2]};
-}
-
 /**
  * US-6.4 | Title rule (also US-6.1 AC-1, US-6.3 AC-6, US-6.5, US-2.3).
  *
@@ -443,10 +435,6 @@ export function isMarkdownFilename(name: string): boolean {
   return /\.(md|markdown)$/i.test(name);
 }
 
-export function isAssetFilename(name: string): boolean {
-  return !isMarkdownFilename(name);
-}
-
 export function encodeAssetPath(path: string): string {
   return path
     .split('/')
@@ -603,4 +591,28 @@ export function commentText(text: string): string {
   let out = text.replace(/\r\n|\n|\r/g, ' ');
   while (out.includes('--')) out = out.replace(/--/g, '- -');
   return out;
+}
+
+/**
+ * #152 (US-4.2 AC-5, US-4.9 AC-4): the one escape for text put into a regular
+ * expression.
+ *
+ * Puts a backslash before each of `. * + ? ^ $ { } ( ) | [ ] \`, so the
+ * pattern matches `value` literally. Nothing else changes.
+ */
+export function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+/**
+ * #152 (US-4.2 AC-5, US-4.9 AC-4): the image embed `![alt](ref)` of one
+ * rendered asset, as the compiler writes it.
+ *
+ * Matches `![`, any alt text without `]` (captured as group 1), `](`, the
+ * reference taken literally, and `)`. A plain link `[alt](ref)` and another
+ * reference do not match. `flags` as for `RegExp` (`'g'` to replace every
+ * embed of the reference).
+ */
+export function imageEmbedPattern(ref: string, flags = ''): RegExp {
+  return new RegExp('!\\[([^\\]]*)\\]\\(' + escapeRegExp(ref) + '\\)', flags);
 }

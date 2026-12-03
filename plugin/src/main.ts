@@ -3,7 +3,12 @@ import {InMemoryVaultCompiler} from './compiler.ts';
 import {completionNotice, parseListSetting} from './entries.ts';
 import {ObsidianLinkResolver} from './resolver.ts';
 import {ObsidianAssetManager} from './assets.ts';
-import {commentText, computeContentHash, splitFrontmatter} from './utils.ts';
+import {
+  commentText,
+  computeContentHash,
+  imageEmbedPattern,
+  splitFrontmatter,
+} from './utils.ts';
 import {
   joinOutputPath,
   outputPathText,
@@ -137,11 +142,6 @@ export default class VaultCompilerPlugin extends Plugin {
 
   async loadSettings() {
     this.settings = Object.assign({}, DEFAULT_SETTINGS, await this.loadData());
-    if (this.settings.outputFile.includes('/') && !this.settings.outputFolder) {
-      const parts = this.settings.outputFile.split('/').filter(Boolean);
-      this.settings.outputFile = parts.pop() || DEFAULT_SETTINGS.outputFile;
-      this.settings.outputFolder = parts.join('/');
-    }
   }
 
   async saveSettings() {
@@ -375,10 +375,7 @@ export default class VaultCompilerPlugin extends Plugin {
           if (!code) {
             const message = 'source block not found';
             result.content = result.content.replace(
-              new RegExp(
-                '!\\[[^\\]]*\\]\\(' + this.escapeRegExp(ref) + '\\)',
-                'g',
-              ),
+              imageEmbedPattern(ref, 'g'),
               `<!-- TextMapper Render Failure: ${commentText(message)} -->`,
             );
             continue;
@@ -399,20 +396,13 @@ export default class VaultCompilerPlugin extends Plugin {
             if (tidy.unbreakable) {
               // US-4.9 | AC-4: once per map.
               const alt =
-                result.content.match(
-                  new RegExp(
-                    '!\\[([^\\]]*)\\]\\(' + this.escapeRegExp(ref) + '\\)',
-                  ),
-                )?.[1] ?? ref;
+                result.content.match(imageEmbedPattern(ref))?.[1] ?? ref;
               new Notice(STRINGS.notices.wideLabel(alt), 5000);
             }
           } catch (error) {
             const message = (error as Error).message;
             result.content = result.content.replace(
-              new RegExp(
-                '!\\[[^\\]]*\\]\\(' + this.escapeRegExp(ref) + '\\)',
-                'g',
-              ),
+              imageEmbedPattern(ref, 'g'),
               `<!-- TextMapper Render Failure: ${commentText(message)} -->`,
             );
           }
@@ -464,10 +454,6 @@ export default class VaultCompilerPlugin extends Plugin {
     } catch (error) {
       new Notice(failedNotice((error as Error).message), 5000);
     }
-  }
-
-  private escapeRegExp(value: string): string {
-    return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   }
 
   /**
