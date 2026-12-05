@@ -1276,3 +1276,19 @@ No step edits a note (CLAUDE.md agent rule 2, project rule V6).
 5. Repeat steps 2–4 with "Normalise headings" off.
 6. Is anything missing, odd or ugly that this list did not ask about? Report
    it even if it seems unrelated.
+
+## US-9.8 — carry `typst-break` as an `o2t-break` block (G2 2026-12-05; G4 #153/#154/#155 2026-12-05 — all green)
+
+At G2 red until US-9.8 is implemented; every red fails because the block or
+the warning is missing. `tests/integration/us-9.8-break-block.test.ts`
+(AC-1 … AC-3; AC-4/AC-5 guards green from the start).
+At G4 #153 (2026-12-05) AC-1 green (`readBreakKey` in
+`plugin/src/break-block.ts`, strings in `strings.ts`). At G4 #154
+(2026-12-05) AC-2, AC-3, AC-5 green (block prepended at the end of
+`processMarkdown`; re-added at the section-embed sites and quotedSection
+where `extractSection` slices it away). At G4 #155 (2026-12-05) the contract
+sample holds one `o2t-break` block (`us-9.7-contract-sample.test.ts` counts
+4 block kinds; the file regenerated on purpose, both repos' copies
+hash-equal; Obsidian2Typst's US-046 converts the sample with no warnings).
+Full gate: typecheck + eslint + prettier clean; unit 621/621; integration
+1176/1176.

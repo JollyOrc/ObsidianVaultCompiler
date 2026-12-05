@@ -93,3 +93,9 @@ If the starting note has the property `typst-preset`, the compiled file starts
 with that one property, so Obsidian2Typst (0.19.0 or newer) exports it with
 that preset.
 
+Any note — the starting note or an embedded one — can set the property
+`typst-break` (`page`, `right` or `left`). The compile carries it into the
+compiled note as an `o2t-break` block at the top of that note's content, so
+Obsidian2Typst (0.25.0 or newer) opens that section on the page or side the
+rule names. Another value warns and is not carried.
+

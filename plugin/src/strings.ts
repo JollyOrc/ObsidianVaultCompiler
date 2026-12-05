@@ -122,6 +122,9 @@ export const STRINGS = {
     property: (key: string, reason: string): string =>
       `Property ${key}: ${reason}`,
     propertyNotText: (key: string): string => `Property ${key} must be text`,
+    // US-9.8 AC-1: the `typst-break` key's warnings.
+    breakNotRule: (note: string, value: string): string =>
+      `The property typst-break of "${note}" is "${value}", not page, right or left; not carried`,
     frontmatterUnclosed: 'the frontmatter has no closing "---" line.',
     frontmatterNotMapping: 'the frontmatter is not a list of properties.',
     fileEmpty: 'Output filename is empty.',

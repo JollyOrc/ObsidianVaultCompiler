@@ -29,6 +29,10 @@ const NOTES: Record<string, string> = {
     '',
     '![[Mire Hollow]]',
     '',
+    '## Notes',
+    '',
+    '![[Field Notes]]',
+    '',
   ].join('\n'),
   'Fen Hare.md': [
     '---',
@@ -65,6 +69,16 @@ const NOTES: Record<string, string> = {
     '> - 1 × Lost Pilgrim',
     '',
   ].join('\n'),
+  // US-9.8 (T-9.8-C, 2026-12-05): the sample carries one `o2t-break` block.
+  'Field Notes.md': [
+    '---',
+    'typst-break: right',
+    '---',
+    '# Field Notes',
+    '',
+    'Notes taken in the field.',
+    '',
+  ].join('\n'),
 };
 
 const compile = (): CompileResult =>
@@ -87,10 +101,11 @@ describe('US-9.7: the contract sample for Obsidian2Typst', () => {
   it('AC-1: one block of each kind, no warnings', () => {
     const r = compile();
     assert.deepEqual(
-      ['o2t-entry', 'o2t-details', 'o2t-encounter'].map((l) =>
+      // US-9.8 (T-9.8-C, 2026-12-05): the sample also holds one `o2t-break`.
+      ['o2t-entry', 'o2t-details', 'o2t-encounter', 'o2t-break'].map((l) =>
         count(r.content, l),
       ),
-      [1, 1, 1],
+      [1, 1, 1, 1],
       r.content,
     );
     assert.deepEqual(r.warnings, []);

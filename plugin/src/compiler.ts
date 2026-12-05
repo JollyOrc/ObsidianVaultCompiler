@@ -25,6 +25,7 @@ import {
 } from './utils.ts';
 import {stringify} from 'yaml';
 import {readNoteTarget} from './note-target.ts';
+import {breakBlock, readBreakKey} from './break-block.ts';
 import {
   buildPlaceholder,
   mapAlt,
@@ -1648,6 +1649,18 @@ export class InMemoryVaultCompiler {
       content = `${content.replace(/\n+$/, '')}\n${unclosed.fence}\n`;
     }
 
+    // US-9.8 AC-1, AC-2: the note's `typst-break` key becomes an `o2t-break`
+    // block at the very top of its content — before any heading, injected or
+    // not, so the reader (Obsidian2Typst US-051) attaches it to the next
+    // heading. Every occurrence of the note carries it (AC-3); an invalid
+    // value warns at the note's first line and is not carried.
+    const breakKey = readBreakKey(note.yaml, this.basename(path));
+    if (breakKey.warning !== undefined) {
+      this.report(breakKey.warning, '', path, note.lines + 1);
+    } else if (breakKey.rule !== undefined) {
+      content = `${breakBlock(breakKey.rule)}\n\n${content.replace(/^(?:[ \t]*\n)+/, '')}`;
+    }
+
     this.processedStack.pop();
     // Wrap with provenance sentinel so post-assembly passes can attribute
     // warnings to the correct vault file (stripped from the final output).
@@ -2275,7 +2288,19 @@ export class InMemoryVaultCompiler {
     const section = this.extractSection(processed, anchor, true);
     if (section === null)
       return this.missingSection(path, anchor, currentFile, line);
-    return `\n${this.wrapWithSentinel(section, path)}\n`;
+    // US-9.8 AC-2: a quoted section carries the note's `o2t-break` block too.
+    return `\n${this.wrapWithSentinel(this.breakPrefix(path) + section, path)}\n`;
+  }
+
+  /**
+   * US-9.8 AC-2: the `o2t-break` block of the note at `path`, for places where
+   * `processMarkdown`'s own block was sliced away with a section; empty when
+   * the note has no valid key (its warning was reported by processMarkdown).
+   */
+  private breakPrefix(path: string): string {
+    const note = this.readNote(path);
+    const key = readBreakKey(note.yaml, this.basename(path));
+    return key.rule === undefined ? '' : `${breakBlock(key.rule)}\n\n`;
   }
 
   /**
@@ -2401,6 +2426,9 @@ export class InMemoryVaultCompiler {
     const section = this.extractSection(raw, pt.anchor);
     if (section === null)
       return this.missingSection(pt.target, pt.anchor, path, pt.line);
+    // US-9.8 AC-2: a section embed carries the note's `o2t-break` block too
+    // (processMarkdown's own block is sliced away with the rest of the note).
+    const withBreak = this.breakPrefix(pt.target) + section;
     // The section starts with its anchor heading (never inside a code block).
     const shown = section
       .split('\n')
@@ -2414,7 +2442,10 @@ export class InMemoryVaultCompiler {
     return (
       '\n' +
       this.wrapWithSentinel(
-        this.shiftSectionTo(section, depth, base, {file: path, line: pt.line}),
+        this.shiftSectionTo(withBreak, depth, base, {
+          file: path,
+          line: pt.line,
+        }),
         pt.target,
       ) +
       '\n'
@@ -2527,6 +2558,9 @@ export class InMemoryVaultCompiler {
                 context.line,
               );
             }
+            // US-9.8 AC-2: the section carries the note's `o2t-break` block
+            // (processMarkdown's own block is sliced away above).
+            section = this.breakPrefix(resolved.path) + section;
             if (this.options.normaliseHeadings === true) {
               section = this.shiftSectionTo(
                 section,
@@ -2690,6 +2724,9 @@ export class InMemoryVaultCompiler {
               context.line,
             );
           }
+          // US-9.8 AC-2: the section carries the note's `o2t-break` block
+          // (processMarkdown's own block is sliced away above).
+          section = this.breakPrefix(resolved.path) + section;
           if (this.options.normaliseHeadings === true) {
             section = this.shiftSectionTo(
               section,
