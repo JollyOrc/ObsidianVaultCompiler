@@ -3883,7 +3883,8 @@ of a note becomes a fenced block at the top of that note's content in the
 output. Release 0.28.0. Tickets [#153](https://github.com/JollyOrc/ObsidianVaultCompiler/issues/153)
 T-9.8-A (read and validate the key, AC-1), [#154](https://github.com/JollyOrc/ObsidianVaultCompiler/issues/154)
 T-9.8-B (write the block, AC-2/AC-3/AC-5), [#155](https://github.com/JollyOrc/ObsidianVaultCompiler/issues/155)
-T-9.8-C (docs, manual, contract sample, AC-6), in this order._
+T-9.8-C (docs, manual, contract sample, AC-6), in this order. Code committed `961f4bc` (2026-12-05);
+release 0.28.0 prep staged, pending the owner's word._
 
 **As an** author whose book gives some sections their own note,
 **I want** to write in that note's frontmatter (`typst-break: right`) that its
