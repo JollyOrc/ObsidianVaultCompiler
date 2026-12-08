@@ -249,6 +249,62 @@ describe('US-9.1 AC-3: directly under the title heading, in every title path', (
   });
 });
 
+// US-9.1 AC-4 amendment 2026-12-08: a key starting with `typst-` (any case)
+// is a compiler instruction for Obsidian2Typst, never an entry row, whatever
+// `entryExcludeKeys` says. Red until the fix (G2, 2026-12-08); the break
+// block and the details guards are green today and stay green.
+describe('US-9.1 AC-4 amendment: typst- keys are never entry rows', () => {
+  const note = (fm: string) => `---\n${fm}\n---\nShy.\n`;
+  const run = (fm: string, options: Record<string, unknown> = {}) =>
+    compile(
+      {'index.md': '# B\n\n![[Fen Hare]]\n', 'Fen Hare.md': note(fm)},
+      options,
+    );
+
+  it('the story example: typst-break and Typst-Preset give no rows', () => {
+    const r = run('might: 3\ntypst-break: right\nTypst-Preset: Beasts');
+    assertBlock(r.content, 'might: 3\n', {might: 3});
+  });
+
+  it('entryExcludeKeys [] still leaves typst- keys out (SCAR-019)', () => {
+    const r = run('might: 3\ntypst-preset: Beasts\naliases: [Hare]', {
+      entryExcludeKeys: [],
+    });
+    assertBlock(r.content, 'might: 3\naliases:\n  - Hare\n', {
+      might: 3,
+      aliases: ['Hare'],
+    });
+  });
+
+  it('a later typst- key is left out too', () => {
+    const r = run('might: 3\ntypst-columns: 2');
+    assertBlock(r.content, 'might: 3\n', {might: 3});
+  });
+
+  it('guard: the o2t-break block of US-9.8 is still written before the heading', () => {
+    const r = run('might: 3\ntypst-break: right');
+    assert.match(r.content, /^```o2t-break\nright\n```$/m, r.content);
+    assert.ok(
+      r.content.indexOf('```o2t-break') < r.content.indexOf('```o2t-entry'),
+      r.content,
+    );
+  });
+
+  it('guard: a details block (US-9.5) writes only its marker keys', () => {
+    const r = new InMemoryVaultCompiler(
+      {
+        'index.md': '# B\n\n![[Skill]]\n',
+        'Skill.md':
+          '---\ntime: turn\ntypst-break: right\ntypst-preset: X\n---\nText.\n',
+      },
+      {detailMarkerKeys: ['time']},
+    ).compile('index.md');
+    const found = r.content.match(/^```o2t-details\n([\s\S]*?)^```$/m);
+    assert.ok(found !== null, r.content);
+    assert.equal(found[1], 'time: turn\n');
+  });
+});
+
 describe('US-9.1 AC-4: content', () => {
   const note =
     '---\naliases: [Hare]\nmight: 3\ntags: [beast]\ncssclasses: [wide]\npublish: true\n---\nShy.\n';
