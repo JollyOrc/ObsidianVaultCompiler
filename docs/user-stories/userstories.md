@@ -3222,7 +3222,8 @@ anything about entries.
   case. `entryExcludeKeys` default: `Fen Hare.md` with `aliases: [Hare]`,
   `might: 3`, `tags: [beast]` → block `might: 3` / `tags:` / `  - beast`.
   This amends US-5.2 for entry notes only.
-  **Amended 2026-12-08 (compiler keys, owner's decision):** a key that
+  **Amended 2026-12-08 (compiler keys, owner's decision; ticket
+  [#159](https://github.com/JollyOrc/ObsidianVaultCompiler/issues/159) T-9.1-D):** a key that
   starts with `typst-` (in any case: `typst-break`, `typst-preset`,
   `typst-keep`, and any later one) is an instruction to Obsidian2Typst, never
   entry content, and is not written as a row, whatever `entryExcludeKeys`

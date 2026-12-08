@@ -717,8 +717,8 @@ guards of today's behaviour (the suite before them: 973, all green). **All green
 with #109 to #114 (2026-11-07): 1173 tests.**
 
 - `tests/integration/entry-block.test.ts` — US-9.1 AC-1 to AC-11, AC-13;
-  AC-4 amendment 2026-12-08 (`typst-` keys never rows): 5 tests, 3 red until
-  the fix, 2 guards (break block, details block)
+  AC-4 amendment 2026-12-08 (`typst-` keys never rows): 5 tests, all green
+  with #159 (3 were red at G2; 2 guards: break block, details block)
   (all green with #111, 58 tests; #111's mutation check: 7 mutants of the
   link rule, all caught after a test of a link inside a map value was added;
   mutation check 2026-11-07: 9 mutants, all caught after two checks were

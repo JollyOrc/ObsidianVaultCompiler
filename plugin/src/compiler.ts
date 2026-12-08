@@ -922,14 +922,13 @@ export class InMemoryVaultCompiler {
    * whole-note embed, or null; its warnings name the note and the line.
    */
   /**
-   * Epic 9 | Settings, US-9.9 AC-7: the keys never written as entry property
-   * rows — the setting (or its default) plus `typst-keep`, a compiler key.
+   * Epic 9 | Settings: the keys never written as entry property rows — the
+   * setting (or its default). Compiler keys (`typst-break`, `typst-preset`,
+   * `typst-keep`, any `typst-` key) are left out by `entryBlock` itself
+   * (US-9.1 AC-4 amended 2026-12-08, US-9.9 AC-7).
    */
   private entryExcludeKeys(): string[] {
-    return [
-      ...(this.options.entryExcludeKeys ?? ENTRY_EXCLUDE_DEFAULT),
-      'typst-keep',
-    ];
+    return [...(this.options.entryExcludeKeys ?? ENTRY_EXCLUDE_DEFAULT)];
   }
 
   private entryOf(path: string, yaml: string | null): string | null {
