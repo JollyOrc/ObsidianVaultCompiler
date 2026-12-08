@@ -3222,6 +3222,16 @@ anything about entries.
   case. `entryExcludeKeys` default: `Fen Hare.md` with `aliases: [Hare]`,
   `might: 3`, `tags: [beast]` → block `might: 3` / `tags:` / `  - beast`.
   This amends US-5.2 for entry notes only.
+  **Amended 2026-12-08 (compiler keys, owner's decision):** a key that
+  starts with `typst-` (in any case: `typst-break`, `typst-preset`,
+  `typst-keep`, and any later one) is an instruction to Obsidian2Typst, never
+  entry content, and is not written as a row, whatever `entryExcludeKeys`
+  says. Example: `Fen Hare.md` with `might: 3`, `typst-break: right`,
+  `Typst-Preset: Beasts` → block `might: 3` (and the `o2t-break` block of
+  US-9.8 as before). A note whose only properties besides its marker keys are
+  `typst-` keys writes its block as without them. Detail blocks (US-9.5) are
+  unchanged: they write only their marker keys. Before 0.29.1,
+  `typst-break` and `typst-preset` were printed as rows.
 - **AC-5 Key case.** Two keys that differ only in case: the first one is
   written, in lower case (as the reader does), and the warnings file gets
   `Entry keys differ only in case: Might / might` with the second key as the
