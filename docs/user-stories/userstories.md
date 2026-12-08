@@ -3232,7 +3232,8 @@ anything about entries.
   US-9.8 as before). A note whose only properties besides its marker keys are
   `typst-` keys writes its block as without them. Detail blocks (US-9.5) are
   unchanged: they write only their marker keys. Before 0.29.1,
-  `typst-break` and `typst-preset` were printed as rows.
+  `typst-break` and `typst-preset` were printed as rows. M47 (Obsidian2Typst) and the
+  book run passed 2026-12-08 on test build `0.29.1-m47.1`; release 0.29.1.
 - **AC-5 Key case.** Two keys that differ only in case: the first one is
   written, in lower case (as the reader does), and the warnings file gets
   `Entry keys differ only in case: Might / might` with the second key as the
