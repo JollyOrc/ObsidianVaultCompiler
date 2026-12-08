@@ -1292,3 +1292,23 @@ sample holds one `o2t-break` block (`us-9.7-contract-sample.test.ts` counts
 hash-equal; Obsidian2Typst's US-046 converts the sample with no warnings).
 Full gate: typecheck + eslint + prettier clean; unit 621/621; integration
 1176/1176.
+
+## US-9.9 — carry `typst-keep` as an `o2t-keep` block (G2 2026-12-08; G4 #156/#157/#158 2026-12-08 — all green)
+
+At G2 red until US-9.9 is implemented: `tests/unit/us-9.9-keep-block.test.ts`
+(the planned module), `tests/integration/us-9.9-keep-block.test.ts` (AC-1 …
+AC-7; AC-3/AC-6/AC-7 guards green from the start),
+`tests/integration/us-9.9-contract-sample.test.ts` (AC-8). At G4 #156
+(2026-12-08) the unit file green (`plugin/src/keep-block.ts`; one YAML read
+`frontmatterMapping` shared with `readBreakKey`). At G4 #157 the integration
+file green (block written in `processMarkdown` for whole notes and the
+starting note, `prefixBlocks` at the section sites, none in quotes; AC-4 via
+`firstLineIsHeading`; `typst-keep` excluded from entry rows). Two G2 test
+corrections with pointers: the warning names the note as US-9.8 does (file
+name with `.md`). At G4 #158 the contract sample holds one `o2t-keep` block
+(`us-9.7-contract-sample.test.ts` counts 5 block kinds; the file regenerated
+on purpose — only the `## Skills` section added — and copied to
+Obsidian2Typst, sha256 `478b1ce5…` in both repos; Obsidian2Typst's US-046
+test reads its `o2t-keep` block). Full gate: typecheck + eslint + prettier
+clean; unit 644/644; integration 1209/1209.
+

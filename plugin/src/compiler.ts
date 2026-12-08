@@ -26,6 +26,8 @@ import {
 import {stringify} from 'yaml';
 import {readNoteTarget} from './note-target.ts';
 import {breakBlock, readBreakKey} from './break-block.ts';
+import {keepBlock, readKeepKey} from './keep-block.ts';
+import {STRINGS} from './strings.ts';
 import {
   buildPlaceholder,
   mapAlt,
@@ -133,6 +135,20 @@ const SOLE_EMBED =
 
 /** US-8.4 | AC-5: the location markers of `markLinks`. */
 const LINE_MARKER = /<!-- __vl__:\d+:.*? -->/g;
+
+/**
+ * US-9.9 AC-4: true when the first non-blank line of `content` (line markers
+ * and provenance lines ignored) is a heading — the heading an `o2t-keep`
+ * block before it keeps.
+ */
+function firstLineIsHeading(content: string): boolean {
+  for (const raw of content.split('\n')) {
+    const line = raw.replace(LINE_MARKER, '');
+    if (line.trim() === '' || isSentinelLine(line.trim())) continue;
+    return matchHeading(line) !== null;
+  }
+  return false;
+}
 
 /**
  * US-8.4 | AC-5: replaces every match of `pattern` in `content` (default: by
@@ -905,12 +921,23 @@ export class InMemoryVaultCompiler {
    * US-9.1 | AC-2, AC-9, AC-12: the entry block of a note brought in by a
    * whole-note embed, or null; its warnings name the note and the line.
    */
+  /**
+   * Epic 9 | Settings, US-9.9 AC-7: the keys never written as entry property
+   * rows — the setting (or its default) plus `typst-keep`, a compiler key.
+   */
+  private entryExcludeKeys(): string[] {
+    return [
+      ...(this.options.entryExcludeKeys ?? ENTRY_EXCLUDE_DEFAULT),
+      'typst-keep',
+    ];
+  }
+
   private entryOf(path: string, yaml: string | null): string | null {
     const markerKeys = this.options.entryMarkerKeys ?? [];
     if (yaml === null || markerKeys.length === 0) return null;
     const result = entryBlock(yaml, {
       markerKeys,
-      excludeKeys: this.options.entryExcludeKeys ?? ENTRY_EXCLUDE_DEFAULT,
+      excludeKeys: this.entryExcludeKeys(),
       assetKeys: this.options.entryAssetKeys ?? ENTRY_ASSET_DEFAULT,
       asset: (value, line) => this.entryImage(value, path, line),
     });
@@ -1102,7 +1129,7 @@ export class InMemoryVaultCompiler {
     if (yaml === null) return {name, data: null}; // empty marker keys: `entryData` gives null
     const result = entryData(yaml, {
       markerKeys,
-      excludeKeys: this.options.entryExcludeKeys ?? ENTRY_EXCLUDE_DEFAULT,
+      excludeKeys: this.entryExcludeKeys(),
       assetKeys: this.options.entryAssetKeys ?? ENTRY_ASSET_DEFAULT,
       asset: () => undefined,
     });
@@ -1654,11 +1681,40 @@ export class InMemoryVaultCompiler {
     // not, so the reader (Obsidian2Typst US-051) attaches it to the next
     // heading. Every occurrence of the note carries it (AC-3); an invalid
     // value warns at the note's first line and is not carried.
+    // US-9.9 AC-1, AC-2, AC-4: the `typst-keep` key becomes an `o2t-keep`
+    // block after the `o2t-break` block, before the note's heading (its
+    // reader, Obsidian2Typst US-053, keeps the next heading's section). Only
+    // where this content is the note's place: a whole note (its heading is
+    // injected) or the starting note; section sites add it with
+    // `prefixBlocks`, quoted notes never get it (AC-3, owner V3). A starting
+    // note not beginning with a heading warns at its first line (AC-4).
     const breakKey = readBreakKey(note.yaml, this.basename(path));
     if (breakKey.warning !== undefined) {
       this.report(breakKey.warning, '', path, note.lines + 1);
-    } else if (breakKey.rule !== undefined) {
-      content = `${breakBlock(breakKey.rule)}\n\n${content.replace(/^(?:[ \t]*\n)+/, '')}`;
+    }
+    const keepKey = readKeepKey(note.yaml, this.basename(path));
+    let keep = false;
+    if (keepKey.warning !== undefined) {
+      this.report(keepKey.warning, '', path, note.lines + 1);
+    } else if (keepKey.keep === true && !quoted) {
+      if (autoHeading) keep = true;
+      else if (path === this.root) {
+        if (firstLineIsHeading(content)) keep = true;
+        else {
+          this.report(
+            STRINGS.reasons.keepNoHeading(this.basename(path)),
+            '',
+            path,
+            note.lines + 1,
+          );
+        }
+      }
+    }
+    const prefix =
+      (breakKey.rule === undefined ? '' : `${breakBlock(breakKey.rule)}\n\n`) +
+      (keep ? `${keepBlock()}\n\n` : '');
+    if (prefix !== '') {
+      content = `${prefix}${content.replace(/^(?:[ \t]*\n)+/, '')}`;
     }
 
     this.processedStack.pop();
@@ -2288,19 +2344,29 @@ export class InMemoryVaultCompiler {
     const section = this.extractSection(processed, anchor, true);
     if (section === null)
       return this.missingSection(path, anchor, currentFile, line);
-    // US-9.8 AC-2: a quoted section carries the note's `o2t-break` block too.
-    return `\n${this.wrapWithSentinel(this.breakPrefix(path) + section, path)}\n`;
+    // US-9.8 AC-2: a quoted section carries the note's `o2t-break` block too;
+    // US-9.9 AC-3: no `o2t-keep` block in a quote (owner V3, 2026-12-08).
+    return `\n${this.wrapWithSentinel(this.prefixBlocks(path, false) + section, path)}\n`;
   }
 
   /**
-   * US-9.8 AC-2: the `o2t-break` block of the note at `path`, for places where
-   * `processMarkdown`'s own block was sliced away with a section; empty when
+   * US-9.8 AC-2, US-9.9 AC-2: the note's prefix blocks — `o2t-break`, blank
+   * line, `o2t-keep` (when `keep` and the note says `typst-keep: true`),
+   * blank line — for places where `processMarkdown`'s own blocks were sliced
+   * away with a section (the section starts with its heading); empty when
    * the note has no valid key (its warning was reported by processMarkdown).
+   * The one writer of the order at the section sites (SCAR-017).
    */
-  private breakPrefix(path: string): string {
+  private prefixBlocks(path: string, keep: boolean): string {
     const note = this.readNote(path);
-    const key = readBreakKey(note.yaml, this.basename(path));
-    return key.rule === undefined ? '' : `${breakBlock(key.rule)}\n\n`;
+    const name = this.basename(path);
+    const key = readBreakKey(note.yaml, name);
+    const brk = key.rule === undefined ? '' : `${breakBlock(key.rule)}\n\n`;
+    const kept =
+      keep && readKeepKey(note.yaml, name).keep === true
+        ? `${keepBlock()}\n\n`
+        : '';
+    return brk + kept;
   }
 
   /**
@@ -2428,7 +2494,7 @@ export class InMemoryVaultCompiler {
       return this.missingSection(pt.target, pt.anchor, path, pt.line);
     // US-9.8 AC-2: a section embed carries the note's `o2t-break` block too
     // (processMarkdown's own block is sliced away with the rest of the note).
-    const withBreak = this.breakPrefix(pt.target) + section;
+    const withBreak = this.prefixBlocks(pt.target, true) + section;
     // The section starts with its anchor heading (never inside a code block).
     const shown = section
       .split('\n')
@@ -2560,7 +2626,7 @@ export class InMemoryVaultCompiler {
             }
             // US-9.8 AC-2: the section carries the note's `o2t-break` block
             // (processMarkdown's own block is sliced away above).
-            section = this.breakPrefix(resolved.path) + section;
+            section = this.prefixBlocks(resolved.path, true) + section;
             if (this.options.normaliseHeadings === true) {
               section = this.shiftSectionTo(
                 section,
@@ -2726,7 +2792,7 @@ export class InMemoryVaultCompiler {
           }
           // US-9.8 AC-2: the section carries the note's `o2t-break` block
           // (processMarkdown's own block is sliced away above).
-          section = this.breakPrefix(resolved.path) + section;
+          section = this.prefixBlocks(resolved.path, true) + section;
           if (this.options.normaliseHeadings === true) {
             section = this.shiftSectionTo(
               section,

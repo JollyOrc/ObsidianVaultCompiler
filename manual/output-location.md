@@ -99,3 +99,20 @@ compiled note as an `o2t-break` block at the top of that note's content, so
 Obsidian2Typst (0.25.0 or newer) opens that section on the page or side the
 rule names. Another value warns and is not carried.
 
+A note can also set `typst-keep: true`. The compile writes an empty
+`o2t-keep` block before the note's heading (after its `o2t-break` block, if
+any), so Obsidian2Typst (0.27.0 or newer) keeps that section — the heading
+and everything under it — on one page, or one spread with facing pages.
+Obsidian2Typst 0.26.0 or older prints the block as an empty code block.
+
+- Whole-note embeds, list expansions and section embeds carry it, every time
+  the note appears; a note quoted inside a quote or callout does not (a
+  quotation is never kept apart from its surroundings).
+- The starting note carries it only when its text begins with a heading;
+  otherwise the warning *The property typst-keep of "…" has no heading to
+  keep; not carried*.
+- `false`, an empty value or no property: nothing. Any other value (`yes`,
+  `"true"` in quotes, a number) warns and is not carried.
+- The property never reaches the compiled note's properties or a creature
+  entry's property rows.
+

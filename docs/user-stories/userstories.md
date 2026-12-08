@@ -3944,3 +3944,44 @@ be text` problem.
 US-051 says that. The contract sample (US-9.7) gains an `o2t-break` block only
 when US-9.8 changes what the compiler writes — then in the same session, both
 copies and the hash check (US-9.7 AC-2, AC-3).
+
+### US-9.9 Carry a note's `typst-keep` into the compiled note as an `o2t-keep` block
+
+_Status: In progress — G4 code complete 2026-12-08 (#156–#158); G5 pending (manual check with Obsidian2Typst M46, release 0.29.0). Tickets [#156](https://github.com/JollyOrc/ObsidianVaultCompiler/issues/156) T-9.9-A (key, AC-1), [#157](https://github.com/JollyOrc/ObsidianVaultCompiler/issues/157) T-9.9-B (block, AC-2/3/4/5/7), [#158](https://github.com/JollyOrc/ObsidianVaultCompiler/issues/158) T-9.9-C (contract, byte guard, docs, AC-6/8), in this order. Obsidian2Typst issue #100, story B follow-up — control project in the Jeeves vault, `Projects/Obsidian2Typst/Page Breaks and Structure Questions.md` (F-Q2, G0 2026-12-08; owner: "typst-keep for a given note's properties"; V3: no block for quoted embeds). Partner and reader: Obsidian2Typst US-053 (0.27.0), which owns the block format (SCAR-040) and keeps the next top-level heading's section together. The US-9.8 placement is the model. Release 0.29.0; requires Obsidian2Typst 0.27.0 (0.26.0 prints the block as an empty code block, measured 2026-12-08)._
+
+**As an** author whose skills each have their own note,
+**I want** to tick `typst-keep` in a skill note's properties,
+**so that** the compiled book keeps that skill's heading, text and example together.
+
+**Today (read 2026-12-08, 0.28.0):** `typst-break` is read by `readBreakKey` (`break-block.ts`) and written as an `o2t-break` block at the top of the note's content (`compiler.ts` l.1652, before the injected heading) and through `breakPrefix` at the four section sites (l.2291 quoted section, l.2429, 2561, 2727). Nothing reads `typst-keep`.
+
+**The key**: top-level `typst-keep` of any note, YAML boolean (Obsidian checkbox).
+
+| Value | Result |
+|---|---|
+| `true` | block carried |
+| `false`, `null`, empty, absent | nothing, no warning |
+| `"true"` (quoted), `yes`, `True` written as text by another tool, `1`, `[true]`, a mapping | warning at the note's first line — `The property typst-keep of "<note>" must be true or false; not carried` — nothing carried |
+
+(YAML 1.2 as parsed by `yaml`: `true`/`True`/`TRUE` unquoted are booleans and count as `true`; checked at G2.)
+
+**Acceptance criteria**
+
+- **AC-1 The key.** Read from the note's text when the compile starts (SCAR-022), after the frontmatter is split off (`readNote`), for the starting note and every embedded note; the value table above. One reader function for both keys' YAML (`typst-break`, `typst-keep`), the two results independent.
+- **AC-2 The block.** Every occurrence of a note with `typst-keep: true` — the starting note, a whole-note embed, a link-list expansion (`- [[Note]]` under a serialized query), a section embed `![[Note#Section]]`, a repeated embed — gets
+  ````
+  ```o2t-keep
+  ```
+  ````
+  (empty body) as the first block of that note's content, before the heading the compiler injects. With `typst-break` too, the order is `o2t-break`, blank line, `o2t-keep`, blank line, content. Written through one helper at all five sites of US-9.8. Example (`Sample Skill.md` with `typst-keep: true`, listed as `- [[Sample Skill]]` under a level-5 heading):
+  ````
+  out: ```o2t-keep ⏎ ``` ⏎ ⏎ ###### Sample Skill ⏎ ```o2t-details ⏎ … ⏎ ``` ⏎ Text. ⏎ > [!example] …
+  ````
+- **AC-3 Quoted embeds: no block.** A note embedded inside a quote or callout (`> ![[Note]]`, the quoted section site l.2291) gets no `o2t-keep` block, silently (owner V3, 2026-12-08): a keep cannot work inside a quote. `o2t-break` is unchanged there (US-9.8).
+- **AC-4 No heading to keep.** When the note's content in the output does not begin with a heading (no injected heading, e.g. an embed with heading injection off, and the note's own text does not start with one), no block is written and one warning at the note's first line says `The property typst-keep of "<note>" has no heading to keep; not carried` — otherwise the block would bind to a foreign heading further down.
+- **AC-5 Repeats.** A note embedded twice carries its block at both places (US-9.3 pattern).
+- **AC-6 Byte for byte.** A compile in which no note has `typst-keep: true` produces output byte-identical to 0.28.0 (golden books + one guard test with a keyless note).
+- **AC-7 Nothing else changes.** The output frontmatter holds only `typst-preset` (US-7.5 AC-4); `typst-keep` is never copied there nor printed in an entry block's property rows (US-9.1). Links, headings, stats unchanged except AC-1/AC-4 warnings. The starting note with the key gives exactly one block.
+- **AC-8 Contract and release 0.29.0.** The shared contract sample (US-9.7) gains a note with `typst-keep: true` and its block, in both repos with the hash check, in the same session; versions, release notes (naming Obsidian2Typst 0.27.0 as required), manual (`starting-note.md`: the key, quoted embeds, the no-heading case), manual check with Obsidian2Typst's M-file.
+
+**Not measured here (SCAR-024):** how Obsidian2Typst keeps the section; its US-053 says that. To measure at G2: the placement before an injected heading in a real `- [[Note]]` compile (V4), a note inside a list-item embed (SCAR-041).

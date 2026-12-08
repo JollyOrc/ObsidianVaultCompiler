@@ -17,6 +17,27 @@ export function breakBlock(rule: string): string {
 
 const RULES = ['page', 'right', 'left'] as const;
 
+/**
+ * US-9.8 AC-1, US-9.9 AC-1: the note's frontmatter as a mapping — the one
+ * YAML read of the `typst-break` and `typst-keep` keys (SCAR-017). Null
+ * without frontmatter, when the YAML does not parse, or when it is not a
+ * mapping (then neither key is read).
+ */
+export function frontmatterMapping(
+  yaml: string | null,
+): Record<string, unknown> | null {
+  if (yaml === null) return null;
+  let data: unknown;
+  try {
+    data = parse(yaml);
+  } catch {
+    return null;
+  }
+  return typeof data === 'object' && data !== null && !Array.isArray(data)
+    ? (data as Record<string, unknown>)
+    : null;
+}
+
 /** US-9.8 AC-1: what a note's frontmatter says about its break. */
 export interface BreakKeyRead {
   /** A valid rule, lower case; absent when there is none. */
@@ -38,17 +59,9 @@ export function readBreakKey(
   yaml: string | null,
   noteName: string,
 ): BreakKeyRead {
-  if (yaml === null) return {};
-  let data: unknown;
-  try {
-    data = parse(yaml);
-  } catch {
-    return {};
-  }
-  if (typeof data !== 'object' || data === null || Array.isArray(data)) {
-    return {};
-  }
-  const value = (data as Record<string, unknown>)['typst-break'];
+  const data = frontmatterMapping(yaml);
+  if (data === null) return {};
+  const value = data['typst-break'];
   if (value === undefined || value === null) return {};
   if (typeof value !== 'string') {
     return {warning: STRINGS.reasons.propertyNotText('typst-break')};

@@ -33,6 +33,11 @@ const NOTES: Record<string, string> = {
     '',
     '![[Field Notes]]',
     '',
+    // US-9.9 (T-9.9-C, 2026-12-08): a kept section.
+    '## Skills',
+    '',
+    '![[Skill Card]]',
+    '',
   ].join('\n'),
   'Fen Hare.md': [
     '---',
@@ -79,6 +84,16 @@ const NOTES: Record<string, string> = {
     'Notes taken in the field.',
     '',
   ].join('\n'),
+  // US-9.9 (T-9.9-C, 2026-12-08): the sample carries one `o2t-keep` block.
+  'Skill Card.md': [
+    '---',
+    'typst-keep: true',
+    '---',
+    '# Skill Card',
+    '',
+    'Practice makes a steady hand.',
+    '',
+  ].join('\n'),
 };
 
 const compile = (): CompileResult =>
@@ -101,11 +116,16 @@ describe('US-9.7: the contract sample for Obsidian2Typst', () => {
   it('AC-1: one block of each kind, no warnings', () => {
     const r = compile();
     assert.deepEqual(
-      // US-9.8 (T-9.8-C, 2026-12-05): the sample also holds one `o2t-break`.
-      ['o2t-entry', 'o2t-details', 'o2t-encounter', 'o2t-break'].map((l) =>
-        count(r.content, l),
-      ),
-      [1, 1, 1, 1],
+      // US-9.8 (T-9.8-C, 2026-12-05): the sample also holds one `o2t-break`;
+      // US-9.9 (T-9.9-C, 2026-12-08): and one `o2t-keep`.
+      [
+        'o2t-entry',
+        'o2t-details',
+        'o2t-encounter',
+        'o2t-break',
+        'o2t-keep',
+      ].map((l) => count(r.content, l)),
+      [1, 1, 1, 1, 1],
       r.content,
     );
     assert.deepEqual(r.warnings, []);

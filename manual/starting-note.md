@@ -140,6 +140,8 @@ As the sage said:
   ```
 
 - A section embed (`#Fog`) shows just that section, without the bold name.
+- A quoted note's `typst-keep` is not carried (its `typst-break` is); see
+  [Output location](output-location.md).
 - Lists of links inside a quoted note stay lists; they are not expanded.
 - A note that appears only as a quote is not part of the document, so a link
   to it elsewhere gives the warning *link target … not embedded*.
