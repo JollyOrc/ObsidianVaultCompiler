@@ -878,8 +878,10 @@ matter there.
   `[Third-Level](#Third-Level)`; `[[1.3 Grit & Zeal]]` →
   `[Grit & Zeal](#Grit%20&%20Zeal)`. The label is the link's own text, else
   the title. A note embedded more than once: the first place (US-8.3); the
-  second title is a duplicate the first match already finds (AC-6), so no
-  path and no warning. A note of which only a section is in the output: the
+  second title is a duplicate, so the link gets a path where one fits only
+  the first place (AC-6, amended 2026-12-10, #117): `# Book` / `## One` /
+  `### G` / `## Two` / `### G` → `[[G]]` → `[G](#One#G)`; else the plain
+  text and no warning. A note of which only a section is in the output: the
   heading that section shows — `index.md` embeds only `![[Pools#Other]]`, so
   `[[Pools]]` → `[Pools](#Other)` (today `(#pools)`, a heading that is not
   in the output).
@@ -928,7 +930,8 @@ matter there.
   - A note embedded twice: each copy's links stay in that copy. `index.md` =
     `# Book` / `## One` / `![[G]]` / `## Two` / `![[G]]`, `G.md` = `# G` /
     `See [[#Rolling]].` / `## Rolling`, "Normalise headings" on → the first
-    copy `[Rolling](#Rolling)`, the second `[Rolling](#Two#G#Rolling)`.
+    copy `[Rolling](#One#G#Rolling)` (AC-6, amended 2026-12-10; `G#Rolling`
+    fits both copies), the second `[Rolling](#Two#G#Rolling)`.
   - No such heading in the note: `[p](#Gone)` and `[p](#Gone%20Away)` stay as written,
     `[[#Gone]]` → `[Gone](#Gone)`; both with the warning
     `Missing heading anchor: #Gone` and the link's note and line.
@@ -947,21 +950,35 @@ matter there.
   smaller level, nearest first; parents may be skipped (measured C2–C4). A
   heading at the same level is not a parent. When the target heading's text
   occurs more than once in the output, the anchor gets the target's parents,
-  nearest first, until the path finds the target. Examples, each the output
-  of the notes named (`index.md` = `# Book` and the embeds, then the link):
+  nearest first, until the path _fits only the target_ — also for the first
+  of the headings with that text. _(Amended 2026-12-10, #117: before, a path
+  was written only until it found the target, so a link to the first of two
+  `Moss` headings was written `#Moss`, which Obsidian2Typst reads as
+  ambiguous (`LINK_AMBIGUOUS`; 23 correct links in the real book). Requires
+  Obsidian2Typst 0.24.0, which resolves heading paths (its US-050); an older
+  version leaves a path dead in the PDF.)_ When no path fits only the
+  target, the anchor is the shortest path, parents nearest first, that
+  finds it (the plain text when that does), with no warning; when none
+  finds it, the plain text and warning W. Examples, each the output of the
+  notes named (`index.md` = `# Book` and the embeds, then the link):
 
   | Notes                                                                  | Normalise  | Output                                                                        | Link                    | Anchor                          |
   | ---------------------------------------------------------------------- | ---------- | ----------------------------------------------------------------------------- | ----------------------- | ------------------------------- |
-  | `One.md` = `# One` / `## Intro`, `Two.md` = `# Two` / `## Intro`       | on         | `# Book` / `## One` / `### Intro` / `## Two` / `### Intro`                    | `[[One#Intro]]`         | `[Intro](#Intro)`               |
+  | `One.md` = `# One` / `## Intro`, `Two.md` = `# Two` / `## Intro`       | on         | `# Book` / `## One` / `### Intro` / `## Two` / `### Intro`                    | `[[One#Intro]]`         | `[Intro](#One#Intro)`           |
   | same                                                                   | on         | same                                                                          | `[[Two#Intro]]`         | `[Intro](#Two#Intro)`           |
   | same                                                                   | off        | `# Book` / `## One` / `## Intro` / `## Two` / `## Intro` (Two is no parent)   | `[[Two#Intro]]`         | `[Intro](#Intro)` and warning W |
   | `Chapter One.md`, `Chapter Two.md` as above                            | on         | `## Chapter One` / `### Intro` / `## Chapter Two` / `### Intro`               | `[[Chapter Two#Intro]]` | `[Intro](#Chapter%20Two#Intro)` |
   | `Part A.md` = `# Part A` / `## Ch` / `### Intro`, `Part B.md` likewise | on         | `## Part A` / `### Ch` / `#### Intro` / `## Part B` / `### Ch` / `#### Intro` | `[[Part B#Intro]]`      | `[Intro](#Part%20B#Ch#Intro)`   |
   | `1 Intro.md` = `one`, `2 Intro.md` = `two`                             | on and off | `# Book` / `# Intro` / `# Intro`                                              | `[[2 Intro]]`           | `[Intro](#Intro)` and warning W |
+  | same as the first row                                                  | off        | as the third row (both Intros only under Book)                                | `[[One#Intro]]`         | `[Intro](#Intro)`, no warning   |
+  | `Part A.md`, `Part B.md` as above                                      | on         | as above                                                                      | `[[Part A#Intro]]`      | `[Intro](#Part%20A#Ch#Intro)` (`Ch#Intro` fits both) |
+  | `Rules.md` = `# Rules` / `## Moss`, `Appendix.md` = `# Appendix` / `## Moss` | on   | `# Book` / `## Rules` / `### Moss` / `## Appendix` / `### Moss`               | `[[Rules#Moss]]`        | `[Moss](#Rules#Moss)`           |
+  | `Two.md` = `# Two` / `## Intro`, `Three.md` = `# Three` / `## Two` / `### Intro` | on | `# Book` / `## Two` / `### Intro` / `## Three` / `### Two` / `#### Intro`   | `[[Two#Intro]]`         | `[Intro](#Intro)`, no warning — every path of its parents (`Two#Intro`, `Book#Two#Intro`) also fits Three's; the plain text finds it; Obsidian2Typst's `LINK_AMBIGUOUS` stays, rightly |
+
+  Unique heading texts keep their plain anchor (AC-2).
 
   Warning W: `Heading "Intro" occurs 2 times and no heading path tells them
 apart; the link goes to the first`, with the link's note and line. A path
-  is never written when the plain text already finds the target. A path
   that fits several headings opens the first (measured E7); path parts
   ignore case (E8), so parents that differ only in case do not tell headings
   apart.
