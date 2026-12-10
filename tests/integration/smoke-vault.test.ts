@@ -215,7 +215,9 @@ for (const normaliseHeadings of [true, false]) {
     it('US-2.3: the links of `3 Heading links` (M17)', () => {
       for (const link of [
         '[Dueling](#Dueling)',
-        '[Zeal](#Zeal)',
+        // #161 (US-2.3 AC-6, amended): the first of two Zeal headings gets
+        // its nearest parent, which the heading mode decides.
+        normaliseHeadings ? '[Zeal](#Dueling#Zeal)' : '[Zeal](#Basics#Zeal)',
         '[Grit and Moss (optional)](#Grit%20and%20Moss%20%28optional%29)',
         '[grit](#Grit%20and%20Moss%20%28optional%29)',
         '[Zeal](#Heading%20links#Zeal)',

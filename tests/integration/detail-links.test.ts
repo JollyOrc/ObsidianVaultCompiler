@@ -159,9 +159,10 @@ describe('US-9.5 AC-8: links stay in-book links, in the heading form', () => {
     const block = [
       ...r.content.matchAll(/^```o2t-details\n([\s\S]*?)^```$/gm),
     ].map((m) => parse(m[1]))[0];
+    // #161 (US-2.3 AC-6, amended): the first Tight gets its parent too.
     assert.deepEqual(block, {
       needs: '[[#Mat Knots#Tight|Tight]]',
-      kind: '[[#Tight|Tight]]',
+      kind: '[[#Basket Knots#Tight|Tight]]',
     });
   });
 });

@@ -956,7 +956,8 @@ matter there.
   `Moss` headings was written `#Moss`, which Obsidian2Typst reads as
   ambiguous (`LINK_AMBIGUOUS`; 23 correct links in the real book). Requires
   Obsidian2Typst 0.24.0, which resolves heading paths (its US-050); an older
-  version leaves a path dead in the PDF.)_ When no path fits only the
+  version leaves a path dead in the PDF. Ticket
+  [#161](https://github.com/JollyOrc/ObsidianVaultCompiler/issues/161) T-2.3-B.)_ When no path fits only the
   target, the anchor is the shortest path, parents nearest first, that
   finds it (the plain text when that does), with no warning; when none
   finds it, the plain text and warning W. Examples, each the output of the

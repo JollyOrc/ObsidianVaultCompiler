@@ -91,8 +91,18 @@ export class Outline {
    * (outermost first, target last), or -1.
    */
   find(keys: string[]): number {
+    return this.fits(keys)[0] ?? -1;
+  }
+
+  /**
+   * US-2.3 | AC-6: every heading a path of compare keys fits, in output
+   * order (amended 2026-12-10, #161: more than one is what Obsidian2Typst
+   * reports as `LINK_AMBIGUOUS`).
+   */
+  fits(keys: string[]): number[] {
     const target = keys[keys.length - 1];
     const wanted = keys.slice(0, -1).reverse();
+    const found: number[] = [];
     for (let i = 0; i < this.headings.length; i++) {
       if (this.keys[i] !== target) continue;
       let k = 0;
@@ -103,35 +113,34 @@ export class Outline {
       ) {
         if (this.keys[p] === wanted[k]) k++;
       }
-      if (k === wanted.length) return i;
+      if (k === wanted.length) found.push(i);
     }
-    return -1;
+    return found;
   }
 
   /**
-   * US-2.3 | AC-2, AC-6: the anchor (without `#`) that opens heading
-   * `target`: its own text, or its parents nearest first in front of it until
-   * the path finds it. When no path does, the plain text and the number of
-   * headings with that text (`duplicates`), else `duplicates` is 0.
+   * US-2.3 | AC-2, AC-6 (amended 2026-12-10, #161): the anchor (without `#`)
+   * that opens heading `target`. Its own text, or its parents nearest first
+   * in front of it until the path fits only the target (a unique text fits
+   * only it as it is); when no path does, until the path finds it (the plain
+   * text when that does). When no path finds it, the plain text and the
+   * number of headings with that text (`duplicates`), else `duplicates` is 0.
    */
   anchorFor(target: number): {anchor: string; duplicates: number} {
-    const own = encodeAnchor(anchorText(this.headings[target].text));
-    if (this.find([this.keys[target]]) === target)
-      return {anchor: own, duplicates: 0};
-    const path = [target];
-    for (let p = this.parent[target]; p !== -1; p = this.parent[p]) {
-      path.unshift(p);
-      if (this.find(path.map((i) => this.keys[i])) === target) {
-        return {
-          anchor: path
-            .map((i) => encodeAnchor(anchorText(this.headings[i].text)))
-            .join('#'),
-          duplicates: 0,
-        };
-      }
-    }
+    const write = (path: number[]): string =>
+      path
+        .map((i) => encodeAnchor(anchorText(this.headings[i].text)))
+        .join('#');
+    const keysOf = (path: number[]): string[] => path.map((i) => this.keys[i]);
+    const paths = [[target]];
+    for (let p = this.parent[target]; p !== -1; p = this.parent[p])
+      paths.push([p, ...paths[paths.length - 1]]);
+    const only = paths.find((path) => this.fits(keysOf(path)).length === 1);
+    if (only !== undefined) return {anchor: write(only), duplicates: 0};
+    const first = paths.find((path) => this.find(keysOf(path)) === target);
+    if (first !== undefined) return {anchor: write(first), duplicates: 0};
     return {
-      anchor: own,
+      anchor: write([target]),
       duplicates: this.keys.filter((k) => k === this.keys[target]).length,
     };
   }

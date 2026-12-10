@@ -291,11 +291,17 @@ describe('US-8.5 AC-5: the compiled text does not change', () => {
   // only the map image lines losing their alt text — `![Peak](…)` in
   // index2compile.md, two `![TextMapper Map](…)` and `![Swift Talents](…)`
   // in the smoke book, toggle on and off — and no other change.
+  // #161 (US-2.3 AC-6 amendment, 2026-12-10): a line diff against the commit
+  // before showed only links to the first of two headings with the same text
+  // gaining a path — index2compile.md on: both `- [B](#B)` → `- [B](#A#B)`
+  // (asserted below; off: unchanged, no path fits only it); the smoke book's
+  // `[Zeal](#Zeal)` → `#Dueling#Zeal` (on) and `#Basics#Zeal` (off), asserted
+  // in smoke-vault.test.ts — and no other change.
   const BEFORE: Array<[string, boolean, string]> = [
     ['index2compile.md', false, 'be2d962028c669f5'],
-    ['index2compile.md', true, '87350c12109b87d1'],
-    ['Smoke/Smoke book.md', false, 'f4c55b97643748b5'],
-    ['Smoke/Smoke book.md', true, '753d7b2381bfa042'],
+    ['index2compile.md', true, 'ded3c7be48ab91b4'],
+    ['Smoke/Smoke book.md', false, 'aa6f5b8429d6edb0'],
+    ['Smoke/Smoke book.md', true, '101e4e3bf95f8ff4'],
   ];
   for (const [start, normaliseHeadings, hash] of BEFORE) {
     it(`${start}, "Normalise headings" ${normaliseHeadings ? 'on' : 'off'}: byte-identical`, () => {
@@ -309,7 +315,10 @@ describe('US-8.5 AC-5: the compiled text does not change', () => {
         'index2compile.md',
         normaliseHeadings,
       ).content.split('\n');
-      assert.equal(lines.filter((l) => l === '- [B](#B)').length, 2);
+      // #161: with "Normalise headings" on, `### B` under `## A` is the first
+      // of two B headings and gets its parent (US-2.3 AC-6, amended).
+      const b = normaliseHeadings ? '- [B](#A#B)' : '- [B](#B)';
+      assert.equal(lines.filter((l) => l === b).length, 2);
       assert.ok(!lines.includes('- [B](#b)'));
     }
   });

@@ -273,6 +273,12 @@ code):
   (plain, no warning). Red before the code: 6, each on today's plain anchor.
   Not covered automatically: Obsidian2Typst reading the book (manual check
   and the book count at G5).
+  Found at G4 (#161): five more tests pinned the old anchor of a first
+  duplicate — the US-8.5 AC-5 hashes (index2compile on, smoke book on/off),
+  the #99 line check, the smoke book's M17 links, the US-9.5 AC-8 two-`Tight`
+  details block. Changed after a line diff of the fixture outputs against the
+  commit before (only those links). Mutants: the old rule, always the full
+  path, nearest parent only — all caught.
 - `slugify` and its unit and fuzz tests were removed; nothing calls it.
 - Mutation check 2026-11-01 (#99, #101): 17 mutants (`%` not encoded,
   `# : | ^` kept, no parent path, only the top parent, `find` ignoring

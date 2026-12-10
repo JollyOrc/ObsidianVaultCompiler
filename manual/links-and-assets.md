@@ -59,10 +59,12 @@ Links to websites and e-mail addresses stay as they are.
   document.
 - If the heading is not in the note, or is not part of the document, the link
   jumps to the start of the note instead, with a warning.
-- If two headings have the same text, the link names the heading above it
-  (`#Chapter Two#Intro`), as Obsidian does. If nothing tells them apart (two
-  notes with the same title side by side), the link goes to the first, with a
-  warning.
+- If two headings have the same text, the link names the headings above it
+  until only one heading fits (`#Chapter One#Intro`, `#Chapter Two#Intro`),
+  as Obsidian does — also for the first of them, so that Obsidian2Typst
+  (0.24.0 or later) finds each one without an *ambiguous link* warning. If
+  nothing tells them apart (two notes with the same title side by side), the
+  link goes to the first, with a warning.
 - Links to a block (`[[#^id]]`) are not converted yet.
 
 ## Links that would lead nowhere
