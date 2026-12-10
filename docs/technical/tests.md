@@ -260,6 +260,19 @@ code):
   use Obsidian's own form (F1–F6). Warnings of one note now come in the order
   of its links (one scan for both link kinds). Section embeds are wrapped in
   their note's sentinels so links find where a section-only note is.
+- AC-6 amendment 2026-12-10 (#117, every duplicated heading text gets a path
+  that fits only its target): `fitsInObsidian` lists every heading a path
+  fits (more than one is Obsidian2Typst's `LINK_AMBIGUOUS`); a guard replays
+  it on the measured note (SCAR-028). `assertFitsOnly` checks an anchor fits
+  only the intended heading. Changed: the first Intro (`#One#Intro`), the
+  first copy of a note embedded twice (`#One#G#Rolling`). New: a note
+  embedded under two chapters (`#One#G`), `Rules#Moss`, the first of
+  `Part A`/`Part B` (`#Part%20A#Ch#Intro`), the composed book where every
+  anchor fits exactly one heading; guards (green before the code): the first
+  Intro with "Normalise headings" off, and a first Intro no path fits alone
+  (plain, no warning). Red before the code: 6, each on today's plain anchor.
+  Not covered automatically: Obsidian2Typst reading the book (manual check
+  and the book count at G5).
 - `slugify` and its unit and fuzz tests were removed; nothing calls it.
 - Mutation check 2026-11-01 (#99, #101): 17 mutants (`%` not encoded,
   `# : | ^` kept, no parent path, only the top parent, `find` ignoring

@@ -61,11 +61,21 @@ function comparableHeading(text: string): string {
  * first, parents skippable. Returns the heading's index, or -1.
  */
 function findInObsidian(content: string, anchor: string): number {
+  return fitsInObsidian(content, anchor)[0] ?? -1;
+}
+
+/**
+ * US-2.3 | AC-6 (amended 2026-12-10, #117): every heading `anchor` fits, in
+ * output order — the first is the one Obsidian opens; more than one is what
+ * Obsidian2Typst reports as `LINK_AMBIGUOUS` (its US-050 AC-4).
+ */
+function fitsInObsidian(content: string, anchor: string): number[] {
   const parts = anchor
     .split('#')
     .filter((p) => p !== '')
     .map((p) => comparable(decodeURIComponent(p)));
   const all = headingsOf(content);
+  const fits: number[] = [];
   for (let i = 0; i < all.length; i++) {
     if (comparableHeading(all[i].text) !== parts[parts.length - 1]) continue;
     const parents: string[] = [];
@@ -76,9 +86,9 @@ function findInObsidian(content: string, anchor: string): number {
         level = all[j].level;
       }
     }
-    if (isSubsequence(parts.slice(0, -1).reverse(), parents)) return i;
+    if (isSubsequence(parts.slice(0, -1).reverse(), parents)) fits.push(i);
   }
-  return -1;
+  return fits;
 }
 
 /** US-2.3 | AC-6: `wanted` occurs in `list` in order, gaps allowed. */
@@ -130,6 +140,25 @@ function nth(content: string, text: string, n: number): number {
     if (all[i].text === text && seen++ === n) return i;
   }
   return -1;
+}
+
+/**
+ * US-2.3 | AC-6 (amended 2026-12-10, #117): `anchor` fits only the `n`-th
+ * heading `text` of `r` — Obsidian opens it and Obsidian2Typst finds it
+ * without `LINK_AMBIGUOUS`.
+ */
+function assertFitsOnly(
+  r: CompileResult,
+  anchor: string,
+  text: string,
+  n: number,
+): void {
+  assert.notEqual(nth(r.content, text, n), -1, r.content);
+  assert.deepEqual(
+    fitsInObsidian(r.content, anchor),
+    [nth(r.content, text, n)],
+    `#${anchor}; headings: ${JSON.stringify(headingsOf(r.content))}`,
+  );
 }
 
 describe('US-2.3: the Obsidian model reproduces the measurement (guard for the tests themselves)', () => {
@@ -196,6 +225,21 @@ describe('US-2.3: the Obsidian model reproduces the measurement (guard for the t
     );
     assert.equal(findInObsidian(more, 'Book#Intro'), 2);
     assert.equal(findInObsidian(more, 'chapter%20two#intro'), 7);
+  });
+  it('#117: which headings a path fits (all, in order; the first is opened)', () => {
+    const idx = (text: string, n: number) => nth(NOTE, text, n);
+    assert.deepEqual(fitsInObsidian(NOTE, 'Intro'), [
+      idx('Intro', 0),
+      idx('Intro', 1),
+      idx('Intro', 2),
+      idx('Intro', 3),
+    ]);
+    assert.deepEqual(fitsInObsidian(NOTE, 'One#Intro'), [idx('Intro', 0)]);
+    assert.deepEqual(fitsInObsidian(NOTE, 'Two#Intro'), [idx('Intro', 1)]);
+    assert.deepEqual(fitsInObsidian(NOTE, 'Part%20B#Intro'), [idx('Intro', 3)]);
+    assert.deepEqual(fitsInObsidian(NOTE, 'Nope'), []);
+    const more = '# Book\n\n## Intro\n\n## Intro';
+    assert.deepEqual(fitsInObsidian(more, 'Book#Intro'), [1, 2]);
   });
   it('F1–F6, G1–G9: # : | ^ as spaces; a converted link in a heading', () => {
     const more =
@@ -322,6 +366,20 @@ describe('US-2.3 AC-3: links to a note point at its title in the output', () => 
       '1.2 Third-Level.md': 'intro\n',
     });
     assert.match(r.content, /\nSee \[Third-Level\]\(#Third-Level\)\.\n/);
+    assert.deepEqual(r.warningDetails, []);
+  });
+
+  it('#117: a note embedded under two chapters: the first place, with its parent', () => {
+    const r = compile(
+      {
+        'index.md':
+          '# Book\n\n## One\n\n![[G]]\n\n## Two\n\n![[G]]\n\nSee [[G]].\n',
+        'G.md': 'g\n',
+      },
+      true,
+    );
+    assert.ok(r.content.includes('\nSee [G](#One#G).\n'), r.content);
+    assertFitsOnly(r, 'One#G', 'G', 0);
     assert.deepEqual(r.warningDetails, []);
   });
 
@@ -529,14 +587,13 @@ describe('US-2.3 AC-5: links to a heading in the same note (#83)', () => {
       true,
     );
     const sees = r.content.split('\n').filter((l) => l.startsWith('See '));
+    // #117: the first copy's link gets a path too (`G#Rolling` fits both).
     assert.deepEqual(sees, [
-      'See [Rolling](#Rolling).',
+      'See [Rolling](#One#G#Rolling).',
       'See [Rolling](#Two#G#Rolling).',
     ]);
-    assert.equal(
-      findInObsidian(r.content, 'Two#G#Rolling'),
-      nth(r.content, 'Rolling', 1),
-    );
+    assertFitsOnly(r, 'One#G#Rolling', 'Rolling', 0);
+    assertFitsOnly(r, 'Two#G#Rolling', 'Rolling', 1);
   });
 
   it('a link brought along by a section embed belongs to the note it is written in', () => {
@@ -578,7 +635,7 @@ describe('US-2.3 AC-6: headings with the same text (#85)', () => {
     line,
   });
 
-  it('the first Intro: plain text (normalise on)', () => {
+  it('#117: the first Intro: the parent in front too (normalise on)', () => {
     const r = compile(
       {
         'index.md': '# Book\n\n![[One]]\n\n![[Two]]\n\nSee [[One#Intro]].\n',
@@ -586,7 +643,69 @@ describe('US-2.3 AC-6: headings with the same text (#85)', () => {
       },
       true,
     );
+    assert.ok(r.content.includes('\nSee [Intro](#One#Intro).\n'), r.content);
+    assertFitsOnly(r, 'One#Intro', 'Intro', 0);
+    assert.deepEqual(r.warningDetails, []);
+  });
+
+  it('#117: the first Intro with normalise off: no path fits only it — plain, no warning (guard)', () => {
+    const r = compile(
+      {
+        'index.md': '# Book\n\n![[One]]\n\n![[Two]]\n\nSee [[One#Intro]].\n',
+        ...ONE_TWO,
+      },
+      false,
+    );
     assert.ok(r.content.includes('\nSee [Intro](#Intro).\n'), r.content);
+    assert.equal(
+      findInObsidian(r.content, 'Intro'),
+      nth(r.content, 'Intro', 0),
+    );
+    assert.deepEqual(r.warningDetails, []);
+  });
+
+  it('#117: Rules#Moss — the case of the issue', () => {
+    const r = compile(
+      {
+        'index.md':
+          '# Book\n\n![[Rules]]\n\n![[Appendix]]\n\nSee [[Rules#Moss]] and [[Appendix#Moss]].\n',
+        'Rules.md': '# Rules\n\n## Moss\n\nr\n',
+        'Appendix.md': '# Appendix\n\n## Moss\n\na\n',
+      },
+      true,
+    );
+    assert.ok(
+      r.content.includes(
+        '\nSee [Moss](#Rules#Moss) and [Moss](#Appendix#Moss).\n',
+      ),
+      r.content,
+    );
+    assertFitsOnly(r, 'Rules#Moss', 'Moss', 0);
+    assertFitsOnly(r, 'Appendix#Moss', 'Moss', 1);
+    assert.deepEqual(r.warningDetails, []);
+  });
+
+  it('#117: no path fits only the first Intro, but the plain text finds it — plain, no warning (guard)', () => {
+    const r = compile(
+      {
+        'index.md':
+          '# Book\n\n![[Two]]\n\n![[Three]]\n\nSee [[Two#Intro]] and [[Three#Intro]].\n',
+        'Two.md': '# Two\n\n## Intro\n\nt\n',
+        'Three.md': '# Three\n\n## Two\n\n### Intro\n\nh\n',
+      },
+      true,
+    );
+    assert.ok(
+      r.content.includes(
+        '\nSee [Intro](#Intro) and [Intro](#Three#Two#Intro).\n',
+      ),
+      r.content,
+    );
+    assert.equal(
+      findInObsidian(r.content, 'Intro'),
+      nth(r.content, 'Intro', 0),
+    );
+    assertFitsOnly(r, 'Three#Two#Intro', 'Intro', 1);
     assert.deepEqual(r.warningDetails, []);
   });
 
@@ -659,6 +778,24 @@ describe('US-2.3 AC-6: headings with the same text (#85)', () => {
     assert.deepEqual(r.warningDetails, []);
   });
 
+  it('#117: two parents needed for the first Intro too (`Ch#Intro` fits both)', () => {
+    const r = compile(
+      {
+        'index.md':
+          '# Book\n\n![[Part A]]\n\n![[Part B]]\n\nSee [[Part A#Intro]].\n',
+        'Part A.md': '# Part A\n\n## Ch\n\n### Intro\n\na\n',
+        'Part B.md': '# Part B\n\n## Ch\n\n### Intro\n\nb\n',
+      },
+      true,
+    );
+    assert.ok(
+      r.content.includes('\nSee [Intro](#Part%20A#Ch#Intro).\n'),
+      r.content,
+    );
+    assertFitsOnly(r, 'Part%20A#Ch#Intro', 'Intro', 0);
+    assert.deepEqual(r.warningDetails, []);
+  });
+
   for (const normalise of [false, true]) {
     it(`two notes with the same title side by side: first match and W (normalise ${normalise})`, () => {
       const r = compile(
@@ -721,5 +858,29 @@ describe('US-2.3 AC-7: which headings count', () => {
       assert.equal(anchorsOf(r.content).length, 5, r.content);
       assertAllFound(r);
     }
+  });
+
+  it('#117: the composed book, normalise on: every anchor fits exactly one heading', () => {
+    const r = compile(
+      {
+        'index.md':
+          '# Book\n\n![[One]]\n\n![[Two]]\n\n![[Part A]]\n\n![[Part B]]\n\nSee [[One#Intro]], [[Two#Intro]], [[Part A#Intro]], [[Part B#Intro]], [[Part A#Ch]], [[Part B]].\n',
+        'One.md': '# One\n\n## Intro\n\nfirst\n',
+        'Two.md': '# Two\n\n## Intro\n\nsecond\n',
+        'Part A.md': '# Part A\n\n## Ch\n\n### Intro\n\na\n',
+        'Part B.md': '# Part B\n\n## Ch\n\n### Intro\n\nb\n',
+      },
+      true,
+    );
+    const anchors = anchorsOf(r.content);
+    assert.equal(anchors.length, 6, r.content);
+    for (const a of anchors) {
+      assert.equal(
+        fitsInObsidian(r.content, a).length,
+        1,
+        `#${a} fits ${fitsInObsidian(r.content, a).length} headings; ${r.content}`,
+      );
+    }
+    assert.deepEqual(r.warningDetails, []);
   });
 });
