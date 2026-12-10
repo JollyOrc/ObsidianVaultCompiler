@@ -957,7 +957,8 @@ matter there.
   ambiguous (`LINK_AMBIGUOUS`; 23 correct links in the real book). Requires
   Obsidian2Typst 0.24.0, which resolves heading paths (its US-050); an older
   version leaves a path dead in the PDF. Ticket
-  [#161](https://github.com/JollyOrc/ObsidianVaultCompiler/issues/161) T-2.3-B.)_ When no path fits only the
+  [#161](https://github.com/JollyOrc/ObsidianVaultCompiler/issues/161) T-2.3-B. M49 (Obsidian2Typst) and the
+  book run passed 2026-12-10 on test build `0.30.0-m49.1`; release 0.30.0.)_ When no path fits only the
   target, the anchor is the shortest path, parents nearest first, that
   finds it (the plain text when that does), with no warning; when none
   finds it, the plain text and warning W. Examples, each the output of the
