@@ -1,5 +1,10 @@
 # Obsidian Vault Compiler
 
+> [!WARNING]
+> **Abandoned (2026-12-12).** This plugin is no longer developed. It has been merged, together with
+> its sibling plugins, into **[RPG Publisher](https://github.com/JollyOrc/rpg-publisher)**: please use
+> that plugin and report issues there. This repository stays online for reference only.
+
 An [Obsidian](https://obsidian.md) community plugin that compiles notes of the
 open vault into **one portable markdown document** plus an `assets/` folder.
 It starts from a note whose list of links works as a table of contents,
